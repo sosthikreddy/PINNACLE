@@ -27,6 +27,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pinnacle.Hal", "src\local-h
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pinnacle.HardwareSimTests", "tests\hardware-sim\Pinnacle.HardwareSimTests\Pinnacle.HardwareSimTests.csproj", "{B9A4A2B1-7D54-46C9-8A12-100000000012}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pinnacle.Ui.ViewModels", "src\windows\Pinnacle.Ui.ViewModels\Pinnacle.Ui.ViewModels.csproj", "{B9A4A2B1-7D54-46C9-8A12-100000000013}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pinnacle.WindowsViewModelsTests", "tests\windows\Pinnacle.WindowsViewModelsTests\Pinnacle.WindowsViewModelsTests.csproj", "{B9A4A2B1-7D54-46C9-8A12-100000000014}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -81,5 +85,13 @@ Global
 		{B9A4A2B1-7D54-46C9-8A12-100000000012}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B9A4A2B1-7D54-46C9-8A12-100000000012}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B9A4A2B1-7D54-46C9-8A12-100000000012}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000013}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000013}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000013}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000013}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000014}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000014}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000014}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B9A4A2B1-7D54-46C9-8A12-100000000014}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

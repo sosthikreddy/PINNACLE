@@ -71,3 +71,17 @@ jobs:
         run: |
           npm ci
           npm run build
+
+  windows-winui3-build:
+    needs: governance-gate
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore & Build WinUI 3 Desktop Apps (x64 Release)
+        shell: pwsh
+        run: |
+          dotnet restore src/windows/Pinnacle.Windows.sln
+          dotnet build src/windows/Pinnacle.Windows.sln --no-restore -c Release -p:Platform=x64 -m:1
