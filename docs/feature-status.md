@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | `0.1` | Governance, Copyright Headers, SBOM & License/Secret/PAN Gate | `VERIFIED_END_TO_END` | `Run-GovernanceGateTests.ps1` 5/5 passed (clean repo `0`, GPL/AGPL/secret/PAN/typo fixtures rejected non-zero) |
 | `0.2` | Cloud Control Plane (`Pinnacle.ControlPlane`) & PostgreSQL RLS + Signup Jurisdiction/Payment Registry | `VERIFIED_END_TO_END` | 11/11 `Pinnacle.SecurityTests` passed against PostgreSQL 16 (`pinnacle_app_runtime` `NOBYPASSRLS` + `ENABLE/FORCE RLS` + API & `control_admin` isolation) |
-| `0.3` | Ed25519 Offline Licensing & Monotonic Anti-Tamper | `PLANNED` | Offline activation, 1-byte tamper reject, clock-rollback detect, non-disruptive grace |
+| `0.3` | Ed25519 Offline Licensing & Monotonic Anti-Tamper | `VERIFIED_END_TO_END` | 4/4 `LicensingTests` passed (offline activation, 1-byte tamper, clock rollback/watermark tamper, non-disruptive grace) |
 | `0.4` | Local Outlet Hub (`Pinnacle.OutletService`), Private CA & mTLS Pairing | `PLANNED` | Plain HTTP fails; untrusted/wrong-role/revoked certs `401/403`; paired device succeeds |
 | `0.5` | Encrypted Backups (Argon2id + AES-256-GCM + Optional Shamir), Snapshots & Sandbox Restore Drill | `PLANNED` | Drop DB -> restore with Recovery Key -> 100% SHA-256 match; wrong key fails |
 | `0.6` | Cloud Platform Admin Portal Skeleton (`src/cloud/admin-portal`) | `PLANNED` | Issues Ed25519 bundle; `403/404` on any restaurant data route; custom PINNACLE branding |
