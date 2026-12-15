@@ -42,41 +42,54 @@ public sealed class ControlPlaneMigrator
         await using var conn = new NpgsqlConnection(_adminConnectionString);
         await conn.OpenAsync(ct);
 
-        await using (var ensureCmd = new NpgsqlCommand(
-            "CREATE TABLE IF NOT EXISTS public.schema_migrations (migration_id TEXT PRIMARY KEY, applied_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW());",
-            conn))
+        await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_lock(6290001);", conn))
         {
-            await ensureCmd.ExecuteNonQueryAsync(ct);
+            await lockCmd.ExecuteNonQueryAsync(ct);
         }
 
-        foreach (var file in files)
+        try
         {
-            var id = Path.GetFileName(file);
-            await using var checkCmd = new NpgsqlCommand("SELECT 1 FROM public.schema_migrations WHERE migration_id = @id", conn);
-            checkCmd.Parameters.AddWithValue("id", id);
-            var alreadyApplied = await checkCmd.ExecuteScalarAsync(ct) is not null;
-            if (alreadyApplied)
+            await using (var ensureCmd = new NpgsqlCommand(
+                "CREATE TABLE IF NOT EXISTS public.schema_migrations (migration_id TEXT PRIMARY KEY, applied_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW());",
+                conn))
             {
-                continue;
+                await ensureCmd.ExecuteNonQueryAsync(ct);
             }
 
-            var sql = await File.ReadAllTextAsync(file, ct);
-            await using var tx = await conn.BeginTransactionAsync(ct);
-            await using (var applyCmd = new NpgsqlCommand(sql, conn, tx))
+            foreach (var file in files)
             {
-                await applyCmd.ExecuteNonQueryAsync(ct);
-            }
+                var id = Path.GetFileName(file);
+                await using var checkCmd = new NpgsqlCommand("SELECT 1 FROM public.schema_migrations WHERE migration_id = @id", conn);
+                checkCmd.Parameters.AddWithValue("id", id);
+                var alreadyApplied = await checkCmd.ExecuteScalarAsync(ct) is not null;
+                if (alreadyApplied)
+                {
+                    continue;
+                }
 
-            await using (var recordCmd = new NpgsqlCommand(
-                "INSERT INTO public.schema_migrations (migration_id) VALUES (@id) ON CONFLICT DO NOTHING;",
-                conn,
-                tx))
-            {
-                recordCmd.Parameters.AddWithValue("id", id);
-                await recordCmd.ExecuteNonQueryAsync(ct);
-            }
+                var sql = await File.ReadAllTextAsync(file, ct);
+                await using var tx = await conn.BeginTransactionAsync(ct);
+                await using (var applyCmd = new NpgsqlCommand(sql, conn, tx))
+                {
+                    await applyCmd.ExecuteNonQueryAsync(ct);
+                }
 
-            await tx.CommitAsync(ct);
+                await using (var recordCmd = new NpgsqlCommand(
+                    "INSERT INTO public.schema_migrations (migration_id) VALUES (@id) ON CONFLICT DO NOTHING;",
+                    conn,
+                    tx))
+                {
+                    recordCmd.Parameters.AddWithValue("id", id);
+                    await recordCmd.ExecuteNonQueryAsync(ct);
+                }
+
+                await tx.CommitAsync(ct);
+            }
+        }
+        finally
+        {
+            await using var unlockCmd = new NpgsqlCommand("SELECT pg_advisory_unlock(6290001);", conn);
+            await unlockCmd.ExecuteNonQueryAsync(CancellationToken.None);
         }
     }
 }
