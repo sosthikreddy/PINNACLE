@@ -14,7 +14,7 @@
 - **Node.js 20 LTS:** `v20.20.2` / `npm 10.8.2` (Installed via `winget`, verified `node --version`)
 - **Protocol Buffers (`protoc`):** `libprotoc 36.2` (Installed via `winget`, verified `protoc --version`)
 - **Java / Gradle / Android SDK:** `OpenJDK 17.0.21.1` (`JAVA_HOME`), `Gradle 8.9`, `Android SDK android-34` / `build-tools 34.0.0` (`ANDROID_HOME`)
-- **PostgreSQL 16:** `16.16` installed (`C:\Program Files\PostgreSQL\16\bin\psql.exe`); isolated test cluster initialized on `127.0.0.1:5433` (`scram-sha-256`, `pinnacle_app_runtime` `NOSUPERUSER NOBYPASSRLS`)
+- **PostgreSQL 16:** `PostgreSQL 16.16` verified on `localhost:5432` (`pinnacle_control` & `pinnacle_control_test`, `8` `FORCE ROW LEVEL SECURITY` tables, `pinnacle_app_runtime` `NOSUPERUSER NOBYPASSRLS`, temporary `5433` cluster removed)
 
 ## Phase 0 Step Log
 - **Custom Logo Build (`PRE-1`):** `VERIFIED_END_TO_END` — Created clean-room Obsidian Slate (`#0F172A`) & Warm Gold (`#D4AF37`) master SVGs (`brand/logo/`), Android VectorDrawables (`brand/android/`), WinUI 3 XAML resource dictionary (`brand/windows/`), and `tools/Pinnacle.BrandGenerator` (MIT `SkiaSharp` `2.88.9`) producing 33 verified raster/ICO/ESC-POS 1-bit thermal artifacts in `brand/dist/`.
