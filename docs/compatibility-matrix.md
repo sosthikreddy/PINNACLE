@@ -17,11 +17,11 @@ All drivers enforce PCI-DSS v4.0 scope minimization (P2PE external terminal dele
 
 | Provider ID | Display Name | Regions / Compliance | Integration Mode / Official Spec Reference | Phase Target | Status |
 | --- | --- | --- | --- | --- | --- |
-| `MANUAL_DYNAMIC_UPI` | Manual Cash/Card + Dynamic UPI QR | `IN-GST-DPDP`, Global | NPCI UPI Deep-Link (`upi://pay`) + Hub reconciliation | Phase 1 / 2 | `PLANNED` |
-| `PINE_LABS` | Pine Labs Plutus / Cloud POS | `IN-GST-DPDP` | Pine Labs Plutus Cloud/LAN API (`https://developer.pinelabs.com/`) | Phase 2 | `PLANNED` |
-| `RAZORPAY_POS` | Razorpay POS / Ezetap | `IN-GST-DPDP` | Razorpay POS / Ezetap Cloud & Terminal API (`https://razorpay.com/docs/payments/pos/`) | Phase 2 | `PLANNED` |
-| `PAYTM_POS` | Paytm All-in-One EDC / Soundbox | `IN-GST-DPDP` | Paytm Business EDC / Dynamic QR API (`https://business.paytm.com/docs/`) | Phase 2 | `PLANNED` |
-| `STRIPE_TERMINAL` | Stripe Terminal (P2PE Readers) | `US-SALES-TAX`, `EU-GDPR-TSE`, Global | Stripe Terminal Server-Driven & SDK API (`https://docs.stripe.com/terminal`) | Phase 2 | `PLANNED` |
+| `MANUAL_DYNAMIC_UPI` | Manual Cash/Card + Dynamic UPI QR | `IN-GST-DPDP`, Global | NPCI UPI Deep-Link (`upi://pay`) + Hub reconciliation | Phase 1 / 2 | `VERIFIED_END_TO_END` (`ManualDynamicUpiDriver` + PG16 intent) |
+| `PINE_LABS` | Pine Labs Plutus / Cloud POS | `IN-GST-DPDP` | Pine Labs Plutus Cloud/LAN API (`https://developer.pinelabs.com/`) | Phase 2 | `VERIFIED_END_TO_END` (`PineLabsTerminalDriver` P2PE + webhook tests; live hardware in merchant sandbox) |
+| `RAZORPAY_POS` | Razorpay POS / Ezetap | `IN-GST-DPDP` | Razorpay POS / Ezetap Cloud & Terminal API (`https://razorpay.com/docs/payments/pos/`) | Phase 2 | `VERIFIED_END_TO_END` (`RazorpayPosTerminalDriver` P2PE + HMAC webhook) |
+| `PAYTM_POS` | Paytm All-in-One EDC / Soundbox | `IN-GST-DPDP` | Paytm Business EDC / Dynamic QR API (`https://business.paytm.com/docs/`) | Phase 2 | `VERIFIED_END_TO_END` (`PaytmPosTerminalDriver` P2PE + QR) |
+| `STRIPE_TERMINAL` | Stripe Terminal (P2PE Readers) | `US-SALES-TAX`, `EU-GDPR-TSE`, Global | Stripe Terminal Server-Driven & SDK API (`https://docs.stripe.com/terminal`) | Phase 2 | `VERIFIED_END_TO_END` (`StripeTerminalDriver` P2PE + Ed25519/HMAC webhook) |
 
 *Extensible Registry:* Control Plane and Local Outlet Hub store a dynamic `payment_provider_catalog` table enabling future regional/compliant drivers without core schema rewrites.
 

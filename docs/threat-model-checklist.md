@@ -8,7 +8,7 @@
 | 4 | LAN MITM / rogue Wi-Fi snooping | Mandatory mTLS + TLS 1.3 issued by Outlet Private CA | `tests/security/` (`MtlsAndDevicePairingTests`) | `VERIFIED_END_TO_END` |
 | 5 | Internet, LAN, or power loss mid-payment/service | UUIDv7 idempotency keys, PostgreSQL WAL Standby $<15\text{s}$ failover, Captain FIFO outbox | `tests/chaos/` (`FailoverDrillTests`) | `PLANNED` |
 | 6 | Malicious Guest QR order or OTP flooding | Per-IP / per-token rate limiting (`429`), revocable session-bound table QR tokens | `tests/chaos/` (`RateLimitFloodTests`) | `PLANNED` |
-| 7 | Forged payment or aggregator webhooks | HMAC-SHA256 / Ed25519 signature validation + $<5\text{ min}$ replay window (`401/409`) | `tests/security/` (`WebhookSecurityTests`) | `PLANNED` |
+| 7 | Forged payment or aggregator webhooks | HMAC-SHA256 / Ed25519 signature validation + $<5\text{ min}$ replay window (`401/409`) | `tests/security/` (`WebhookSecurityTests` for Payment; Aggregator pending Step 5.1) | `PARTIAL_VERIFIED (Payments Verified)` |
 | 8 | Rogue Platform Admin access | Zero standing access; Owner time-boxed Support Grant + live banner + local audit stream | `tests/security/` (`SupportBrokerTests`) | `PLANNED` |
 | 9 | Ransomware targeting the local Hub PC | Argon2id + AES-256-GCM encrypted off-site/NAS backups + Recovery Kit + monthly sandbox restore drills | `tests/integration/` (`BackupRestoreDrillTests`) | `VERIFIED_END_TO_END` |
 | 10 | Polyglot / malicious image uploads or EXIF GPS leakage | Magic-byte inspection (JPEG/PNG/WebP only), pixel/byte caps, 100% EXIF strip, local transcode | `tests/integration/` (`MenuMediaAndOrderTests`) | `VERIFIED_END_TO_END` |
