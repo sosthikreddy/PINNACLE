@@ -48,8 +48,8 @@
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
 | `3.1` | Stocks/Inventory, Prep Batches, BOM Auto-Deduction & AvT Variance | `VERIFIED_END_TO_END` | FEFO batches, immutable `stock_movements` trigger, `OFF_PREMISE_PACKAGING` channel filter, pre/post-KOT void restock vs `COOKED_WASTE`, draft POs below `min_level`, exact AvT variance, & concurrent last-2-unit `SERIALIZABLE` sale race + `auto_86_from_stock` (`InventoryBomAndAvtTests` 1/1) |
-| `3.2` | Smart Reporting, Business Optimization Suite, Tip Pooling & Loss Prevention | `PLANNED` | Ledger reconciliation, tip sum 100%, seeded anomalies |
-| `3.3` | Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`) | `PLANNED` | `AttendanceAntiProxyTests` & `ShiftAttendanceTests` |
+| `3.2` | Smart Reporting, Business Optimization Suite, Tip Pooling & Loss Prevention | `VERIFIED_END_TO_END` | Offline `BusinessOptimizationEngine` (Menu Engineering Kasavana-Smith matrix, Market Basket pairs, RevPASH, Kitchen SLA percentiles, RFM/Churn, SPLH, Profit Recovery Scorecard), ledger-reconciled `SmartReportingService` + `009_TipsRiderCodAndAnomalies.sql`, exact 100% tip pool allocation, Rider COD ledger, & seeded anomaly detection (`ReportingAndLossPreventionTests` 2/2) |
+| `3.3` | Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`) | `IN_PROGRESS` | `AttendanceAntiProxyTests` & `ShiftAttendanceTests` |
 
 ## Phase 4 — Guest QR Ordering, High Availability, Opt-In Sync & Zero-Trust Support
 
