@@ -6,10 +6,10 @@
 
 | Pack ID | Region / Framework | Fiscal Hardware Phase 1 | Status | Specification / Pack Path |
 | --- | --- | --- | --- | --- |
-| `IN-GST-DPDP` | India (CGST/SGST/IGST, Composition, HSN/SAC, FSSAI, DPDP 2023) | Optional (`IFiscalSigner` hook ready) | `SPEC_APPROVED` (Control Plane signup/catalog live; Tax Engine in Step 1.2) | `compliance/jurisdiction-packs/in-gst-dpdp.json` |
-| `US-SALES-TAX` | United States (Multi-tier State/County/City Sales Tax, FDA Food Code, CCPA/CPRA) | Optional (`IFiscalSigner` hook ready) | `SPEC_APPROVED` (Control Plane signup/catalog live; Tax Engine in Step 1.2) | `compliance/jurisdiction-packs/us-sales-tax.json` |
-| `EU-GDPR-TSE` | European Union (VAT, GDPR, DE KassenSichV/TSE, FR NF525, EU 1169/2011 FIC) | Optional (`IFiscalSigner` hook ready) | `SPEC_APPROVED` (Control Plane signup/catalog live; Tax Engine in Step 1.2) | `compliance/jurisdiction-packs/eu-gdpr-tse.json` |
-| `GCC-ZATCA` | GCC / Saudi Arabia (VAT, ZATCA Phase 2 TLV QR + UBL XML) | Optional (`IFiscalSigner` hook ready) | `SPEC_APPROVED` (Control Plane signup/catalog live; Tax Engine in Step 1.2) | `compliance/jurisdiction-packs/gcc-zatca.json` |
+| `IN-GST-DPDP` | India (CGST/SGST/IGST, Composition, HSN/SAC, FSSAI, DPDP 2023) | Optional (`IFiscalSigner` hook ready) | `VERIFIED_END_TO_END` (Software Tax Pack & Hash-Chain Engine; NIC e-Invoicing/hardware optional) | `compliance/jurisdiction-packs/in-gst-dpdp.json` |
+| `US-SALES-TAX` | United States (Multi-tier State/County/City Sales Tax, FDA Food Code, CCPA/CPRA) | Optional (`IFiscalSigner` hook ready) | `VERIFIED_END_TO_END` (Multi-tier inclusive/exclusive Tax Engine verified) | `compliance/jurisdiction-packs/us-sales-tax.json` |
+| `EU-GDPR-TSE` | European Union (VAT, GDPR, DE KassenSichV/TSE, FR NF525, EU 1169/2011 FIC) | Optional (`IFiscalSigner` hook ready) | `VERIFIED_END_TO_END` (Software VAT & Hash-Chain; hardware TSE signer hook `IFiscalSigner` ready) | `compliance/jurisdiction-packs/eu-gdpr-tse.json` |
+| `GCC-ZATCA` | GCC / Saudi Arabia (VAT, ZATCA Phase 2 TLV QR + UBL XML) | Optional (`IFiscalSigner` hook ready) | `VERIFIED_END_TO_END` (Software VAT & Hash-Chain; `IFiscalSigner` TLV/UBL hook ready) | `compliance/jurisdiction-packs/gcc-zatca.json` |
 
 ## 2. Payment Terminal & Gateway Drivers (`IPaymentTerminalDriver` — Pluggable Registry)
 
