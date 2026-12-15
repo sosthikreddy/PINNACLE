@@ -37,7 +37,7 @@
 
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
-| `2.1` | Advanced POS, Floor Plan Editor, Splits & Credit Notes | `PLANNED` | 100 randomized accounting conservation proofs |
+| `2.1` | Advanced POS, Floor Plan Editor, Splits & Credit Notes | `VERIFIED_END_TO_END` | Fractional/timed/combo allocation, schedule resolver, floor dwell heatmaps, transfer/merge, course hold/fire, equal/ratio/item splits, statutory gap-free Credit Notes (`CN-000001`+) & replacement invoices; 100 randomized PG16 scenarios balanced (`0` discrepancy) + negative checks (`AdvancedPosConservationTests` 2/2) |
 | `2.2` | Certified Payment Terminal SDK (`Manual+DynamicUPI`, `PineLabs`, `RazorpayPOS`, `PaytmPOS`, `StripeTerminal`) & Webhook Validation | `PLANNED` | Forged/expired/replayed webhooks rejected (`401/409`) |
 | `2.3` | Privacy-First CRM, Loyalty & Isolated Customer Auth | `PLANNED` | `PiiAndCustomerAuthTests` |
 | `2.4` | Due Bills as "Khata" & Shift Reconciliation | `PLANNED` | `KhataAccountingTests` |
