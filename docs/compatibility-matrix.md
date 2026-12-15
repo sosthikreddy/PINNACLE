@@ -39,9 +39,9 @@ All drivers enforce PCI-DSS v4.0 scope minimization (P2PE external terminal dele
 
 | Peripheral | Interface | Driver / Simulator | Status |
 | --- | --- | --- | --- |
-| ESC/POS Thermal Receipt & KOT Printers | TCP/IP LAN, USB, Bluetooth, Serial | `Pinnacle.Hal.EscPos` + `tests/hardware-sim/` | `PLANNED` |
-| RJ11 Cash Drawer | ESC/POS Kick Pulse (`ESC p`) | `Pinnacle.Hal` + Simulator | `PLANNED` |
-| HID / Serial Barcode Scanner | HID / COM | `Pinnacle.Hal` + Simulator | `PLANNED` |
-| RS232 / USB Weighing Scale | Serial COM | `Pinnacle.Hal` + Simulator | `PLANNED` |
-| Kitchen Bump Bar | USB HID / Serial | `Pinnacle.Hal` + Simulator | `PLANNED` |
+| ESC/POS Thermal Receipt & KOT Printers | TCP/IP LAN, USB, Bluetooth, Serial | `Pinnacle.Hal.EscPos` + `tests/hardware-sim/` | `VERIFIED_END_TO_END (Simulator + TCP/IP encoder)` |
+| RJ11 Cash Drawer | ESC/POS Kick Pulse (`ESC p`) | `Pinnacle.Hal` + Simulator | `VERIFIED_END_TO_END (Simulator)` |
+| HID / Serial Barcode Scanner | HID / COM | `Pinnacle.Hal` + Simulator | `IMPLEMENTED (HAL interface + simulator)` |
+| RS232 / USB Weighing Scale | Serial COM | `Pinnacle.Hal` + Simulator | `IMPLEMENTED (HAL interface + simulator)` |
+| Kitchen Bump Bar | USB HID / Serial | `Pinnacle.Hal` + Simulator | `IMPLEMENTED (HAL interface + simulator)` |
 | Caller-ID Box | Serial / USB | `Pinnacle.Hal` + Simulator | `PLANNED` |
