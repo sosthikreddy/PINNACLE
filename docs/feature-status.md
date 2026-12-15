@@ -15,7 +15,7 @@
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
 | `0.1` | Governance, Copyright Headers, SBOM & License/Secret/PAN Gate | `VERIFIED_END_TO_END` | `Run-GovernanceGateTests.ps1` 5/5 passed (clean repo `0`, GPL/AGPL/secret/PAN/typo fixtures rejected non-zero) |
-| `0.2` | Cloud Control Plane (`Pinnacle.ControlPlane`) & PostgreSQL RLS + Signup Jurisdiction/Payment Registry | `PLANNED` | `TenantIsolationTests`: Tenant A gets `0 rows` / `403` on Tenant B via API & direct SQL |
+| `0.2` | Cloud Control Plane (`Pinnacle.ControlPlane`) & PostgreSQL RLS + Signup Jurisdiction/Payment Registry | `IMPLEMENTED` | Compiles 0 warnings/errors; 10/10 `OnboardingComplianceTests` & 71-dep SBOM gate pass; `TenantIsolationTests` awaiting operator PostgreSQL 16 setup (`docs/POSTGRES_SETUP.md`) |
 | `0.3` | Ed25519 Offline Licensing & Monotonic Anti-Tamper | `PLANNED` | Offline activation, 1-byte tamper reject, clock-rollback detect, non-disruptive grace |
 | `0.4` | Local Outlet Hub (`Pinnacle.OutletService`), Private CA & mTLS Pairing | `PLANNED` | Plain HTTP fails; untrusted/wrong-role/revoked certs `401/403`; paired device succeeds |
 | `0.5` | Encrypted Backups (Argon2id + AES-256-GCM + Optional Shamir), Snapshots & Sandbox Restore Drill | `PLANNED` | Drop DB -> restore with Recovery Key -> 100% SHA-256 match; wrong key fails |

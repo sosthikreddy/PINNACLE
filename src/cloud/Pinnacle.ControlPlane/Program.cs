@@ -1,0 +1,465 @@
+/*
+ * Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+ * Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+ * Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+ * licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+ * Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+ * Convention and WIPO).
+ *
+ * Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+ * no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+ * bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+ * PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+ * criminal law.
+ */
+
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Npgsql;
+using Pinnacle.ControlPlane.Auth;
+using Pinnacle.ControlPlane.Data;
+using Pinnacle.Domain.Compliance;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var adminConn = Environment.GetEnvironmentVariable("PINNACLE_PG_ADMIN_CONN")
+    ?? builder.Configuration.GetConnectionString("ControlPlaneAdmin")
+    ?? string.Empty;
+
+var appConn = Environment.GetEnvironmentVariable("PINNACLE_PG_APP_CONN")
+    ?? builder.Configuration.GetConnectionString("ControlPlaneApp")
+    ?? string.Empty;
+
+var jwtPem = Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM");
+var jwtService = new ControlPlaneJwtService(jwtPem);
+
+builder.Services.AddSingleton(jwtService);
+builder.Services.AddSingleton(_ => new TenantDbSessionFactory(appConn, adminConn));
+
+if (!string.IsNullOrWhiteSpace(adminConn))
+{
+    var migrator = new ControlPlaneMigrator(adminConn);
+    var migrationsDir = Path.Combine(AppContext.BaseDirectory, "Migrations");
+    await migrator.ApplyMigrationsAsync(migrationsDir);
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = ControlPlaneJwtService.Issuer,
+            ValidateAudience = true,
+            ValidAudiences = new[]
+            {
+                ControlPlaneJwtService.TenantOwnerAudience,
+                ControlPlaneJwtService.PlatformAdminAudience
+            },
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = jwtService.ValidationKey,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("TenantOwner", policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireClaim("aud", ControlPlaneJwtService.TenantOwnerAudience)
+              .RequireClaim("tenant_id")
+              .RequireRole("Owner"));
+
+    options.AddPolicy("PlatformAdmin", policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireClaim("aud", ControlPlaneJwtService.PlatformAdminAudience)
+              .RequireRole("PlatformAdmin"));
+});
+
+var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.ControlPlane", status = "healthy" }));
+
+// Public Onboarding Catalogs (Zero PII, Zero Operational Data)
+app.MapGet("/api/v1/catalog/jurisdictions", async (TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    await using var conn = await db.OpenCatalogReadSessionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        "SELECT pack_id, version, country_code, display_name, currency_code, privacy_regime, food_safety_label FROM public.jurisdiction_packs WHERE is_active = TRUE ORDER BY pack_id;",
+        conn);
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var items = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        items.Add(new
+        {
+            packId = reader.GetString(0),
+            version = reader.GetString(1),
+            countryCode = reader.GetString(2),
+            displayName = reader.GetString(3),
+            currencyCode = reader.GetString(4),
+            privacyRegime = reader.GetString(5),
+            foodSafetyLabel = reader.GetString(6)
+        });
+    }
+    return Results.Ok(items);
+});
+
+app.MapGet("/api/v1/catalog/payment-providers", async (string? jurisdictionPackId, TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    await using var conn = await db.OpenCatalogReadSessionAsync(ct);
+    var sql = string.IsNullOrWhiteSpace(jurisdictionPackId)
+        ? "SELECT provider_id, display_name, supported_jurisdictions, supported_modes, api_docs_url, driver_type, requires_online_relay, compliance_notes FROM public.payment_provider_catalog WHERE is_active = TRUE ORDER BY provider_id;"
+        : "SELECT provider_id, display_name, supported_jurisdictions, supported_modes, api_docs_url, driver_type, requires_online_relay, compliance_notes FROM public.payment_provider_catalog WHERE is_active = TRUE AND @pack = ANY(supported_jurisdictions) ORDER BY provider_id;";
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    if (!string.IsNullOrWhiteSpace(jurisdictionPackId))
+    {
+        cmd.Parameters.AddWithValue("pack", jurisdictionPackId.Trim());
+    }
+
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var items = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        items.Add(new
+        {
+            providerId = reader.GetString(0),
+            displayName = reader.GetString(1),
+            supportedJurisdictions = reader.GetFieldValue<string[]>(2),
+            supportedModes = reader.GetFieldValue<string[]>(3),
+            apiDocsUrl = reader.GetString(4),
+            driverType = reader.GetString(5),
+            requiresOnlineRelay = reader.GetBoolean(6),
+            complianceNotes = reader.GetString(7)
+        });
+    }
+    return Results.Ok(items);
+});
+
+app.MapGet("/api/v1/catalog/aggregators", async (string? jurisdictionPackId, TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    await using var conn = await db.OpenCatalogReadSessionAsync(ct);
+    var sql = string.IsNullOrWhiteSpace(jurisdictionPackId)
+        ? "SELECT aggregator_id, display_name, supported_jurisdictions, api_docs_url, adapter_type FROM public.aggregator_catalog WHERE is_active = TRUE ORDER BY aggregator_id;"
+        : "SELECT aggregator_id, display_name, supported_jurisdictions, api_docs_url, adapter_type FROM public.aggregator_catalog WHERE is_active = TRUE AND @pack = ANY(supported_jurisdictions) ORDER BY aggregator_id;";
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    if (!string.IsNullOrWhiteSpace(jurisdictionPackId))
+    {
+        cmd.Parameters.AddWithValue("pack", jurisdictionPackId.Trim());
+    }
+
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var items = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        items.Add(new
+        {
+            aggregatorId = reader.GetString(0),
+            displayName = reader.GetString(1),
+            supportedJurisdictions = reader.GetFieldValue<string[]>(2),
+            apiDocsUrl = reader.GetString(3),
+            adapterType = reader.GetString(4)
+        });
+    }
+    return Results.Ok(items);
+});
+
+// Tenant Signup — Mandatory explicit Location & Compliance Pack Selection
+app.MapPost("/api/v1/onboarding/signup", async (
+    TenantSignupRequest req,
+    TenantDbSessionFactory db,
+    ControlPlaneJwtService jwt,
+    CancellationToken ct) =>
+{
+    var validation = SignupComplianceValidator.ValidateOnboarding(
+        req.LegalName,
+        req.BrandName,
+        req.CountryCode,
+        req.StateOrRegion,
+        req.JurisdictionPackId,
+        req.ComplianceAccepted);
+
+    if (!validation.IsValid)
+    {
+        return Results.BadRequest(new { error = validation.ErrorCode, message = validation.Message });
+    }
+
+    var tenantId = Guid.NewGuid();
+    var outletId = Guid.NewGuid();
+    var packId = req.JurisdictionPackId!.Trim().ToUpperInvariant();
+    var country = req.CountryCode!.Trim().ToUpperInvariant();
+
+    await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+
+    // Verify selected jurisdiction pack exists & is active
+    await using (var packCmd = new NpgsqlCommand(
+        "SELECT 1 FROM public.jurisdiction_packs WHERE pack_id = @pid AND is_active = TRUE;",
+        session.Connection,
+        session.Transaction))
+    {
+        packCmd.Parameters.AddWithValue("pid", packId);
+        if (await packCmd.ExecuteScalarAsync(ct) is null)
+        {
+            return Results.BadRequest(new { error = "UNKNOWN_JURISDICTION_PACK", message = "Selected jurisdiction pack does not exist." });
+        }
+    }
+
+    await using (var insertTenant = new NpgsqlCommand(
+        @"INSERT INTO public.tenants
+          (tenant_id, legal_name, brand_name, country_code, state_or_region, jurisdiction_pack_id, compliance_accepted_at_utc, data_boundary_mode)
+          VALUES (@tid, @legal, @brand, @country, @region, @pack, NOW(), 'MODE_A');",
+        session.Connection,
+        session.Transaction))
+    {
+        insertTenant.Parameters.AddWithValue("tid", tenantId);
+        insertTenant.Parameters.AddWithValue("legal", req.LegalName!.Trim());
+        insertTenant.Parameters.AddWithValue("brand", req.BrandName!.Trim());
+        insertTenant.Parameters.AddWithValue("country", country);
+        insertTenant.Parameters.AddWithValue("region", req.StateOrRegion!.Trim());
+        insertTenant.Parameters.AddWithValue("pack", packId);
+        await insertTenant.ExecuteNonQueryAsync(ct);
+    }
+
+    await using (var insertOutlet = new NpgsqlCommand(
+        @"INSERT INTO public.outlets
+          (outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, tax_registration_ref, food_safety_license_ref)
+          VALUES (@oid, @tid, @code, @name, @country, @region, @pack, @taxRef, @fssaiRef);",
+        session.Connection,
+        session.Transaction))
+    {
+        insertOutlet.Parameters.AddWithValue("oid", outletId);
+        insertOutlet.Parameters.AddWithValue("tid", tenantId);
+        insertOutlet.Parameters.AddWithValue("code", string.IsNullOrWhiteSpace(req.PrimaryOutletCode) ? "OUTLET-001" : req.PrimaryOutletCode.Trim());
+        insertOutlet.Parameters.AddWithValue("name", string.IsNullOrWhiteSpace(req.PrimaryOutletName) ? req.BrandName!.Trim() : req.PrimaryOutletName.Trim());
+        insertOutlet.Parameters.AddWithValue("country", country);
+        insertOutlet.Parameters.AddWithValue("region", req.StateOrRegion!.Trim());
+        insertOutlet.Parameters.AddWithValue("pack", packId);
+        insertOutlet.Parameters.AddWithValue("taxRef", (object?)req.TaxRegistrationRef ?? DBNull.Value);
+        insertOutlet.Parameters.AddWithValue("fssaiRef", (object?)req.FoodSafetyLicenseRef ?? DBNull.Value);
+        await insertOutlet.ExecuteNonQueryAsync(ct);
+    }
+
+    await session.CommitAsync(ct);
+
+    var token = jwt.IssueTenantOwnerToken(tenantId, outletId, packId);
+    return Results.Created($"/api/v1/tenants/me/outlets/{outletId}", new
+    {
+        tenantId,
+        primaryOutletId = outletId,
+        jurisdictionPackId = packId,
+        dataBoundaryMode = "MODE_A",
+        accessToken = token
+    });
+});
+
+// Tenant-Scoped Endpoints (JWT tenant_id + PostgreSQL FORCE RLS)
+app.MapGet("/api/v1/tenants/me/outlets", async (ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    var tenantId = GetAuthenticatedTenantId(user);
+    await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+    await using var cmd = new NpgsqlCommand(
+        "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets ORDER BY created_at_utc;",
+        session.Connection,
+        session.Transaction);
+
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var outlets = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        outlets.Add(new
+        {
+            outletId = reader.GetGuid(0),
+            tenantId = reader.GetGuid(1),
+            outletCode = reader.GetString(2),
+            displayName = reader.GetString(3),
+            countryCode = reader.GetString(4),
+            stateOrRegion = reader.GetString(5),
+            jurisdictionPackId = reader.GetString(6),
+            status = reader.GetString(7)
+        });
+    }
+
+    return Results.Ok(outlets);
+}).RequireAuthorization("TenantOwner");
+
+app.MapGet("/api/v1/tenants/me/outlets/{outletId:guid}", async (Guid outletId, ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    var tenantId = GetAuthenticatedTenantId(user);
+    await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+    await using var cmd = new NpgsqlCommand(
+        "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets WHERE outlet_id = @oid;",
+        session.Connection,
+        session.Transaction);
+    cmd.Parameters.AddWithValue("oid", outletId);
+
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    if (!await reader.ReadAsync(ct))
+    {
+        return Results.NotFound(new { error = "OUTLET_NOT_FOUND_OR_FORBIDDEN" });
+    }
+
+    return Results.Ok(new
+    {
+        outletId = reader.GetGuid(0),
+        tenantId = reader.GetGuid(1),
+        outletCode = reader.GetString(2),
+        displayName = reader.GetString(3),
+        countryCode = reader.GetString(4),
+        stateOrRegion = reader.GetString(5),
+        jurisdictionPackId = reader.GetString(6),
+        status = reader.GetString(7)
+    });
+}).RequireAuthorization("TenantOwner");
+
+app.MapPost("/api/v1/tenants/me/outlets/{outletId:guid}/payment-providers", async (
+    Guid outletId,
+    ConfigurePaymentProviderRequest req,
+    ClaimsPrincipal user,
+    TenantDbSessionFactory db,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.ProviderId) || string.IsNullOrWhiteSpace(req.PaymentMode))
+    {
+        return Results.BadRequest(new { error = "PROVIDER_AND_MODE_REQUIRED" });
+    }
+
+    var tenantId = GetAuthenticatedTenantId(user);
+    await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+
+    string? outletPackId = null;
+    await using (var outletCmd = new NpgsqlCommand(
+        "SELECT jurisdiction_pack_id FROM public.outlets WHERE outlet_id = @oid;",
+        session.Connection,
+        session.Transaction))
+    {
+        outletCmd.Parameters.AddWithValue("oid", outletId);
+        outletPackId = (await outletCmd.ExecuteScalarAsync(ct)) as string;
+    }
+
+    if (outletPackId is null)
+    {
+        return Results.NotFound(new { error = "OUTLET_NOT_FOUND_OR_FORBIDDEN" });
+    }
+
+    // Validate provider exists and complies with the outlet's jurisdiction pack
+    await using (var catCmd = new NpgsqlCommand(
+        "SELECT 1 FROM public.payment_provider_catalog WHERE provider_id = @pid AND is_active = TRUE AND @pack = ANY(supported_jurisdictions) AND @mode = ANY(supported_modes);",
+        session.Connection,
+        session.Transaction))
+    {
+        catCmd.Parameters.AddWithValue("pid", req.ProviderId.Trim().ToUpperInvariant());
+        catCmd.Parameters.AddWithValue("pack", outletPackId);
+        catCmd.Parameters.AddWithValue("mode", req.PaymentMode.Trim().ToUpperInvariant());
+        if (await catCmd.ExecuteScalarAsync(ct) is null)
+        {
+            return Results.BadRequest(new { error = "PROVIDER_NOT_ELIGIBLE_FOR_JURISDICTION_OR_MODE" });
+        }
+    }
+
+    var configId = Guid.NewGuid();
+    await using (var upsert = new NpgsqlCommand(
+        @"INSERT INTO public.outlet_payment_configs
+          (config_id, tenant_id, outlet_id, provider_id, payment_mode, merchant_ref_masked, is_enabled)
+          VALUES (@cid, @tid, @oid, @pid, @mode, @mref, @enabled)
+          ON CONFLICT (outlet_id, provider_id, payment_mode)
+          DO UPDATE SET merchant_ref_masked = EXCLUDED.merchant_ref_masked, is_enabled = EXCLUDED.is_enabled, updated_at_utc = NOW();",
+        session.Connection,
+        session.Transaction))
+    {
+        upsert.Parameters.AddWithValue("cid", configId);
+        upsert.Parameters.AddWithValue("tid", tenantId);
+        upsert.Parameters.AddWithValue("oid", outletId);
+        upsert.Parameters.AddWithValue("pid", req.ProviderId.Trim().ToUpperInvariant());
+        upsert.Parameters.AddWithValue("mode", req.PaymentMode.Trim().ToUpperInvariant());
+        upsert.Parameters.AddWithValue("mref", string.IsNullOrWhiteSpace(req.MerchantRefMasked) ? "UNSPECIFIED" : req.MerchantRefMasked.Trim());
+        upsert.Parameters.AddWithValue("enabled", req.IsEnabled);
+        await upsert.ExecuteNonQueryAsync(ct);
+    }
+
+    await session.CommitAsync(ct);
+    return Results.Ok(new { configId, outletId, providerId = req.ProviderId.Trim().ToUpperInvariant(), paymentMode = req.PaymentMode.Trim().ToUpperInvariant(), isEnabled = req.IsEnabled });
+}).RequireAuthorization("TenantOwner");
+
+// Platform Admin Only: Register new payment providers dynamically by region & compliance
+app.MapPost("/api/v1/admin/payment-providers", async (
+    RegisterPaymentProviderRequest req,
+    TenantDbSessionFactory db,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.ProviderId) || string.IsNullOrWhiteSpace(req.ApiDocsUrl) || req.SupportedJurisdictions.Length == 0 || req.SupportedModes.Length == 0)
+    {
+        return Results.BadRequest(new { error = "INVALID_PAYMENT_PROVIDER_SPEC" });
+    }
+
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        @"INSERT INTO public.payment_provider_catalog
+          (provider_id, display_name, supported_jurisdictions, supported_modes, api_docs_url, driver_type, requires_online_relay, compliance_notes)
+          VALUES (@pid, @name, @jurs, @modes, @docs, @driver, @relay, @notes)
+          ON CONFLICT (provider_id) DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            supported_jurisdictions = EXCLUDED.supported_jurisdictions,
+            supported_modes = EXCLUDED.supported_modes,
+            api_docs_url = EXCLUDED.api_docs_url,
+            driver_type = EXCLUDED.driver_type,
+            requires_online_relay = EXCLUDED.requires_online_relay,
+            compliance_notes = EXCLUDED.compliance_notes,
+            is_active = TRUE;",
+        conn);
+
+    cmd.Parameters.AddWithValue("pid", req.ProviderId.Trim().ToUpperInvariant());
+    cmd.Parameters.AddWithValue("name", req.DisplayName.Trim());
+    cmd.Parameters.AddWithValue("jurs", req.SupportedJurisdictions);
+    cmd.Parameters.AddWithValue("modes", req.SupportedModes);
+    cmd.Parameters.AddWithValue("docs", req.ApiDocsUrl.Trim());
+    cmd.Parameters.AddWithValue("driver", req.DriverType.Trim());
+    cmd.Parameters.AddWithValue("relay", req.RequiresOnlineRelay);
+    cmd.Parameters.AddWithValue("notes", req.ComplianceNotes.Trim());
+    await cmd.ExecuteNonQueryAsync(ct);
+
+    return Results.Ok(new { providerId = req.ProviderId.Trim().ToUpperInvariant(), status = "REGISTERED" });
+}).RequireAuthorization("PlatformAdmin");
+
+app.Run();
+
+static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
+{
+    var raw = user.FindFirstValue("tenant_id");
+    return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
+}
+
+public sealed record TenantSignupRequest(
+    string? LegalName,
+    string? BrandName,
+    string? CountryCode,
+    string? StateOrRegion,
+    string? JurisdictionPackId,
+    bool ComplianceAccepted,
+    string? PrimaryOutletCode,
+    string? PrimaryOutletName,
+    string? TaxRegistrationRef,
+    string? FoodSafetyLicenseRef);
+
+public sealed record ConfigurePaymentProviderRequest(
+    string? ProviderId,
+    string? PaymentMode,
+    string? MerchantRefMasked,
+    bool IsEnabled = true);
+
+public sealed record RegisterPaymentProviderRequest(
+    string ProviderId,
+    string DisplayName,
+    string[] SupportedJurisdictions,
+    string[] SupportedModes,
+    string ApiDocsUrl,
+    string DriverType,
+    bool RequiresOnlineRelay,
+    string ComplianceNotes);
+
+public partial class Program;

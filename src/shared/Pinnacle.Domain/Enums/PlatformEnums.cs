@@ -1,0 +1,69 @@
+/*
+ * Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+ * Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+ * Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+ * licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+ * Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+ * Convention and WIPO).
+ *
+ * Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+ * no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+ * bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+ * PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+ * criminal law.
+ */
+
+namespace Pinnacle.Domain.Enums;
+
+/// <summary>
+/// Four-tier outlet data boundary model (Mode A strict local-only by default).
+/// </summary>
+public enum DataBoundaryMode
+{
+    ModeA_StrictLocalOnly = 0,
+    ModeB_ZeroKnowledgeCloudDr = 1,
+    ModeC_OptInAggregatedSync = 2,
+    ModeD_OptInFullAndLoyaltySync = 3
+}
+
+/// <summary>
+/// Six staff roles enforced identically at Hub API middleware across Windows and Android.
+/// </summary>
+public enum StaffRole
+{
+    Owner = 1,
+    Manager = 2,
+    Cashier = 3,
+    Captain = 4,
+    KitchenStaff = 5,
+    Employee = 6
+}
+
+/// <summary>
+/// Granular Ed25519 entitlement module flags.
+/// </summary>
+public static class PlatformModuleFlags
+{
+    public const string PosCore = "pos_core";
+    public const string Kds = "kds";
+    public const string MenuMedia = "menu_media";
+    public const string InventoryBom = "inventory_bom";
+    public const string Khata = "khata";
+    public const string LoyaltyCrm = "loyalty_crm";
+    public const string EBill = "ebill";
+    public const string FeedbackGoogle = "feedback_google";
+    public const string QrOrdering = "qr_ordering";
+    public const string StaffAttendance = "staff_attendance";
+    public const string AdvancedAnalytics = "advanced_analytics";
+    public const string AggregatorGateway = "aggregator_gateway";
+    public const string MultiOutletSync = "multi_outlet_sync";
+    public const string Commissary = "commissary";
+    public const string LocalAi = "local_ai";
+
+    public static readonly IReadOnlyList<string> All = new[]
+    {
+        PosCore, Kds, MenuMedia, InventoryBom, Khata, LoyaltyCrm, EBill,
+        FeedbackGoogle, QrOrdering, StaffAttendance, AdvancedAnalytics,
+        AggregatorGateway, MultiOutletSync, Commissary, LocalAi
+    };
+}
