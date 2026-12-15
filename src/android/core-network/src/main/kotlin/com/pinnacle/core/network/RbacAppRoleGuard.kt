@@ -33,7 +33,17 @@ enum class AndroidAppProfile(val permittedRoles: Set<AndroidStaffRole>) {
     CAPTAIN_FLOOR(setOf(AndroidStaffRole.OWNER, AndroidStaffRole.MANAGER, AndroidStaffRole.CAPTAIN)),
     KDS_KITCHEN(setOf(AndroidStaffRole.OWNER, AndroidStaffRole.MANAGER, AndroidStaffRole.KITCHEN_STAFF)),
     OWNER_EXECUTIVE(setOf(AndroidStaffRole.OWNER)),
-    MANAGER_SUPERVISOR(setOf(AndroidStaffRole.OWNER, AndroidStaffRole.MANAGER))
+    MANAGER_SUPERVISOR(setOf(AndroidStaffRole.OWNER, AndroidStaffRole.MANAGER)),
+    EMPLOYEE_ATTENDANCE(
+        setOf(
+            AndroidStaffRole.OWNER,
+            AndroidStaffRole.MANAGER,
+            AndroidStaffRole.CASHIER,
+            AndroidStaffRole.CAPTAIN,
+            AndroidStaffRole.KITCHEN_STAFF,
+            AndroidStaffRole.EMPLOYEE
+        )
+    )
 }
 
 data class StaffSessionIdentity(

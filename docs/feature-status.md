@@ -49,13 +49,13 @@
 | --- | --- | --- | --- |
 | `3.1` | Stocks/Inventory, Prep Batches, BOM Auto-Deduction & AvT Variance | `VERIFIED_END_TO_END` | FEFO batches, immutable `stock_movements` trigger, `OFF_PREMISE_PACKAGING` channel filter, pre/post-KOT void restock vs `COOKED_WASTE`, draft POs below `min_level`, exact AvT variance, & concurrent last-2-unit `SERIALIZABLE` sale race + `auto_86_from_stock` (`InventoryBomAndAvtTests` 1/1) |
 | `3.2` | Smart Reporting, Business Optimization Suite, Tip Pooling & Loss Prevention | `VERIFIED_END_TO_END` | Offline `BusinessOptimizationEngine` (Menu Engineering Kasavana-Smith matrix, Market Basket pairs, RevPASH, Kitchen SLA percentiles, RFM/Churn, SPLH, Profit Recovery Scorecard), ledger-reconciled `SmartReportingService` + `009_TipsRiderCodAndAnomalies.sql`, exact 100% tip pool allocation, Rider COD ledger, & seeded anomaly detection (`ReportingAndLossPreventionTests` 2/2) |
-| `3.3` | Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`) | `IN_PROGRESS` | `AttendanceAntiProxyTests` & `ShiftAttendanceTests` |
+| `3.3` | Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`) | `VERIFIED_END_TO_END` | `010_EmployeeShiftsAndAttendance.sql`, `AttendanceShiftService.cs` (30s HMAC QR, time-boxed <=24h revocable Biller delegation, StrongBox 1:1 device ownership `403 DEVICE_OWNER_MISMATCH`, split/overnight shifts, Hub UTC clock, Kiosk PIN fallback, Manager override + CSV SPLH), & native Jetpack Compose `app-attendance` APK (`AttendanceAntiProxyTests` 1/1, `ShiftAttendanceTests` 1/1, Gradle `:app-attendance:testDebugUnitTest` + `assembleDebug`) |
 
 ## Phase 4 — Guest QR Ordering, High Availability, Opt-In Sync & Zero-Trust Support
 
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
-| `4.1` | Guest QR Ordering (`Pinnacle.LocalQrHost` + Opt-In `Pinnacle.EdgeRelay`) | `PLANNED` | Flood `429`, closed `401`, customer `403` on staff, zero payload retention |
+| `4.1` | Guest QR Ordering (`Pinnacle.LocalQrHost` + Opt-In `Pinnacle.EdgeRelay`) | `IN_PROGRESS` | Flood `429`, closed `401`, customer `403` on staff, zero payload retention |
 | `4.2` | High Availability (Primary + Warm-Standby WAL Failover $<15\text{s}$) | `PLANNED` | `FailoverDrillTests` |
 | `4.3` | Four-Tier Opt-In Sync, Consent Contract & Remote Mobile Reporting | `PLANNED` | Mode A block, Mode C zero PII, DEK cryptographic purge |
 | `4.4` | Zero-Trust Exceptional Support Access (`Pinnacle.SupportBroker`) | `PLANNED` | Blocked without grant/scope, immediate revoke, local audit |

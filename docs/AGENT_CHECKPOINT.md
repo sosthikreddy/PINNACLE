@@ -41,7 +41,8 @@
 - **Phase 2 Audit Gate:** Signed off (`40136cb`).
 - **Step 3.1 (`Inventory, Prep Batches, BOM Auto-Deduction & AvT Variance`):** `VERIFIED_END_TO_END` — Added `008_InventoryBomAndAvt.sql`, `InventoryBomService.cs`, and `InventoryBomAndAvtTests.cs` against PostgreSQL 16.16 (`1/1` passed).
 - **Step 3.2 (`Smart Reporting, Business Optimization Suite, Tip Pooling & Loss Prevention`):** `VERIFIED_END_TO_END` — Added `BusinessOptimizationEngine.cs`, `009_TipsRiderCodAndAnomalies.sql`, `SmartReportingService.cs`, and `ReportingAndLossPreventionTests.cs` against PostgreSQL 16.16 (`2/2` passed: 100% ledger reconciliation, tip pooling paise conservation, rider COD tracking, and seeded anomaly detection).
-- **Next Active Step:** `Step 3.3` — Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`).
+- **Step 3.3 (`Employee Shifts & Native Android Staff Attendance App`):** `VERIFIED_END_TO_END` — Added `010_EmployeeShiftsAndAttendance.sql`, `AttendanceShiftService.cs`, `app-attendance` (`com.pinnacle.attendance`, `AttendanceMainActivity.kt`, `EmployeeAttendanceController.kt`, CameraX + Compose + StrongBox device binding), `AttendanceAntiProxyTests` (1/1), `ShiftAttendanceTests` (1/1), & `AttendanceAppVerificationTest` (APK assembled cleanly, 157 Maven deps license verified).
+- **Phase 3 Complete (`Steps 3.1–3.3`); Next Active Step:** `Step 4.1` — Guest QR Ordering (`Pinnacle.LocalQrHost` + `src/guest-qr` + Opt-In `Pinnacle.EdgeRelay`).
 - **Step 0.3 Plan:** `src/shared/Pinnacle.Security` Ed25519 licensing + monotonic anti-tamper + grace behavior tests.
 - **Step 0.4 Plan:** `src/local-hub/Pinnacle.OutletService` single-outlet binding, Private CA (DPAPI), QR/short-code pairing, mTLS + CRL revocation + seat limits + tests.
 - **Step 0.5 Plan:** Argon2id + AES-256-GCM encrypted backup/restore + optional Shamir key-split + pre-migration snapshots + sandbox restore SHA-256 verification drill.
