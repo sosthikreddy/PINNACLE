@@ -25,9 +25,10 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDirs("src/main/kotlin")
-            proto {
-                srcDir("../../../contracts/proto")
-            }
+            (this as org.gradle.api.plugins.ExtensionAware).extensions
+                .configure<org.gradle.api.file.SourceDirectorySet>("proto") {
+                    srcDir("../../../contracts/proto")
+                }
         }
         getByName("test") {
             java.srcDirs("src/test/kotlin")

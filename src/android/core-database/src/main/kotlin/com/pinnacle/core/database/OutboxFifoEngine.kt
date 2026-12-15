@@ -93,36 +93,43 @@ class RoomOutboxStore(private val dao: OutboxDao) : OutboxStore {
 }
 
 class InMemoryEncryptedOutboxStore : OutboxStore {
+    private val lock = Any()
     private val entries = LinkedHashMap<String, OfflineOutboxEntity>()
 
-    @Synchronized
     override suspend fun enqueue(entry: OfflineOutboxEntity) {
         OfflineCachePiiSanitizer.assertZeroTier1Pii(entry.payloadJson)
-        entries[entry.idempotencyKey] = entry
+        synchronized(lock) {
+            entries[entry.idempotencyKey] = entry
+        }
     }
 
-    @Synchronized
     override suspend fun getFlushableFifo(): List<OfflineOutboxEntity> =
-        entries.values
-            .filter { it.status == OutboxStatus.PENDING || it.status == OutboxStatus.FAILED }
-            .sortedBy { it.sequenceNo }
+        synchronized(lock) {
+            entries.values
+                .filter { it.status == OutboxStatus.PENDING || it.status == OutboxStatus.FAILED }
+                .sortedBy { it.sequenceNo }
+        }
 
-    @Synchronized
     override suspend fun updateStatus(idempotencyKey: String, status: String, conflictReason: String?) {
-        val current = entries[idempotencyKey] ?: return
-        entries[idempotencyKey] = current.copy(
-            status = status,
-            conflictReason = conflictReason,
-            attemptCount = current.attemptCount + 1
-        )
+        synchronized(lock) {
+            val current = entries[idempotencyKey] ?: return
+            entries[idempotencyKey] = current.copy(
+                status = status,
+                conflictReason = conflictReason,
+                attemptCount = current.attemptCount + 1
+            )
+        }
     }
 
-    @Synchronized
     override suspend fun countUnresolved(): Int =
-        entries.values.count { it.status != OutboxStatus.ACKED }
+        synchronized(lock) {
+            entries.values.count { it.status != OutboxStatus.ACKED }
+        }
 
-    @Synchronized
-    fun snapshotAll(): List<OfflineOutboxEntity> = entries.values.sortedBy { it.sequenceNo }
+    fun snapshotAll(): List<OfflineOutboxEntity> =
+        synchronized(lock) {
+            entries.values.sortedBy { it.sequenceNo }
+        }
 }
 
 /**
