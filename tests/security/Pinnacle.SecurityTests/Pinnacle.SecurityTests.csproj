@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\..\src\shared\Pinnacle.Contracts\Pinnacle.Contracts.csproj" />
     <ProjectReference Include="..\..\..\src\cloud\Pinnacle.ControlPlane\Pinnacle.ControlPlane.csproj" />
     <ProjectReference Include="..\..\..\src\cloud\Pinnacle.SyncVault\Pinnacle.SyncVault.csproj" />
+    <ProjectReference Include="..\..\..\src\cloud\Pinnacle.SupportBroker\Pinnacle.SupportBroker.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.OutletService\Pinnacle.OutletService.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.Data\Pinnacle.Data.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.Hal\Pinnacle.Hal.csproj" />

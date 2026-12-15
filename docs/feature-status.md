@@ -58,12 +58,12 @@
 | `4.1` | Guest QR Ordering (`Pinnacle.LocalQrHost` + Opt-In `Pinnacle.EdgeRelay`) | `VERIFIED_END_TO_END` | `Pinnacle.LocalQrHost` (`GuestQrHostEngine`: LAN Wi-Fi default, `card_400`/`hero_1080` & FSSAI/allergens, `PENDING_APPROVAL` cart, zero-gating feedback, per-IP/token `429` flood limit, revocable `401` token, `aud=pinnacle-customer` blocked `403` on staff), `src/guest-qr` React+TS Vite SPA, & `Pinnacle.EdgeRelay` (Mode A disabled `403`, zero-retention post-ACK wipe) (`RateLimitFloodTests` 1/1, Vite build OK) |
 | `4.2` | High Availability (Primary + Warm-Standby WAL Failover $<15\text{s}$) | `VERIFIED_END_TO_END` | `WarmStandbyFailoverService` + `HubResilientConnectionRouter`: live PostgreSQL 16 WAL streaming replication (`pg_basebackup`), sudden primary crash kill, split-brain epoch fencing (`STALE_PRIMARY_EPOCH_FENCED`), `<15s` `pg_promote()` + recovery exit, & seamless post-failover contiguous invoice hashing (`FailoverDrillTests` 1/1) |
 | `4.3` | Four-Tier Opt-In Sync, Consent Contract & Remote Mobile Reporting | `VERIFIED_END_TO_END` | `011_SyncConsentAndVault.sql`, `Pinnacle.SyncVault` (PostgreSQL `ENABLE/FORCE RLS`, Mode A hard-block, Mode B AES-256-GCM zero-knowledge DR, Mode C zero-PII financial summaries + `PARTIAL_SYNC` / `SYNCED_CLOUD` freshness, Mode D opt-in CRM/loyalty, Pause Sync, DEK cryptographic purge + signed ErasureCertificate), & `SyncConsentAndFreshnessViewModel` (`SyncVaultConsentTests` 1/1, `OptInSyncAndPurgeTests` 1/1) |
-| `4.4` | Zero-Trust Exceptional Support Access (`Pinnacle.SupportBroker`) | `IN_PROGRESS` | Blocked without grant/scope, immediate revoke, local audit |
+| `4.4` | Zero-Trust Exceptional Support Access (`Pinnacle.SupportBroker`) | `VERIFIED_END_TO_END` | `012_SupportGrantsAndAudit.sql`, `ZeroTrustSupportBrokerService` (zero standing access `403`, time-boxed 15/30/60m Owner grant, `DiagnosticsOnly`/`ReadOnlyConfig`/`GuidedRemediate` scope enforcement, TTL expiry, instant `[REVOKE NOW]` fence, live Owner banner, & immutable `audit_events`) (`SupportBrokerTests` 1/1) |
 
 ## Phase 5 — Food Delivery Integrations, Commissary & On-Premise Intelligence
 
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
-| `5.1` | Opt-In Aggregator Gateway (`Zomato`, `Swiggy`, `ONDC`, `UberEats`, `DoorDash`) | `PLANNED` | Webhook auth, SKU quarantine, 2-way 86, payout recon |
+| `5.1` | Opt-In Aggregator Gateway (`Zomato`, `Swiggy`, `ONDC`, `UberEats`, `DoorDash`) | `IN_PROGRESS` | Webhook auth, SKU quarantine, 2-way 86, payout recon |
 | `5.2` | Commissary / Central Kitchen, Franchise Locks & Reservations | `PLANNED` | Variance recon, `403` on `CORPORATE_LOCKED` |
 | `5.3` | On-Premise Zero-PII Forecasting & Legacy CSV/Excel Importer | `PLANNED` | Dry-run abort, batch rollback, zero external network |
