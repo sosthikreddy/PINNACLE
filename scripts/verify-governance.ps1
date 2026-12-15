@@ -188,8 +188,8 @@ foreach ($af in $assetsFiles) {
                     $lic = $ns.license.InnerText.Trim()
                 } elseif ($ns.licenseUrl) {
                     $url = [string]$ns.licenseUrl
-                    if ($url -match 'mit-license|licenses\.nuget\.org/MIT') { $lic = "MIT" }
-                    elseif ($url -match 'apache\.org/licenses/LICENSE-2\.0|licenses\.nuget\.org/Apache-2\.0') { $lic = "Apache-2.0" }
+                    if ($url -match 'mit-license|licenses\.nuget\.org/MIT|github\.com/dotnet/corefx/blob/master/LICENSE\.TXT') { $lic = "MIT" }
+                    elseif ($url -match 'apache\.org/licenses/LICENSE-2\.0|licenses\.nuget\.org/Apache-2\.0|raw\.githubusercontent\.com/xunit/xunit/master/license\.txt') { $lic = "Apache-2.0" }
                     elseif ($url -match 'BSD-3-Clause|licenses\.nuget\.org/BSD-3-Clause') { $lic = "BSD-3-Clause" }
                     elseif ($url -match 'BSD-2-Clause|licenses\.nuget\.org/BSD-2-Clause') { $lic = "BSD-2-Clause" }
                     elseif ($url -match 'postgresql\.org/about/licence') { $lic = "PostgreSQL" }
