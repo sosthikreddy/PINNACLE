@@ -14,5 +14,5 @@
 | 10 | Polyglot / malicious image uploads or EXIF GPS leakage | Magic-byte inspection (JPEG/PNG/WebP only), pixel/byte caps, 100% EXIF strip, local transcode | `tests/integration/` (`MenuMediaAndOrderTests`) | `VERIFIED_END_TO_END` |
 | 11 | Employee proxy attendance fraud & phone-clock spoofing | 30s rotating HMAC-SHA256 QR + StrongBox single-device binding + Hub UTC timestamp | `tests/security/` (`AttendanceAntiProxyTests`) | `PLANNED` |
 | 12 | Unauthorized Biller Attendance QR abuse | Cashier/Biller default `403` + time-boxed biometrically signed Manager/Owner delegation grant | `tests/security/` (`AttendanceAntiProxyTests`) | `PLANNED` |
-| 13 | Customer-to-Staff token privilege escalation | Physically isolated customer identity store & JWT `aud` claim (`pinnacle-customer` vs `pinnacle-staff`) | `tests/security/` (`PiiAndCustomerAuthTests`) | `PLANNED` |
+| 13 | Customer-to-Staff token privilege escalation | Physically isolated customer identity store & JWT `aud` claim (`pinnacle-customer` vs `pinnacle-staff`) | `tests/security/` (`PiiAndCustomerAuthTests`) | `VERIFIED_END_TO_END` |
 | 14 | Khata credit-limit bypass & phone-farming discounts | `SERIALIZABLE` credit-limit check + Manager override + Loss-Prevention phone-farming alerts | `tests/integration/` (`KhataAccountingTests`) | `PLANNED` |

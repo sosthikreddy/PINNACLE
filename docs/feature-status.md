@@ -39,7 +39,7 @@
 | --- | --- | --- | --- |
 | `2.1` | Advanced POS, Floor Plan Editor, Splits & Credit Notes | `VERIFIED_END_TO_END` | Fractional/timed/combo allocation, schedule resolver, floor dwell heatmaps, transfer/merge, course hold/fire, equal/ratio/item splits, statutory gap-free Credit Notes (`CN-000001`+) & replacement invoices; 100 randomized PG16 scenarios balanced (`0` discrepancy) + negative checks (`AdvancedPosConservationTests` 2/2) |
 | `2.2` | Certified Payment Terminal SDK (`Manual+DynamicUPI`, `PineLabs`, `RazorpayPOS`, `PaytmPOS`, `StripeTerminal`) & Webhook Validation | `VERIFIED_END_TO_END` | 5 `IPaymentTerminalDriver` adapters + `PaymentTerminalRegistry` (Dynamic UPI QR + P2PE masked last-4 + gateway ref only), HMAC-SHA256 & Ed25519 `<5m` webhook validator + PG16 `payment_webhook_events` replay ledger (`401` forged/expired, `409` replay, `400` PAN block; `WebhookSecurityTests` 2/2) |
-| `2.3` | Privacy-First CRM, Loyalty & Isolated Customer Auth | `PLANNED` | `PiiAndCustomerAuthTests` |
+| `2.3` | Privacy-First CRM, Loyalty & Isolated Customer Auth | `VERIFIED_END_TO_END` | AES-256-GCM PII vault + salted phone hash + API masking + `SensitiveLogScrubber` (zero canary leakage), 60s `no-store` audited reveal (`403` without `Permissions.CustomerPiiReveal`), loyalty verification + refund clawback, DPDP/GDPR Right-to-Erasure, offline counter codes, opt-in OTP flood guard (`3/phone/15m -> 429`), and `aud=pinnacle-customer` staff `403` (`PiiAndCustomerAuthTests` 2/2) |
 | `2.4` | Due Bills as "Khata" & Shift Reconciliation | `PLANNED` | `KhataAccountingTests` |
 | `2.5` | Repeat-Customer Discounts, E-Bills & Google-Linked Feedback | `PLANNED` | Zero review gating, consent-gated messaging, PDF checks |
 
