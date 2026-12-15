@@ -1,0 +1,39 @@
+# .NET & Visual Studio
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.vs/
+*.nupkg
+*.snupkg
+*.msix
+*.appx
+*.cer
+*.pfx
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Node / Web
+node_modules/
+dist/
+.vite/
+
+# Local Data, Backups & Secrets (NEVER COMMIT)
+*.key
+*.pem
+*.p12
+*.env
+.env.*
+backups/
+pgdata/
+sbom/
+logs/
+*.log

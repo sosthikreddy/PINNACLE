@@ -1,0 +1,69 @@
+# PINNACLE Feature & Verification Status Registry
+
+> **Status Lifecycle:** `PLANNED` -> `SPEC_APPROVED` -> `IMPLEMENTED` -> `VERIFIED_END_TO_END` | `UNSUPPORTED`
+> **Rule:** Never mark `VERIFIED_END_TO_END` until automated positive and negative tests pass after the final edit.
+
+## Pre-Phase & Brand Foundation
+
+| ID | Component / Step | Status | Evidence / Gate |
+| --- | --- | --- | --- |
+| `PRE-0` | Architectural Lock (`docs/DECISIONS_LOCKED.json`) | `VERIFIED_END_TO_END` | Committed (`0ac5a28`); multi-jurisdiction onboarding select + 4-tier data boundary locked |
+| `PRE-1` | Custom PINNACLE Logo Build (`brand/`) | `VERIFIED_END_TO_END` | Master SVGs, Android VectorDrawables, WinUI 3 XAML tokens, and 33 raster/ICO/ESC-POS thermal assets generated via MIT `SkiaSharp` (`tools/Pinnacle.BrandGenerator`) & visually verified |
+
+## Phase 0 — Security Foundation, Multi-Tenancy & Control Plane
+
+| Step | Scope | Status | Verification Gate |
+| --- | --- | --- | --- |
+| `0.1` | Governance, Copyright Headers, SBOM & License/Secret/PAN Gate | `VERIFIED_END_TO_END` | `Run-GovernanceGateTests.ps1` 5/5 passed (clean repo `0`, GPL/AGPL/secret/PAN/typo fixtures rejected non-zero) |
+| `0.2` | Cloud Control Plane (`Pinnacle.ControlPlane`) & PostgreSQL RLS + Signup Jurisdiction/Payment Registry | `PLANNED` | `TenantIsolationTests`: Tenant A gets `0 rows` / `403` on Tenant B via API & direct SQL |
+| `0.3` | Ed25519 Offline Licensing & Monotonic Anti-Tamper | `PLANNED` | Offline activation, 1-byte tamper reject, clock-rollback detect, non-disruptive grace |
+| `0.4` | Local Outlet Hub (`Pinnacle.OutletService`), Private CA & mTLS Pairing | `PLANNED` | Plain HTTP fails; untrusted/wrong-role/revoked certs `401/403`; paired device succeeds |
+| `0.5` | Encrypted Backups (Argon2id + AES-256-GCM + Optional Shamir), Snapshots & Sandbox Restore Drill | `PLANNED` | Drop DB -> restore with Recovery Key -> 100% SHA-256 match; wrong key fails |
+| `0.6` | Cloud Platform Admin Portal Skeleton (`src/cloud/admin-portal`) | `PLANNED` | Issues Ed25519 bundle; `403/404` on any restaurant data route; custom PINNACLE branding |
+
+## Phase 1 — Core Local POS, Menu + Adaptive Food Photos, Kitchen Routing & Native Apps
+
+| Step | Scope | Status | Verification Gate |
+| --- | --- | --- | --- |
+| `1.1` | Shared gRPC Protobuf Contracts (20 services) & RBAC/ABAC Middleware | `PLANNED` | `RbacMatrixTests` |
+| `1.2` | Jurisdiction Tax Pack Engine (`IN-GST-DPDP`, `US-SALES-TAX`, `EU-GDPR-TSE`, `GCC-ZATCA`) & Immutable Invoice Ledger | `PLANNED` | Tax precision, 20-thread concurrency, hash-chain tamper |
+| `1.3` | Menu Engine, `Pinnacle.Media` (4 renditions, EXIF strip, magic bytes) & Core Order Lifecycle | `PLANNED` | `MenuMediaAndOrderTests` |
+| `1.4` | Native Hardware Abstraction Layer (`Pinnacle.Hal`) + `tests/hardware-sim/` | `PLANNED` | 1,000-ticket fault soak test |
+| `1.5` | Native Windows Apps (WinUI 3: Owner Studio, Manager Desk, Cashier POS, Windows KDS) | `PLANNED` | Windows CI MSIX + ViewModel tests |
+| `1.6` | Native Android Apps (Floor & Kitchen: `app-captain`, `app-kds`) | `PLANNED` | 50 offline mutations FIFO + 86 prompt + SQLCipher PII check |
+| `1.7` | Native Android Apps (Management: `app-owner`, `app-manager`) | `PLANNED` | Mode A offline, `403` unassigned, 60s override token, `FLAG_SECURE` |
+
+## Phase 2 — Advanced Hospitality, Payments, Khata, Customer Auth, Loyalty, Discounts, E-Bills & Feedback
+
+| Step | Scope | Status | Verification Gate |
+| --- | --- | --- | --- |
+| `2.1` | Advanced POS, Floor Plan Editor, Splits & Credit Notes | `PLANNED` | 100 randomized accounting conservation proofs |
+| `2.2` | Certified Payment Terminal SDK (`Manual+DynamicUPI`, `PineLabs`, `RazorpayPOS`, `PaytmPOS`, `StripeTerminal`) & Webhook Validation | `PLANNED` | Forged/expired/replayed webhooks rejected (`401/409`) |
+| `2.3` | Privacy-First CRM, Loyalty & Isolated Customer Auth | `PLANNED` | `PiiAndCustomerAuthTests` |
+| `2.4` | Due Bills as "Khata" & Shift Reconciliation | `PLANNED` | `KhataAccountingTests` |
+| `2.5` | Repeat-Customer Discounts, E-Bills & Google-Linked Feedback | `PLANNED` | Zero review gating, consent-gated messaging, PDF checks |
+
+## Phase 3 — Inventory/BOM, Analytics, Employee Shifts & Rotating-QR Attendance App
+
+| Step | Scope | Status | Verification Gate |
+| --- | --- | --- | --- |
+| `3.1` | Stocks/Inventory, Prep Batches, BOM Auto-Deduction & AvT Variance | `PLANNED` | Channel packaging, waste vs restock, concurrency 86 |
+| `3.2` | Smart Reporting, Business Optimization Suite, Tip Pooling & Loss Prevention | `PLANNED` | Ledger reconciliation, tip sum 100%, seeded anomalies |
+| `3.3` | Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`) | `PLANNED` | `AttendanceAntiProxyTests` & `ShiftAttendanceTests` |
+
+## Phase 4 — Guest QR Ordering, High Availability, Opt-In Sync & Zero-Trust Support
+
+| Step | Scope | Status | Verification Gate |
+| --- | --- | --- | --- |
+| `4.1` | Guest QR Ordering (`Pinnacle.LocalQrHost` + Opt-In `Pinnacle.EdgeRelay`) | `PLANNED` | Flood `429`, closed `401`, customer `403` on staff, zero payload retention |
+| `4.2` | High Availability (Primary + Warm-Standby WAL Failover $<15\text{s}$) | `PLANNED` | `FailoverDrillTests` |
+| `4.3` | Four-Tier Opt-In Sync, Consent Contract & Remote Mobile Reporting | `PLANNED` | Mode A block, Mode C zero PII, DEK cryptographic purge |
+| `4.4` | Zero-Trust Exceptional Support Access (`Pinnacle.SupportBroker`) | `PLANNED` | Blocked without grant/scope, immediate revoke, local audit |
+
+## Phase 5 — Food Delivery Integrations, Commissary & On-Premise Intelligence
+
+| Step | Scope | Status | Verification Gate |
+| --- | --- | --- | --- |
+| `5.1` | Opt-In Aggregator Gateway (`Zomato`, `Swiggy`, `ONDC`, `UberEats`, `DoorDash`) | `PLANNED` | Webhook auth, SKU quarantine, 2-way 86, payout recon |
+| `5.2` | Commissary / Central Kitchen, Franchise Locks & Reservations | `PLANNED` | Variance recon, `403` on `CORPORATE_LOCKED` |
+| `5.3` | On-Premise Zero-PII Forecasting & Legacy CSV/Excel Importer | `PLANNED` | Dry-run abort, batch rollback, zero external network |

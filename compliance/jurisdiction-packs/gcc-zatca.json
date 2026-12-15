@@ -1,0 +1,24 @@
+{
+  "packId": "GCC-ZATCA",
+  "version": "2026.1.0",
+  "countryCode": "SA",
+  "displayName": "GCC / Saudi Arabia — VAT & ZATCA Phase 2 TLV QR / UBL XML",
+  "currency": "SAR",
+  "privacyRegime": "PDPL",
+  "foodSafetyLabel": "SFDA / Municipal Food License",
+  "taxModel": {
+    "regime": "VAT",
+    "supportsCompositionScheme": false,
+    "components": ["VAT_15"],
+    "requiresHsnSac": false
+  },
+  "fiscalRules": {
+    "monotonicGapFreeSequence": true,
+    "invoiceHashChainAlg": "SHA-256",
+    "creditNoteRequiredForReversal": true,
+    "phase1HardwareFiscalMandatory": false,
+    "fiscalSignerHook": "ZATCA_TLV_UBL_READY"
+  },
+  "recommendedPaymentProviders": ["MANUAL_DYNAMIC_UPI", "STRIPE_TERMINAL"],
+  "recommendedAggregators": ["ZOMATO", "UBER_EATS"]
+}

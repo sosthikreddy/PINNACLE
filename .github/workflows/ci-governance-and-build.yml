@@ -1,0 +1,48 @@
+name: PINNACLE CI Governance, Build & Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  governance-gate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Governance, Copyright, Secret/PCI & SBOM License Gate
+        shell: pwsh
+        run: ./tests/governance/Run-GovernanceGateTests.ps1
+
+  dotnet-build-and-test:
+    needs: governance-gate
+    runs-on: windows-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pinnacle_ci_password
+          POSTGRES_DB: pinnacle_control_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore & Verify SBOM
+        shell: pwsh
+        run: |
+          if (Test-Path "Pinnacle.sln") {
+            dotnet restore Pinnacle.sln
+            ./scripts/verify-governance.ps1
+            dotnet build Pinnacle.sln --no-restore -c Release
+            dotnet test Pinnacle.sln --no-build -c Release
+          }

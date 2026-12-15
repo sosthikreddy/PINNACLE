@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "2026.1.0",
+  "modeADefault": "DISABLED_IN_MODE_A",
+  "extensible": true,
+  "aggregators": [
+    {
+      "aggregatorId": "ZOMATO",
+      "displayName": "Zomato",
+      "supportedJurisdictions": ["IN-GST-DPDP", "GCC-ZATCA"],
+      "apiDocsUrl": "https://developers.zomato.com/",
+      "adapterType": "Pinnacle.Integrations.Aggregators.ZomatoAdapter",
+      "requiredPhotoProfile": "aggregator_square_1200"
+    },
+    {
+      "aggregatorId": "SWIGGY",
+      "displayName": "Swiggy",
+      "supportedJurisdictions": ["IN-GST-DPDP"],
+      "apiDocsUrl": "https://partner.swiggy.com/",
+      "adapterType": "Pinnacle.Integrations.Aggregators.SwiggyAdapter",
+      "requiredPhotoProfile": "aggregator_square_1200"
+    },
+    {
+      "aggregatorId": "ONDC",
+      "displayName": "ONDC Beckn Retail/F&B",
+      "supportedJurisdictions": ["IN-GST-DPDP"],
+      "apiDocsUrl": "https://ondc.org/protocol-specifications/",
+      "adapterType": "Pinnacle.Integrations.Aggregators.OndcAdapter",
+      "requiredPhotoProfile": "aggregator_square_1200"
+    },
+    {
+      "aggregatorId": "UBER_EATS",
+      "displayName": "Uber Eats",
+      "supportedJurisdictions": ["US-SALES-TAX", "EU-GDPR-TSE", "GCC-ZATCA"],
+      "apiDocsUrl": "https://developer.uber.com/docs/eats/introduction",
+      "adapterType": "Pinnacle.Integrations.Aggregators.UberEatsAdapter",
+      "requiredPhotoProfile": "aggregator_square_1200"
+    },
+    {
+      "aggregatorId": "DOORDASH",
+      "displayName": "DoorDash Marketplace",
+      "supportedJurisdictions": ["US-SALES-TAX"],
+      "apiDocsUrl": "https://developer.doordash.com/",
+      "adapterType": "Pinnacle.Integrations.Aggregators.DoorDashAdapter",
+      "requiredPhotoProfile": "aggregator_square_1200"
+    }
+  ]
+}

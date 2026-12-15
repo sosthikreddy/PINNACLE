@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "2026.1.0",
+  "pciComplianceRule": "PCI-DSS v4.0 SAQ-B-IP / P2PE scope minimization; zero raw PAN, CVV, PIN block, or magnetic track storage.",
+  "extensible": true,
+  "providers": [
+    {
+      "providerId": "MANUAL_DYNAMIC_UPI",
+      "displayName": "Manual Tender + Dynamic UPI QR",
+      "supportedJurisdictions": ["IN-GST-DPDP", "US-SALES-TAX", "EU-GDPR-TSE", "GCC-ZATCA"],
+      "supportedModes": ["CASH", "EXTERNAL_CARD_REF", "DYNAMIC_UPI_QR", "BANK_TRANSFER"],
+      "apiDocsUrl": "https://www.npci.org.in/what-we-do/upi/product-overview",
+      "driverType": "Pinnacle.Hal.Payments.ManualDynamicUpiDriver",
+      "requiresOnlineRelay": false,
+      "requiresExplicitOwnerConfig": false
+    },
+    {
+      "providerId": "PINE_LABS",
+      "displayName": "Pine Labs Plutus / Cloud POS",
+      "supportedJurisdictions": ["IN-GST-DPDP"],
+      "supportedModes": ["P2PE_EDC_CARD", "DYNAMIC_UPI_EDC", "EMI"],
+      "apiDocsUrl": "https://developer.pinelabs.com/",
+      "driverType": "Pinnacle.Hal.Payments.PineLabsTerminalDriver",
+      "requiresOnlineRelay": false,
+      "requiresExplicitOwnerConfig": true
+    },
+    {
+      "providerId": "RAZORPAY_POS",
+      "displayName": "Razorpay POS (Ezetap)",
+      "supportedJurisdictions": ["IN-GST-DPDP"],
+      "supportedModes": ["P2PE_EDC_CARD", "DYNAMIC_UPI_EDC", "BHARAT_QR"],
+      "apiDocsUrl": "https://razorpay.com/docs/payments/pos/",
+      "driverType": "Pinnacle.Hal.Payments.RazorpayPosTerminalDriver",
+      "requiresOnlineRelay": false,
+      "requiresExplicitOwnerConfig": true
+    },
+    {
+      "providerId": "PAYTM_POS",
+      "displayName": "Paytm All-in-One POS / Dynamic QR",
+      "supportedJurisdictions": ["IN-GST-DPDP"],
+      "supportedModes": ["P2PE_EDC_CARD", "DYNAMIC_UPI_EDC", "PAYTM_WALLET"],
+      "apiDocsUrl": "https://business.paytm.com/docs/",
+      "driverType": "Pinnacle.Hal.Payments.PaytmPosTerminalDriver",
+      "requiresOnlineRelay": false,
+      "requiresExplicitOwnerConfig": true
+    },
+    {
+      "providerId": "STRIPE_TERMINAL",
+      "displayName": "Stripe Terminal (S700 / WisePOS E)",
+      "supportedJurisdictions": ["US-SALES-TAX", "EU-GDPR-TSE", "GCC-ZATCA"],
+      "supportedModes": ["P2PE_EDC_CARD", "CONTACTLESS_NFC"],
+      "apiDocsUrl": "https://docs.stripe.com/terminal",
+      "driverType": "Pinnacle.Hal.Payments.StripeTerminalDriver",
+      "requiresOnlineRelay": false,
+      "requiresExplicitOwnerConfig": true
+    }
+  ]
+}

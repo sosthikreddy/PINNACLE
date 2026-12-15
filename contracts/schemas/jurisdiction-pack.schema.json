@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PINNACLE Jurisdiction Tax & Compliance Pack",
+  "type": "object",
+  "required": [
+    "packId",
+    "version",
+    "countryCode",
+    "displayName",
+    "currency",
+    "privacyRegime",
+    "foodSafetyLabel",
+    "taxModel",
+    "fiscalRules",
+    "recommendedPaymentProviders",
+    "recommendedAggregators"
+  ],
+  "properties": {
+    "packId": { "type": "string", "enum": ["IN-GST-DPDP", "US-SALES-TAX", "EU-GDPR-TSE", "GCC-ZATCA"] },
+    "version": { "type": "string" },
+    "countryCode": { "type": "string" },
+    "displayName": { "type": "string" },
+    "currency": { "type": "string" },
+    "privacyRegime": { "type": "string" },
+    "foodSafetyLabel": { "type": "string" },
+    "taxModel": { "type": "object" },
+    "fiscalRules": { "type": "object" },
+    "recommendedPaymentProviders": { "type": "array", "items": { "type": "string" } },
+    "recommendedAggregators": { "type": "array", "items": { "type": "string" } }
+  }
+}

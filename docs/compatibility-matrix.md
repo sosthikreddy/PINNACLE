@@ -1,0 +1,47 @@
+# PINNACLE Hardware, Payment, Aggregator & Jurisdiction Compatibility Matrix
+
+> **Rule:** Never claim support for an unverified hardware driver, fiscal device, or gateway adapter. Track exact certification & simulator verification state here.
+
+## 1. Jurisdiction & Compliance Packs (Required Selection During Tenant/Outlet Signup)
+
+| Pack ID | Region / Framework | Fiscal Hardware Phase 1 | Status | Specification / Pack Path |
+| --- | --- | --- | --- | --- |
+| `IN-GST-DPDP` | India (CGST/SGST/IGST, Composition, HSN/SAC, FSSAI, DPDP 2023) | Optional (`IFiscalSigner` hook ready) | `PLANNED` | `compliance/jurisdiction-packs/in-gst-dpdp.json` |
+| `US-SALES-TAX` | United States (Multi-tier State/County/City Sales Tax, FDA Food Code, CCPA/CPRA) | Optional (`IFiscalSigner` hook ready) | `PLANNED` | `compliance/jurisdiction-packs/us-sales-tax.json` |
+| `EU-GDPR-TSE` | European Union (VAT, GDPR, DE KassenSichV/TSE, FR NF525, EU 1169/2011 FIC) | Optional (`IFiscalSigner` hook ready) | `PLANNED` | `compliance/jurisdiction-packs/eu-gdpr-tse.json` |
+| `GCC-ZATCA` | GCC / Saudi Arabia (VAT, ZATCA Phase 2 TLV QR + UBL XML) | Optional (`IFiscalSigner` hook ready) | `PLANNED` | `compliance/jurisdiction-packs/gcc-zatca.json` |
+
+## 2. Payment Terminal & Gateway Drivers (`IPaymentTerminalDriver` — Pluggable Registry)
+
+All drivers enforce PCI-DSS v4.0 scope minimization (P2PE external terminal delegation; masked last-4 + gateway reference only; zero PAN/CVV/PIN/track storage).
+
+| Provider ID | Display Name | Regions / Compliance | Integration Mode / Official Spec Reference | Phase Target | Status |
+| --- | --- | --- | --- | --- | --- |
+| `MANUAL_DYNAMIC_UPI` | Manual Cash/Card + Dynamic UPI QR | `IN-GST-DPDP`, Global | NPCI UPI Deep-Link (`upi://pay`) + Hub reconciliation | Phase 1 / 2 | `PLANNED` |
+| `PINE_LABS` | Pine Labs Plutus / Cloud POS | `IN-GST-DPDP` | Pine Labs Plutus Cloud/LAN API (`https://developer.pinelabs.com/`) | Phase 2 | `PLANNED` |
+| `RAZORPAY_POS` | Razorpay POS / Ezetap | `IN-GST-DPDP` | Razorpay POS / Ezetap Cloud & Terminal API (`https://razorpay.com/docs/payments/pos/`) | Phase 2 | `PLANNED` |
+| `PAYTM_POS` | Paytm All-in-One EDC / Soundbox | `IN-GST-DPDP` | Paytm Business EDC / Dynamic QR API (`https://business.paytm.com/docs/`) | Phase 2 | `PLANNED` |
+| `STRIPE_TERMINAL` | Stripe Terminal (P2PE Readers) | `US-SALES-TAX`, `EU-GDPR-TSE`, Global | Stripe Terminal Server-Driven & SDK API (`https://docs.stripe.com/terminal`) | Phase 2 | `PLANNED` |
+
+*Extensible Registry:* Control Plane and Local Outlet Hub store a dynamic `payment_provider_catalog` table enabling future regional/compliant drivers without core schema rewrites.
+
+## 3. Food Delivery Aggregators (`IAggregatorAdapter` — Opt-In via `Pinnacle.EdgeRelay`)
+
+| Aggregator ID | Regions | Integration Path | Status |
+| --- | --- | --- | --- |
+| `ZOMATO` | India / UAE | `Pinnacle.EdgeRelay` Webhook + Outbound TLS WS | `PLANNED` |
+| `SWIGGY` | India | `Pinnacle.EdgeRelay` Webhook + Outbound TLS WS | `PLANNED` |
+| `ONDC` | India | ONDC Beckn Protocol Gateway Adapter | `PLANNED` |
+| `UBER_EATS` | US / EU / Global | Uber Eats Orders & Menu API via `EdgeRelay` | `PLANNED` |
+| `DOORDASH` | US / Global | DoorDash Marketplace API via `EdgeRelay` | `PLANNED` |
+
+## 4. Point-of-Sale Hardware Peripherals (`Pinnacle.Hal`)
+
+| Peripheral | Interface | Driver / Simulator | Status |
+| --- | --- | --- | --- |
+| ESC/POS Thermal Receipt & KOT Printers | TCP/IP LAN, USB, Bluetooth, Serial | `Pinnacle.Hal.EscPos` + `tests/hardware-sim/` | `PLANNED` |
+| RJ11 Cash Drawer | ESC/POS Kick Pulse (`ESC p`) | `Pinnacle.Hal` + Simulator | `PLANNED` |
+| HID / Serial Barcode Scanner | HID / COM | `Pinnacle.Hal` + Simulator | `PLANNED` |
+| RS232 / USB Weighing Scale | Serial COM | `Pinnacle.Hal` + Simulator | `PLANNED` |
+| Kitchen Bump Bar | USB HID / Serial | `Pinnacle.Hal` + Simulator | `PLANNED` |
+| Caller-ID Box | Serial / USB | `Pinnacle.Hal` + Simulator | `PLANNED` |
