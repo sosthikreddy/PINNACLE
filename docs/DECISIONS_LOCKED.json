@@ -1,0 +1,46 @@
+{
+  "launch_jurisdiction": "MULTI_JURISDICTION_ONBOARDING_SELECT (IN-GST-DPDP | US-SALES-TAX | EU-GDPR-TSE | GCC-ZATCA)",
+  "supported_jurisdictions": [
+    "IN-GST-DPDP",
+    "US-SALES-TAX",
+    "EU-GDPR-TSE",
+    "GCC-ZATCA"
+  ],
+  "require_jurisdiction_and_compliance_selection_at_signup": true,
+  "fiscal_hardware_in_phase_1": false,
+  "min_hub_hardware_profile": "POSTGRES_8GB_SSD",
+  "qr_ordering_policy": "LOCAL_WIFI_DEFAULT_WITH_OPT_IN_RELAY",
+  "approved_data_boundary_tiers": "CONFIRM 4-TIER MODEL: Mode A/B/C/D",
+  "offline_split_brain_billing_policy": "WAIT_FOR_STANDBY_15S",
+  "recovery_kit_key_loss_policy": "MANDATORY_VERIFY_PLUS_OPTIONAL_SHAMIR",
+  "ebill_and_otp_messaging_policy": "LOCAL_QR_DEFAULT_WITH_OPT_IN_SMS_WHATSAPP",
+  "attendance_non_smartphone_fallback": "KIOSK_PIN_BADGE_ENABLED",
+  "priority_payment_terminals": [
+    "Manual+DynamicUPI",
+    "PineLabs",
+    "RazorpayPOS",
+    "PaytmPOS",
+    "StripeTerminal"
+  ],
+  "extensible_payment_registry_by_region_and_compliance": true,
+  "priority_aggregators": [
+    "Zomato",
+    "Swiggy",
+    "ONDC",
+    "UberEats",
+    "DoorDash"
+  ],
+  "copyright_legal_entity": "PINNACLE Software Technologies Pvt. Ltd.",
+  "copyright_notice_spelling_normalized": "PINNACLE",
+  "custom_logo_build": {
+    "direction": "Original architectural apex/summit crest (Obsidian Slate #0F172A & Warm Gold #D4AF37)",
+    "deliverables": [
+      "Master SVG",
+      "WinUI 3 MSIX Tiles & ICO",
+      "Android Adaptive Icons & VectorDrawable",
+      "Web Admin Portal & Guest QR Favicons",
+      "1-bit Monochrome ESC/POS Thermal Receipt Header Logo"
+    ]
+  },
+  "toolchain_setup_policy": "INSTALL_MISSING_CLI_TOOLS_VIA_WINGET_AND_CONFIGURE_PATH"
+}
