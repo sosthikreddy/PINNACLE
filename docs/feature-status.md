@@ -18,7 +18,7 @@
 | `0.2` | Cloud Control Plane (`Pinnacle.ControlPlane`) & PostgreSQL RLS + Signup Jurisdiction/Payment Registry | `VERIFIED_END_TO_END` | 11/11 `Pinnacle.SecurityTests` passed against PostgreSQL 16 (`pinnacle_app_runtime` `NOBYPASSRLS` + `ENABLE/FORCE RLS` + API & `control_admin` isolation) |
 | `0.3` | Ed25519 Offline Licensing & Monotonic Anti-Tamper | `VERIFIED_END_TO_END` | 4/4 `LicensingTests` passed (offline activation, 1-byte tamper, clock rollback/watermark tamper, non-disruptive grace) |
 | `0.4` | Local Outlet Hub (`Pinnacle.OutletService`), Private CA & mTLS Pairing | `VERIFIED_END_TO_END` | `MtlsAndDevicePairingTests` passed (plain HTTP blocked, no-cert/untrusted CA rejected, seat limits + pairing expiry enforced, wrong-role `403`, instant CRL revocation) |
-| `0.5` | Encrypted Backups (Argon2id + AES-256-GCM + Optional Shamir), Snapshots & Sandbox Restore Drill | `PLANNED` | Drop DB -> restore with Recovery Key -> 100% SHA-256 match; wrong key fails |
+| `0.5` | Encrypted Backups (Argon2id + AES-256-GCM + Optional Shamir), Snapshots & Sandbox Restore Drill | `VERIFIED_END_TO_END` | 2/2 `BackupRestoreDrillTests` passed against PostgreSQL 16 (Recovery Kit + Shamir (2,3), pre-migration rollback, drop DB -> wrong key fail -> 100% SHA-256 restore match) |
 | `0.6` | Cloud Platform Admin Portal Skeleton (`src/cloud/admin-portal`) | `PLANNED` | Issues Ed25519 bundle; `403/404` on any restaurant data route; custom PINNACLE branding |
 
 ## Phase 1 — Core Local POS, Menu + Adaptive Food Photos, Kitchen Routing & Native Apps

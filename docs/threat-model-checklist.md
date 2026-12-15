@@ -10,7 +10,7 @@
 | 6 | Malicious Guest QR order or OTP flooding | Per-IP / per-token rate limiting (`429`), revocable session-bound table QR tokens | `tests/chaos/` (`RateLimitFloodTests`) | `PLANNED` |
 | 7 | Forged payment or aggregator webhooks | HMAC-SHA256 / Ed25519 signature validation + $<5\text{ min}$ replay window (`401/409`) | `tests/security/` (`WebhookSecurityTests`) | `PLANNED` |
 | 8 | Rogue Platform Admin access | Zero standing access; Owner time-boxed Support Grant + live banner + local audit stream | `tests/security/` (`SupportBrokerTests`) | `PLANNED` |
-| 9 | Ransomware targeting the local Hub PC | Argon2id + AES-256-GCM encrypted off-site/NAS backups + Recovery Kit + monthly sandbox restore drills | `tests/integration/` (`BackupRestoreDrillTests`) | `PLANNED` |
+| 9 | Ransomware targeting the local Hub PC | Argon2id + AES-256-GCM encrypted off-site/NAS backups + Recovery Kit + monthly sandbox restore drills | `tests/integration/` (`BackupRestoreDrillTests`) | `VERIFIED_END_TO_END` |
 | 10 | Polyglot / malicious image uploads or EXIF GPS leakage | Magic-byte inspection (JPEG/PNG/WebP only), pixel/byte caps, 100% EXIF strip, local transcode | `tests/security/` (`MediaSanitizationTests`) | `PLANNED` |
 | 11 | Employee proxy attendance fraud & phone-clock spoofing | 30s rotating HMAC-SHA256 QR + StrongBox single-device binding + Hub UTC timestamp | `tests/security/` (`AttendanceAntiProxyTests`) | `PLANNED` |
 | 12 | Unauthorized Biller Attendance QR abuse | Cashier/Biller default `403` + time-boxed biometrically signed Manager/Owner delegation grant | `tests/security/` (`AttendanceAntiProxyTests`) | `PLANNED` |
