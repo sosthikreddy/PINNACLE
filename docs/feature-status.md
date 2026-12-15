@@ -47,7 +47,7 @@
 
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
-| `3.1` | Stocks/Inventory, Prep Batches, BOM Auto-Deduction & AvT Variance | `PLANNED` | Channel packaging, waste vs restock, concurrency 86 |
+| `3.1` | Stocks/Inventory, Prep Batches, BOM Auto-Deduction & AvT Variance | `VERIFIED_END_TO_END` | FEFO batches, immutable `stock_movements` trigger, `OFF_PREMISE_PACKAGING` channel filter, pre/post-KOT void restock vs `COOKED_WASTE`, draft POs below `min_level`, exact AvT variance, & concurrent last-2-unit `SERIALIZABLE` sale race + `auto_86_from_stock` (`InventoryBomAndAvtTests` 1/1) |
 | `3.2` | Smart Reporting, Business Optimization Suite, Tip Pooling & Loss Prevention | `PLANNED` | Ledger reconciliation, tip sum 100%, seeded anomalies |
 | `3.3` | Employee Shifts & Native Android Staff Attendance App (`com.pinnacle.attendance`) | `PLANNED` | `AttendanceAntiProxyTests` & `ShiftAttendanceTests` |
 
