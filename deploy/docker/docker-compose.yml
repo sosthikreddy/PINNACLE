@@ -131,9 +131,10 @@ services:
   remote-tunnel:
     image: cloudflare/cloudflared:latest
     container_name: pinnacle-remote-tunnel
+    profiles: ["cloudflare"]
     restart: unless-stopped
     depends_on:
       - gateway
-    command: tunnel --no-autoupdate --url http://gateway:80
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
     networks:
       - pinnacle_edge
