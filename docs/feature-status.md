@@ -56,8 +56,8 @@
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
 | `4.1` | Guest QR Ordering (`Pinnacle.LocalQrHost` + Opt-In `Pinnacle.EdgeRelay`) | `VERIFIED_END_TO_END` | `Pinnacle.LocalQrHost` (`GuestQrHostEngine`: LAN Wi-Fi default, `card_400`/`hero_1080` & FSSAI/allergens, `PENDING_APPROVAL` cart, zero-gating feedback, per-IP/token `429` flood limit, revocable `401` token, `aud=pinnacle-customer` blocked `403` on staff), `src/guest-qr` React+TS Vite SPA, & `Pinnacle.EdgeRelay` (Mode A disabled `403`, zero-retention post-ACK wipe) (`RateLimitFloodTests` 1/1, Vite build OK) |
-| `4.2` | High Availability (Primary + Warm-Standby WAL Failover $<15\text{s}$) | `IN_PROGRESS` | `FailoverDrillTests` |
-| `4.3` | Four-Tier Opt-In Sync, Consent Contract & Remote Mobile Reporting | `PLANNED` | Mode A block, Mode C zero PII, DEK cryptographic purge |
+| `4.2` | High Availability (Primary + Warm-Standby WAL Failover $<15\text{s}$) | `VERIFIED_END_TO_END` | `WarmStandbyFailoverService` + `HubResilientConnectionRouter`: live PostgreSQL 16 WAL streaming replication (`pg_basebackup`), sudden primary crash kill, split-brain epoch fencing (`STALE_PRIMARY_EPOCH_FENCED`), `<15s` `pg_promote()` + recovery exit, & seamless post-failover contiguous invoice hashing (`FailoverDrillTests` 1/1) |
+| `4.3` | Four-Tier Opt-In Sync, Consent Contract & Remote Mobile Reporting | `IN_PROGRESS` | Mode A block, Mode C zero PII, DEK cryptographic purge |
 | `4.4` | Zero-Trust Exceptional Support Access (`Pinnacle.SupportBroker`) | `PLANNED` | Blocked without grant/scope, immediate revoke, local audit |
 
 ## Phase 5 — Food Delivery Integrations, Commissary & On-Premise Intelligence
