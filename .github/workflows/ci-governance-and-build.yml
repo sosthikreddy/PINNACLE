@@ -37,8 +37,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Initialize CI PostgreSQL Runtime Role
+        shell: pwsh
+        run: |
+          $env:PGPASSWORD = "pinnacle_ci_password"
+          psql -h localhost -U postgres -d pinnacle_control_test -v ON_ERROR_STOP=1 -c "CREATE ROLE pinnacle_app_runtime WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'pinnacle_ci_runtime';"
+          psql -h localhost -U postgres -d pinnacle_control_test -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE pinnacle_control_test TO pinnacle_app_runtime;"
       - name: Restore & Verify SBOM
         shell: pwsh
+        env:
+          PINNACLE_PG_ADMIN_CONN: "Host=localhost;Port=5432;Database=pinnacle_control_test;Username=postgres;Password=pinnacle_ci_password"
+          PINNACLE_PG_APP_CONN: "Host=localhost;Port=5432;Database=pinnacle_control_test;Username=pinnacle_app_runtime;Password=pinnacle_ci_runtime"
         run: |
           if (Test-Path "Pinnacle.sln") {
             dotnet restore Pinnacle.sln
