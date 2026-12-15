@@ -16,6 +16,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Pinnacle.ControlPlane.Auth;
@@ -91,6 +92,14 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+if (Directory.Exists(wwwrootDir))
+{
+    var provider = new PhysicalFileProvider(wwwrootDir);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = provider });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

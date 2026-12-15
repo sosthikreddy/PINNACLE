@@ -14,6 +14,7 @@
  */
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
 using Pinnacle.Domain.Enums;
 
 namespace Pinnacle.LocalQrHost;
@@ -94,9 +95,22 @@ public class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
-        builder.Services.AddSingleton(new GuestQrHostEngine());
+        var engine = new GuestQrHostEngine();
+        var demoOutlet = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_ID"), out var oid) ? oid : Guid.NewGuid();
+        var demoTenant = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID"), out var tid) ? tid : Guid.NewGuid();
+        engine.IssueTableQrSession(demoTenant, demoOutlet, Guid.NewGuid(), "Table-T01");
+        builder.Services.AddSingleton(engine);
+
         var app = builder.Build();
+        var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (Directory.Exists(wwwrootDir))
+        {
+            var provider = new PhysicalFileProvider(wwwrootDir);
+            app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = provider });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
+        }
         LocalQrHostAppBuilder.MapGuestQrEndpoints(app);
+        app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.LocalQrHost", status = "healthy" }));
         app.Run();
     }
 }
