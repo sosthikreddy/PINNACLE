@@ -16,8 +16,10 @@
 using System.Net;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Pinnacle.Domain.Enums;
+using Pinnacle.OutletService.Security;
 using Pinnacle.Security.Certificates;
 
 namespace Pinnacle.OutletService;
@@ -49,6 +51,7 @@ public static class OutletHubHostBuilder
         {
             kestrel.Listen(IPAddress.Loopback, listenPort, listenOpts =>
             {
+                listenOpts.Protocols = HttpProtocols.Http1AndHttp2;
                 listenOpts.UseHttps(https =>
                 {
                     https.ServerCertificate = serverCert;
@@ -67,6 +70,11 @@ public static class OutletHubHostBuilder
         builder.Services.AddSingleton(identity);
         builder.Services.AddSingleton(ca);
         builder.Services.AddSingleton(registry);
+        builder.Services.AddSingleton<RbacAndIdempotencyInterceptor>();
+        builder.Services.AddGrpc(options =>
+        {
+            options.Interceptors.Add<RbacAndIdempotencyInterceptor>();
+        });
 
         var app = builder.Build();
 
@@ -145,6 +153,9 @@ public static class OutletHubHostBuilder
 
             return Results.Ok(new { outletId = claims.OutletId, tickets = Array.Empty<object>() });
         });
+
+        app.MapGrpcService<CatalogGrpcServiceImpl>();
+        app.MapGrpcService<OrderGrpcServiceImpl>();
 
         return app;
     }

@@ -9,9 +9,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\shared\Pinnacle.Domain\Pinnacle.Domain.csproj" />
     <ProjectReference Include="..\..\shared\Pinnacle.Security\Pinnacle.Security.csproj" />
+    <ProjectReference Include="..\..\shared\Pinnacle.Contracts\Pinnacle.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.67.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
   </ItemGroup>
 </Project>

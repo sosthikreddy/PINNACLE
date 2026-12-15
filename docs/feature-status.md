@@ -25,7 +25,7 @@
 
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
-| `1.1` | Shared gRPC Protobuf Contracts (20 services) & RBAC/ABAC Middleware | `PLANNED` | `RbacMatrixTests` |
+| `1.1` | Shared gRPC Protobuf Contracts (20 services) & RBAC/ABAC Middleware | `VERIFIED_END_TO_END` | 20 Protobuf gRPC services compiled (`0` warnings); 25/25 `RbacMatrixTests` passed (6 staff roles, delegation, override, UUIDv7, customer `403`, live gRPC mTLS) |
 | `1.2` | Jurisdiction Tax Pack Engine (`IN-GST-DPDP`, `US-SALES-TAX`, `EU-GDPR-TSE`, `GCC-ZATCA`) & Immutable Invoice Ledger | `PLANNED` | Tax precision, 20-thread concurrency, hash-chain tamper |
 | `1.3` | Menu Engine, `Pinnacle.Media` (4 renditions, EXIF strip, magic bytes) & Core Order Lifecycle | `PLANNED` | `MenuMediaAndOrderTests` |
 | `1.4` | Native Hardware Abstraction Layer (`Pinnacle.Hal`) + `tests/hardware-sim/` | `PLANNED` | 1,000-ticket fault soak test |

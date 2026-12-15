@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+// Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+// Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+// licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+// Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+// Convention and WIPO).
+//
+// Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+// no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+// bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+// PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+// criminal law.
+
+syntax = "proto3";
+
+package pinnacle.v1;
+
+import "common.proto";
+
+option csharp_namespace = "Pinnacle.Contracts.Grpc.V1";
+option java_package = "com.pinnacle.contracts.grpc.v1";
+option java_multiple_files = true;
+
+// 6. PaymentService (PCI-DSS scoped: P2PE external terminal refs + masked last-4 only)
+service PaymentService {
+  rpc RecordTenderPayment(RecordTenderPaymentRequest) returns (OperationAck);
+  rpc InitiateTerminalSale(InitiateTerminalSaleRequest) returns (TerminalSaleResponse);
+  rpc RefundPayment(RefundPaymentRequest) returns (OperationAck);
+}
+
+message RecordTenderPaymentRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string invoice_id = 3;
+  string shift_id = 4;
+  string tender_mode = 5;
+  MoneyMinor amount = 6;
+  string gateway_reference = 7;
+  string masked_last4 = 8;
+}
+
+message InitiateTerminalSaleRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string invoice_id = 3;
+  string provider_id = 4;
+  MoneyMinor amount = 5;
+}
+
+message TerminalSaleResponse {
+  string terminal_txn_id = 1;
+  string status = 2;
+  string qr_payload = 3;
+  string gateway_reference = 4;
+  string masked_last4 = 5;
+}
+
+message RefundPaymentRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string payment_id = 3;
+  MoneyMinor amount = 4;
+  string reason = 5;
+  string override_approval_token = 6;
+}

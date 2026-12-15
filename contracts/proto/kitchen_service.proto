@@ -1,0 +1,57 @@
+// Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+// Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+// Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+// licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+// Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+// Convention and WIPO).
+//
+// Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+// no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+// bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+// PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+// criminal law.
+
+syntax = "proto3";
+
+package pinnacle.v1;
+
+import "common.proto";
+
+option csharp_namespace = "Pinnacle.Contracts.Grpc.V1";
+option java_package = "com.pinnacle.contracts.grpc.v1";
+option java_multiple_files = true;
+
+// 5. KitchenService
+service KitchenService {
+  rpc StreamStationTickets(StationTicketsRequest) returns (stream KitchenTicketEvent);
+  rpc BumpTicket(BumpTicketRequest) returns (OperationAck);
+  rpc RecallTicket(RecallTicketRequest) returns (OperationAck);
+}
+
+message StationTicketsRequest {
+  string outlet_id = 1;
+  string station_id = 2;
+}
+
+message KitchenTicketEvent {
+  string kot_id = 1;
+  string station_id = 2;
+  string order_number = 3;
+  string table_label = 4;
+  string status = 5;
+  int64 fired_unix_utc = 6;
+  bool is_rush = 7;
+}
+
+message BumpTicketRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string kot_id = 3;
+  string station_id = 4;
+}
+
+message RecallTicketRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string kot_id = 3;
+}
