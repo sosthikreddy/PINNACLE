@@ -1,0 +1,38 @@
+<!--
+  Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+  Original clean-room architectural apex/summit crest for the PINNACLE Platform.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="PINNACLE Brand Mark">
+  <defs>
+    <linearGradient id="pinnacleBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#090E1A"/>
+    </linearGradient>
+    <linearGradient id="goldLit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F3D37A"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+    <linearGradient id="goldShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#B58D22"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Container -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#pinnacleBg)"/>
+  <rect x="52" y="52" width="920" height="920" rx="196" fill="none" stroke="#D4AF37" stroke-opacity="0.32" stroke-width="4"/>
+
+  <!-- Zenith Star / Diamond -->
+  <polygon points="512,214 554,256 512,298 470,256" fill="url(#goldLit)"/>
+
+  <!-- Architectural Apex Wings -->
+  <polygon points="512,316 288,728 388,728 512,504" fill="url(#goldLit)"/>
+  <polygon points="512,316 736,728 636,728 512,504" fill="url(#goldShadow)"/>
+
+  <!-- Central Keystone Spire -->
+  <polygon points="512,544 580,676 444,676" fill="url(#goldLit)"/>
+
+  <!-- Foundation Plinth -->
+  <rect x="412" y="698" width="200" height="36" rx="8" fill="url(#goldShadow)"/>
+</svg>

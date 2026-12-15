@@ -1,0 +1,27 @@
+{
+  "brandName": "PINNACLE",
+  "legalEntity": "PINNACLE Software Technologies Pvt. Ltd.",
+  "logoConcept": "Original architectural apex/summit crest with zenith diamond and hospitality keystone",
+  "palette": {
+    "obsidianSlate": "#0F172A",
+    "midnightNavy": "#1E293B",
+    "deepAbyss": "#090E1A",
+    "warmGold": "#D4AF37",
+    "champagneGold": "#F3D37A",
+    "bronzeGold": "#B58D22",
+    "crispIvory": "#F8FAFC",
+    "mutedSlate": "#94A3B8"
+  },
+  "typography": {
+    "display": "Inter, Segoe UI, Roboto, sans-serif",
+    "mono": "JetBrains Mono, Cascadia Code, Consolas, monospace"
+  },
+  "adaptiveIconSafeZoneRatio": 0.6111,
+  "assets": {
+    "masterSvg": "brand/logo/pinnacle-mark.svg",
+    "foregroundSvg": "brand/logo/pinnacle-mark-foreground.svg",
+    "monochromeSvg": "brand/logo/pinnacle-mark-mono.svg",
+    "horizontalLockupSvg": "brand/logo/pinnacle-wordmark-horizontal.svg",
+    "faviconSvg": "brand/logo/pinnacle-favicon.svg"
+  }
+}

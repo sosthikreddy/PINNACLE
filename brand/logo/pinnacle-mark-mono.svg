@@ -1,0 +1,13 @@
+<!--
+  Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+  1-color monochrome mark for Android 13+ themed icons and ESC/POS thermal receipt headers.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="PINNACLE Monochrome Mark">
+  <g fill="#000000">
+    <polygon points="512,214 554,256 512,298 470,256"/>
+    <polygon points="512,316 288,728 388,728 512,504"/>
+    <polygon points="512,316 736,728 636,728 512,504"/>
+    <polygon points="512,544 580,676 444,676"/>
+    <rect x="412" y="698" width="200" height="36" rx="8"/>
+  </g>
+</svg>

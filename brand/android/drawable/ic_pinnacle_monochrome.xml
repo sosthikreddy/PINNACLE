@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M512,214 L554,256 L512,298 L470,256 Z M512,316 L288,728 L388,728 L512,504 Z M512,316 L736,728 L636,728 L512,504 Z M512,544 L580,676 L444,676 Z M420,698 L604,698 Q612,698 612,706 L612,726 Q612,734 604,734 L420,734 Q412,734 412,726 L412,706 Q412,698 420,698 Z"/>
+</vector>
