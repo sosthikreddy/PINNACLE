@@ -2,10 +2,10 @@
 
 | # | Threat Vector | Primary Mitigation Layers | Automated Negative Test Suite | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Stolen Windows/Android hardware | TPM 2.0 / DPAPI & Android StrongBox binding + instant CRL device revocation | `tests/security/` (`DeviceRevocationTests`) | `PLANNED` |
+| 1 | Stolen Windows/Android hardware | TPM 2.0 / DPAPI & Android StrongBox binding + instant CRL device revocation | `tests/security/` (`MtlsAndDevicePairingTests`) | `VERIFIED_END_TO_END` |
 | 2 | Internal staff theft / account compromise | Hub-enforced RBAC/ABAC, 60s single-use Manager override tokens, Loss-Prevention Anomaly Engine | `tests/security/` (`RbacMatrixTests`) | `PLANNED` |
 | 3 | Malicious cross-tenant API/DB crossover | Physical single-outlet DB + Cloud PostgreSQL `ENABLE` & `FORCE ROW LEVEL SECURITY` + `app.current_tenant_id` | `tests/security/` (`TenantIsolationTests`) | `VERIFIED_END_TO_END` |
-| 4 | LAN MITM / rogue Wi-Fi snooping | Mandatory mTLS + TLS 1.3 issued by Outlet Private CA | `tests/security/` (`MtlsTransportTests`) | `PLANNED` |
+| 4 | LAN MITM / rogue Wi-Fi snooping | Mandatory mTLS + TLS 1.3 issued by Outlet Private CA | `tests/security/` (`MtlsAndDevicePairingTests`) | `VERIFIED_END_TO_END` |
 | 5 | Internet, LAN, or power loss mid-payment/service | UUIDv7 idempotency keys, PostgreSQL WAL Standby $<15\text{s}$ failover, Captain FIFO outbox | `tests/chaos/` (`FailoverDrillTests`) | `PLANNED` |
 | 6 | Malicious Guest QR order or OTP flooding | Per-IP / per-token rate limiting (`429`), revocable session-bound table QR tokens | `tests/chaos/` (`RateLimitFloodTests`) | `PLANNED` |
 | 7 | Forged payment or aggregator webhooks | HMAC-SHA256 / Ed25519 signature validation + $<5\text{ min}$ replay window (`401/409`) | `tests/security/` (`WebhookSecurityTests`) | `PLANNED` |

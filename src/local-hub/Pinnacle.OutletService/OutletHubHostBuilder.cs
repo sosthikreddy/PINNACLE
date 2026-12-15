@@ -1,0 +1,151 @@
+/*
+ * Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+ * Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+ * Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+ * licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+ * Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+ * Convention and WIPO).
+ *
+ * Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+ * no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+ * bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+ * PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+ * criminal law.
+ */
+
+using System.Net;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Pinnacle.Domain.Enums;
+using Pinnacle.Security.Certificates;
+
+namespace Pinnacle.OutletService;
+
+public sealed record OutletHubIdentity(Guid TenantId, Guid OutletId);
+
+/// <summary>
+/// Builds a single-outlet bound HTTPS + mandatory mTLS Local Hub host with instant CRL revocation enforcement.
+/// </summary>
+public static class OutletHubHostBuilder
+{
+    public static WebApplication Build(
+        string[] args,
+        OutletHubIdentity identity,
+        OutletCertificateAuthority ca,
+        DeviceTrustRegistry registry,
+        X509Certificate2 serverCert,
+        int listenPort = 0,
+        bool configureWindowsService = false)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        if (configureWindowsService && OperatingSystem.IsWindows())
+        {
+            builder.Host.UseWindowsService(opts => opts.ServiceName = "PINNACLE Local Outlet Hub");
+        }
+
+        builder.WebHost.UseUrls();
+        builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            kestrel.Listen(IPAddress.Loopback, listenPort, listenOpts =>
+            {
+                listenOpts.UseHttps(https =>
+                {
+                    https.ServerCertificate = serverCert;
+                    https.SslProtocols = SslProtocols.Tls13 | SslProtocols.Tls12;
+                    https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
+                    https.ClientCertificateValidation = (clientCert, _, _) =>
+                        ca.TryValidateClientCertificate(clientCert, out var claims, out _) &&
+                        claims is not null &&
+                        claims.TenantId == identity.TenantId &&
+                        claims.OutletId == identity.OutletId &&
+                        registry.IsCertificateActive(claims.ThumbprintSha256);
+                });
+            });
+        });
+
+        builder.Services.AddSingleton(identity);
+        builder.Services.AddSingleton(ca);
+        builder.Services.AddSingleton(registry);
+
+        var app = builder.Build();
+
+        // Defense-in-depth per-request certificate + CRL + outlet identity verification
+        app.Use(async (ctx, next) =>
+        {
+            var cert = await ctx.Connection.GetClientCertificateAsync(ctx.RequestAborted);
+            if (!ca.TryValidateClientCertificate(cert, out var claims, out var err) || claims is null)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await ctx.Response.WriteAsJsonAsync(new { error = err ?? "UNAUTHORIZED_DEVICE" }, ctx.RequestAborted);
+                return;
+            }
+
+            if (claims.TenantId != identity.TenantId || claims.OutletId != identity.OutletId)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = "OUTLET_IDENTITY_MISMATCH" }, ctx.RequestAborted);
+                return;
+            }
+
+            if (!registry.IsCertificateActive(claims.ThumbprintSha256))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = "DEVICE_REVOKED" }, ctx.RequestAborted);
+                return;
+            }
+
+            ctx.Items["DeviceClaims"] = claims;
+            await next();
+        });
+
+        app.MapGet("/hub/v1/device/me", (HttpContext ctx) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            return Results.Ok(new
+            {
+                deviceId = claims.DeviceId,
+                tenantId = claims.TenantId,
+                outletId = claims.OutletId,
+                role = claims.Role.ToString()
+            });
+        });
+
+        app.MapPost("/hub/v1/owner/devices/{deviceId:guid}/revoke", (Guid deviceId, HttpContext ctx, DeviceTrustRegistry reg) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            if (claims.Role != StaffRole.Owner)
+            {
+                return Results.Json(new { error = "OWNER_ROLE_REQUIRED" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return reg.RevokeDevice(deviceId)
+                ? Results.Ok(new { deviceId, status = "REVOKED" })
+                : Results.NotFound(new { error = "DEVICE_NOT_FOUND" });
+        });
+
+        app.MapGet("/hub/v1/pos/shift-status", (HttpContext ctx) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            if (claims.Role is not (StaffRole.Owner or StaffRole.Manager or StaffRole.Cashier or StaffRole.Captain))
+            {
+                return Results.Json(new { error = "POS_ROLE_REQUIRED" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return Results.Ok(new { outletId = claims.OutletId, role = claims.Role.ToString(), status = "READY" });
+        });
+
+        app.MapGet("/hub/v1/kds/tickets", (HttpContext ctx) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            if (claims.Role is not (StaffRole.Owner or StaffRole.Manager or StaffRole.KitchenStaff))
+            {
+                return Results.Json(new { error = "KDS_ROLE_REQUIRED" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return Results.Ok(new { outletId = claims.OutletId, tickets = Array.Empty<object>() });
+        });
+
+        return app;
+    }
+}

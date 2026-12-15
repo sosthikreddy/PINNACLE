@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\..\src\shared\Pinnacle.Domain\Pinnacle.Domain.csproj" />
     <ProjectReference Include="..\..\..\src\shared\Pinnacle.Security\Pinnacle.Security.csproj" />
     <ProjectReference Include="..\..\..\src\cloud\Pinnacle.ControlPlane\Pinnacle.ControlPlane.csproj" />
+    <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.OutletService\Pinnacle.OutletService.csproj" />
   </ItemGroup>
 
   <ItemGroup>
