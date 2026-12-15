@@ -57,6 +57,7 @@ try {
     }
 
     Write-Host "ALL GOVERNANCE POSITIVE & NEGATIVE GATE TESTS PASSED (5/5)." -ForegroundColor Green
+    exit 0
 }
 finally {
     if (Test-Path $tmpRoot) {
