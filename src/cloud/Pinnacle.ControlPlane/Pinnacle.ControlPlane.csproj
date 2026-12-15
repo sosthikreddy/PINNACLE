@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\shared\Pinnacle.Domain\Pinnacle.Domain.csproj" />
+    <ProjectReference Include="..\..\shared\Pinnacle.Security\Pinnacle.Security.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,8 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Migrations\*.sql">
+    <Content Include="Migrations\*.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    </Content>
   </ItemGroup>
 </Project>

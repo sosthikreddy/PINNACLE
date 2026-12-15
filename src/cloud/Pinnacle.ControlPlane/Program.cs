@@ -14,12 +14,15 @@
  */
 
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Pinnacle.ControlPlane.Auth;
 using Pinnacle.ControlPlane.Data;
 using Pinnacle.Domain.Compliance;
+using Pinnacle.Domain.Enums;
+using Pinnacle.Security.Licensing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,7 +37,15 @@ var appConn = Environment.GetEnvironmentVariable("PINNACLE_PG_APP_CONN")
 var jwtPem = Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM");
 var jwtService = new ControlPlaneJwtService(jwtPem);
 
+var edPrivB64 = Environment.GetEnvironmentVariable("PINNACLE_LICENSE_ED25519_PRIV_B64");
+var licenseKeyPair = string.IsNullOrWhiteSpace(edPrivB64)
+    ? Ed25519LicenseAuthority.GenerateKeyPair()
+    : new Ed25519KeyPair(
+        Convert.FromBase64String(edPrivB64),
+        Convert.FromBase64String(Environment.GetEnvironmentVariable("PINNACLE_LICENSE_ED25519_PUB_B64") ?? throw new InvalidOperationException("PINNACLE_LICENSE_ED25519_PUB_B64 required when private key is configured.")));
+
 builder.Services.AddSingleton(jwtService);
+builder.Services.AddSingleton(licenseKeyPair);
 builder.Services.AddSingleton(_ => new TenantDbSessionFactory(appConn, adminConn));
 
 if (!string.IsNullOrWhiteSpace(adminConn))
@@ -426,6 +437,262 @@ app.MapPost("/api/v1/admin/payment-providers", async (
     return Results.Ok(new { providerId = req.ProviderId.Trim().ToUpperInvariant(), status = "REGISTERED" });
 }).RequireAuthorization("PlatformAdmin");
 
+// Platform Admin MFA-Ready Auth (physically isolated control_admin.platform_admins)
+app.MapPost("/api/v1/admin/auth/login", async (
+    PlatformAdminLoginRequest req,
+    TenantDbSessionFactory db,
+    ControlPlaneJwtService jwt,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Username) || string.IsNullOrWhiteSpace(req.Password))
+    {
+        return Results.Unauthorized();
+    }
+
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        "SELECT admin_id, password_hash, password_salt, mfa_required, totp_secret_base32, is_active FROM control_admin.platform_admins WHERE username = @u;",
+        conn);
+    cmd.Parameters.AddWithValue("u", req.Username.Trim());
+
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    if (!await reader.ReadAsync(ct))
+    {
+        return Results.Unauthorized();
+    }
+
+    var adminId = reader.GetGuid(0);
+    var hash = reader.GetString(1);
+    var salt = reader.GetString(2);
+    var mfaRequired = reader.GetBoolean(3);
+    var totpSecret = reader.GetString(4);
+    var isActive = reader.GetBoolean(5);
+
+    if (!isActive || !PlatformAdminAuthenticator.VerifyPassword(req.Password, hash, salt))
+    {
+        return Results.Unauthorized();
+    }
+
+    if (mfaRequired && !PlatformAdminAuthenticator.VerifyTotpCode(totpSecret, req.TotpCode, DateTimeOffset.UtcNow))
+    {
+        return Results.Json(new { error = "MFA_TOTP_REQUIRED_OR_INVALID" }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var token = jwt.IssuePlatformAdminToken(adminId, req.Username.Trim());
+    return Results.Ok(new { adminId, username = req.Username.Trim(), accessToken = token });
+});
+
+// Platform Admin: Tenant Metadata List (Zero restaurant operational data / Zero PII)
+app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        @"SELECT t.tenant_id, t.legal_name, t.brand_name, t.country_code, t.state_or_region, t.jurisdiction_pack_id, t.data_boundary_mode,
+                 (SELECT COUNT(*)::int FROM public.outlets o WHERE o.tenant_id = t.tenant_id) AS outlet_count,
+                 t.created_at_utc
+          FROM public.tenants t ORDER BY t.created_at_utc DESC;",
+        conn);
+
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var list = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        list.Add(new
+        {
+            tenantId = reader.GetGuid(0),
+            legalName = reader.GetString(1),
+            brandName = reader.GetString(2),
+            countryCode = reader.GetString(3),
+            stateOrRegion = reader.GetString(4),
+            jurisdictionPackId = reader.GetString(5),
+            dataBoundaryMode = reader.GetString(6),
+            outletCount = reader.GetInt32(7),
+            createdAtUtc = reader.GetDateTime(8)
+        });
+    }
+    return Results.Ok(list);
+}).RequireAuthorization("PlatformAdmin");
+
+// Platform Admin: Issue Ed25519 Signed Offline Entitlement Bundle
+app.MapPost("/api/v1/admin/entitlements/issue", async (
+    IssueEntitlementRequest req,
+    TenantDbSessionFactory db,
+    Ed25519KeyPair keys,
+    CancellationToken ct) =>
+{
+    if (req.TenantId == Guid.Empty || req.OutletId == Guid.Empty || req.ValidDays <= 0 || req.GraceDays < 0)
+    {
+        return Results.BadRequest(new { error = "INVALID_ENTITLEMENT_REQUEST" });
+    }
+
+    await using var session = await db.OpenTenantSessionAsync(req.TenantId, ct);
+
+    string? packId;
+    await using (var outletCmd = new NpgsqlCommand(
+        "SELECT jurisdiction_pack_id FROM public.outlets WHERE outlet_id = @oid;",
+        session.Connection,
+        session.Transaction))
+    {
+        outletCmd.Parameters.AddWithValue("oid", req.OutletId);
+        packId = (await outletCmd.ExecuteScalarAsync(ct)) as string;
+    }
+
+    if (packId is null)
+    {
+        return Results.NotFound(new { error = "OUTLET_NOT_FOUND" });
+    }
+
+    var now = DateTimeOffset.UtcNow;
+    var bundleId = Guid.NewGuid();
+    var payload = new EntitlementPayload(
+        bundleId,
+        req.TenantId,
+        req.OutletId,
+        packId,
+        req.EnabledModules,
+        req.RoleDeviceLimits,
+        now,
+        now.AddDays(req.ValidDays),
+        now.AddDays(req.ValidDays + req.GraceDays),
+        "ed25519-control-k1");
+
+    var signed = Ed25519LicenseAuthority.SignBundle(payload, keys.PrivateKey32);
+    var canonicalJson = System.Text.Encoding.UTF8.GetString(payload.ToCanonicalUtf8Bytes());
+
+    await using (var ins = new NpgsqlCommand(
+        @"INSERT INTO public.entitlement_bundles
+          (bundle_id, tenant_id, outlet_id, payload_json, ed25519_signature, issued_at_utc, valid_until_utc)
+          VALUES (@bid, @tid, @oid, @json::jsonb, @sig, @issued, @valid);",
+        session.Connection,
+        session.Transaction))
+    {
+        ins.Parameters.AddWithValue("bid", bundleId);
+        ins.Parameters.AddWithValue("tid", req.TenantId);
+        ins.Parameters.AddWithValue("oid", req.OutletId);
+        ins.Parameters.AddWithValue("json", canonicalJson);
+        ins.Parameters.AddWithValue("sig", signed.SignatureBase64);
+        ins.Parameters.AddWithValue("issued", payload.IssuedAtUtc.UtcDateTime);
+        ins.Parameters.AddWithValue("valid", payload.ValidUntilUtc.UtcDateTime);
+        await ins.ExecuteNonQueryAsync(ct);
+    }
+
+    await session.CommitAsync(ct);
+
+    return Results.Ok(new
+    {
+        bundleId,
+        tenantId = req.TenantId,
+        outletId = req.OutletId,
+        jurisdictionPackId = packId,
+        publicKeyBase64 = Convert.ToBase64String(keys.PublicKey32),
+        signedBundle = signed
+    });
+}).RequireAuthorization("PlatformAdmin");
+
+// Anonymized License Heartbeat Ingestion & Platform Admin Health Monitor
+app.MapPost("/api/v1/heartbeats", async (
+    LicenseHeartbeatRequest req,
+    ClaimsPrincipal user,
+    TenantDbSessionFactory db,
+    CancellationToken ct) =>
+{
+    var tenantId = GetAuthenticatedTenantId(user);
+    await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+    await using var cmd = new NpgsqlCommand(
+        @"INSERT INTO public.license_heartbeats (heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode)
+          VALUES (@hid, @tid, @oid, @ver, @mode);",
+        session.Connection,
+        session.Transaction);
+    cmd.Parameters.AddWithValue("hid", Guid.NewGuid());
+    cmd.Parameters.AddWithValue("tid", tenantId);
+    cmd.Parameters.AddWithValue("oid", req.OutletId);
+    cmd.Parameters.AddWithValue("ver", req.AppVersion.Trim());
+    cmd.Parameters.AddWithValue("mode", req.DataBoundaryMode.Trim());
+    await cmd.ExecuteNonQueryAsync(ct);
+    await session.CommitAsync(ct);
+    return Results.Accepted();
+}).RequireAuthorization("TenantOwner");
+
+app.MapGet("/api/v1/admin/heartbeats", async (TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        "SELECT heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode, received_at_utc FROM public.license_heartbeats ORDER BY received_at_utc DESC LIMIT 100;",
+        conn);
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var items = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        items.Add(new
+        {
+            heartbeatId = reader.GetGuid(0),
+            tenantId = reader.GetGuid(1),
+            outletId = reader.GetGuid(2),
+            appVersion = reader.GetString(3),
+            dataBoundaryMode = reader.GetString(4),
+            receivedAtUtc = reader.GetDateTime(5)
+        });
+    }
+    return Results.Ok(items);
+}).RequireAuthorization("PlatformAdmin");
+
+// Signed OTA Release Artifacts
+app.MapPost("/api/v1/admin/releases", async (
+    PublishReleaseRequest req,
+    TenantDbSessionFactory db,
+    Ed25519KeyPair keys,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Channel) || string.IsNullOrWhiteSpace(req.Platform) || string.IsNullOrWhiteSpace(req.Version) || string.IsNullOrWhiteSpace(req.Sha256Hex))
+    {
+        return Results.BadRequest(new { error = "INVALID_RELEASE_METADATA" });
+    }
+
+    var releaseId = Guid.NewGuid();
+    var msgBytes = System.Text.Encoding.UTF8.GetBytes($"{req.Channel}|{req.Platform}|{req.Version}|{req.Sha256Hex}");
+    var sigB64 = Convert.ToBase64String(Ed25519LicenseAuthority.SignBytes(msgBytes, keys.PrivateKey32));
+
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        @"INSERT INTO control_admin.release_artifacts (release_id, channel, platform, version, sha256_hex, ed25519_signature)
+          VALUES (@id, @ch, @plat, @ver, @sha, @sig)
+          ON CONFLICT (channel, platform, version) DO UPDATE SET sha256_hex = EXCLUDED.sha256_hex, ed25519_signature = EXCLUDED.ed25519_signature, published_at_utc = NOW();",
+        conn);
+    cmd.Parameters.AddWithValue("id", releaseId);
+    cmd.Parameters.AddWithValue("ch", req.Channel.Trim());
+    cmd.Parameters.AddWithValue("plat", req.Platform.Trim());
+    cmd.Parameters.AddWithValue("ver", req.Version.Trim());
+    cmd.Parameters.AddWithValue("sha", req.Sha256Hex.Trim());
+    cmd.Parameters.AddWithValue("sig", sigB64);
+    await cmd.ExecuteNonQueryAsync(ct);
+
+    return Results.Ok(new { releaseId, req.Channel, req.Platform, req.Version, req.Sha256Hex, ed25519Signature = sigB64 });
+}).RequireAuthorization("PlatformAdmin");
+
+app.MapGet("/api/v1/admin/releases", async (TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+    await using var cmd = new NpgsqlCommand(
+        "SELECT release_id, channel, platform, version, sha256_hex, ed25519_signature, published_at_utc FROM control_admin.release_artifacts ORDER BY published_at_utc DESC;",
+        conn);
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    var items = new List<object>();
+    while (await reader.ReadAsync(ct))
+    {
+        items.Add(new
+        {
+            releaseId = reader.GetGuid(0),
+            channel = reader.GetString(1),
+            platform = reader.GetString(2),
+            version = reader.GetString(3),
+            sha256Hex = reader.GetString(4),
+            ed25519Signature = reader.GetString(5),
+            publishedAtUtc = reader.GetDateTime(6)
+        });
+    }
+    return Results.Ok(items);
+}).RequireAuthorization("PlatformAdmin");
+
 app.Run();
 
 static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
@@ -433,6 +700,20 @@ static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
     var raw = user.FindFirstValue("tenant_id");
     return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
 }
+
+public sealed record PlatformAdminLoginRequest(string? Username, string? Password, string? TotpCode);
+
+public sealed record IssueEntitlementRequest(
+    Guid TenantId,
+    Guid OutletId,
+    IReadOnlyList<string> EnabledModules,
+    IReadOnlyDictionary<StaffRole, int> RoleDeviceLimits,
+    int ValidDays,
+    int GraceDays);
+
+public sealed record LicenseHeartbeatRequest(Guid OutletId, string AppVersion, string DataBoundaryMode);
+
+public sealed record PublishReleaseRequest(string Channel, string Platform, string Version, string Sha256Hex);
 
 public sealed record TenantSignupRequest(
     string? LegalName,

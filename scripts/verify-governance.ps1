@@ -144,24 +144,51 @@ foreach ($pkgFile in $packageJsonFiles) {
     $pkgDir = $pkgFile.DirectoryName
     $lockFile = Join-Path $pkgDir "package-lock.json"
     if (Test-Path $lockFile) {
-        $lock = Get-Content -Path $lockFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($lock.packages) {
-            foreach ($prop in $lock.packages.PSObject.Properties) {
-                if ([string]::IsNullOrWhiteSpace($prop.Name)) { continue }
-                $pkgObj = $prop.Value
-                $name = ($prop.Name -replace '^node_modules/', '')
-                $ver = [string]$pkgObj.version
-                $lic = if ($pkgObj.license) { [string]$pkgObj.license } else { "UNKNOWN" }
-                $components.Add(@{
-                    type = "library"
-                    name = $name
-                    version = $ver
-                    purl = "pkg:npm/$name@$ver"
-                    licenses = @(@{ license = @{ id = $lic } })
-                })
-                if ($lic -match $blockedLicenseRegex -or -not ($allowedLicenses -contains $lic -or $lic -match '^\((MIT|Apache-2\.0|BSD-[23]-Clause|ISC|0BSD)(\s+OR\s+(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|0BSD))+\)$')) {
-                    $failures.Add("BLOCKED_LICENSE_NPM: $name@$ver ($lic) in $lockFile")
+        $lockRaw = Get-Content -Path $lockFile -Raw -Encoding UTF8
+        $npmEntries = [System.Collections.Generic.List[hashtable]]::new()
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $doc = [System.Text.Json.JsonDocument]::Parse($lockRaw)
+            if ($doc.RootElement.TryGetProperty("packages", [ref]$null)) {
+                foreach ($prop in $doc.RootElement.GetProperty("packages").EnumerateObject()) {
+                    if ([string]::IsNullOrWhiteSpace($prop.Name)) { continue }
+                    $verProp = $null
+                    $licProp = $null
+                    $ver = if ($prop.Value.TryGetProperty("version", [ref]$verProp)) { $verProp.GetString() } else { "0.0.0" }
+                    $lic = if ($prop.Value.TryGetProperty("license", [ref]$licProp)) { $licProp.GetString() } else { "UNKNOWN" }
+                    $npmEntries.Add(@{ Name = ($prop.Name -replace '^node_modules/', ''); Version = $ver; License = $lic })
                 }
+            }
+            $doc.Dispose()
+        } else {
+            Add-Type -AssemblyName System.Web.Extensions
+            $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+            $ser.MaxJsonLength = [int]::MaxValue
+            $lockMap = $ser.DeserializeObject($lockRaw)
+            if ($lockMap.ContainsKey("packages")) {
+                $pkgs = $lockMap["packages"]
+                foreach ($key in $pkgs.Keys) {
+                    if ([string]::IsNullOrWhiteSpace($key)) { continue }
+                    $entry = $pkgs[$key]
+                    $ver = if ($entry.ContainsKey("version")) { [string]$entry["version"] } else { "0.0.0" }
+                    $lic = if ($entry.ContainsKey("license")) { [string]$entry["license"] } else { "UNKNOWN" }
+                    $npmEntries.Add(@{ Name = ($key -replace '^node_modules/', ''); Version = $ver; License = $lic })
+                }
+            }
+        }
+
+        foreach ($np in $npmEntries) {
+            $name = $np.Name
+            $ver = $np.Version
+            $lic = $np.License
+            $components.Add(@{
+                type = "library"
+                name = $name
+                version = $ver
+                purl = "pkg:npm/$name@$ver"
+                licenses = @(@{ license = @{ id = $lic } })
+            })
+            if ($lic -match $blockedLicenseRegex -or -not ($allowedLicenses -contains $lic -or $lic -match '^\((MIT|Apache-2\.0|BSD-[23]-Clause|ISC|0BSD)(\s+OR\s+(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|0BSD))+\)$')) {
+                $failures.Add("BLOCKED_LICENSE_NPM: $name@$ver ($lic) in $lockFile")
             }
         }
     }

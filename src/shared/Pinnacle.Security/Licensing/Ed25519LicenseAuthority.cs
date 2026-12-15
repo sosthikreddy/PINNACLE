@@ -40,17 +40,23 @@ public static class Ed25519LicenseAuthority
     public static SignedEntitlementBundle SignBundle(EntitlementPayload payload, byte[] privateKey32)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        var message = payload.ToCanonicalUtf8Bytes();
+        var signature = SignBytes(message, privateKey32);
+        return new SignedEntitlementBundle(payload, Convert.ToBase64String(signature));
+    }
+
+    public static byte[] SignBytes(byte[] message, byte[] privateKey32)
+    {
+        ArgumentNullException.ThrowIfNull(message);
         if (privateKey32 is null || privateKey32.Length != Ed25519PrivateKeyParameters.KeySize)
         {
             throw new ArgumentException("Ed25519 private key must be 32 bytes.", nameof(privateKey32));
         }
 
-        var message = payload.ToCanonicalUtf8Bytes();
         var signer = new Ed25519Signer();
         signer.Init(forSigning: true, new Ed25519PrivateKeyParameters(privateKey32, 0));
         signer.BlockUpdate(message, 0, message.Length);
-        var signature = signer.GenerateSignature();
-        return new SignedEntitlementBundle(payload, Convert.ToBase64String(signature));
+        return signer.GenerateSignature();
     }
 
     public static bool VerifySignature(SignedEntitlementBundle bundle, byte[] publicKey32)

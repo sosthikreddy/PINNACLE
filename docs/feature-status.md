@@ -19,7 +19,7 @@
 | `0.3` | Ed25519 Offline Licensing & Monotonic Anti-Tamper | `VERIFIED_END_TO_END` | 4/4 `LicensingTests` passed (offline activation, 1-byte tamper, clock rollback/watermark tamper, non-disruptive grace) |
 | `0.4` | Local Outlet Hub (`Pinnacle.OutletService`), Private CA & mTLS Pairing | `VERIFIED_END_TO_END` | `MtlsAndDevicePairingTests` passed (plain HTTP blocked, no-cert/untrusted CA rejected, seat limits + pairing expiry enforced, wrong-role `403`, instant CRL revocation) |
 | `0.5` | Encrypted Backups (Argon2id + AES-256-GCM + Optional Shamir), Snapshots & Sandbox Restore Drill | `VERIFIED_END_TO_END` | 2/2 `BackupRestoreDrillTests` passed against PostgreSQL 16 (Recovery Kit + Shamir (2,3), pre-migration rollback, drop DB -> wrong key fail -> 100% SHA-256 restore match) |
-| `0.6` | Cloud Platform Admin Portal Skeleton (`src/cloud/admin-portal`) | `PLANNED` | Issues Ed25519 bundle; `403/404` on any restaurant data route; custom PINNACLE branding |
+| `0.6` | Cloud Platform Admin Portal Skeleton (`src/cloud/admin-portal`) | `VERIFIED_END_TO_END` | MFA TOTP login, Ed25519 entitlement issuance, signed releases & `403/404` restaurant route isolation (`AdminPortalIsolationTests`); `tsc && vite build` + 201-dep SBOM passed |
 
 ## Phase 1 — Core Local POS, Menu + Adaptive Food Photos, Kitchen Routing & Native Apps
 

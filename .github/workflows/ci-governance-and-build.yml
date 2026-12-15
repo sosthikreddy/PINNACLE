@@ -52,6 +52,22 @@ jobs:
           if (Test-Path "Pinnacle.sln") {
             dotnet restore Pinnacle.sln
             ./scripts/verify-governance.ps1
-            dotnet build Pinnacle.sln --no-restore -c Release
+            dotnet build Pinnacle.sln --no-restore -c Release -m:1
             dotnet test Pinnacle.sln --no-build -c Release
           }
+
+  admin-portal-build:
+    needs: governance-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: src/cloud/admin-portal/package-lock.json
+      - name: Install, Typecheck & Build Admin Portal
+        working-directory: src/cloud/admin-portal
+        run: |
+          npm ci
+          npm run build
