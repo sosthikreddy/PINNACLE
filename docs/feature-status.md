@@ -64,6 +64,6 @@
 
 | Step | Scope | Status | Verification Gate |
 | --- | --- | --- | --- |
-| `5.1` | Opt-In Aggregator Gateway (`Zomato`, `Swiggy`, `ONDC`, `UberEats`, `DoorDash`) | `IN_PROGRESS` | Webhook auth, SKU quarantine, 2-way 86, payout recon |
-| `5.2` | Commissary / Central Kitchen, Franchise Locks & Reservations | `PLANNED` | Variance recon, `403` on `CORPORATE_LOCKED` |
+| `5.1` | Opt-In Aggregator Gateway (`Zomato`, `Swiggy`, `ONDC`, `UberEats`, `DoorDash`) | `VERIFIED_END_TO_END` | `013_AggregatorsAndReconciliation.sql`, `AggregatorGatewayService` (Mode A `403` disable, zero local CRM export, all 5 `IAggregatorAdapter` plugins, HMAC/Ed25519 `<5m` + `409` replay guard, `NEEDS_SKU_MAPPING` quarantine, 2-way 86 + Busy Mode, Rider OTP, & Settlement CSV discrepancy detection) (`AggregatorWebhookSecurityTests` 1/1, `AggregatorGatewayAndReconTests` 1/1) |
+| `5.2` | Commissary / Central Kitchen, Franchise Locks & Reservations | `IN_PROGRESS` | Variance recon, `403` on `CORPORATE_LOCKED` |
 | `5.3` | On-Premise Zero-PII Forecasting & Legacy CSV/Excel Importer | `PLANNED` | Dry-run abort, batch rollback, zero external network |

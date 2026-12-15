@@ -29,11 +29,11 @@ All drivers enforce PCI-DSS v4.0 scope minimization (P2PE external terminal dele
 
 | Aggregator ID | Regions | Integration Path | Status |
 | --- | --- | --- | --- |
-| `ZOMATO` | India / UAE | `Pinnacle.EdgeRelay` Webhook + Outbound TLS WS | `PLANNED` |
-| `SWIGGY` | India | `Pinnacle.EdgeRelay` Webhook + Outbound TLS WS | `PLANNED` |
-| `ONDC` | India | ONDC Beckn Protocol Gateway Adapter | `PLANNED` |
-| `UBER_EATS` | US / EU / Global | Uber Eats Orders & Menu API via `EdgeRelay` | `PLANNED` |
-| `DOORDASH` | US / Global | DoorDash Marketplace API via `EdgeRelay` | `PLANNED` |
+| `ZOMATO` | India / UAE | `ZomatoAdapter` HMAC-SHA256 Webhook + Outbound 86/Busy Sync + CSV Payout Recon | `VERIFIED_END_TO_END` (`AggregatorGatewayAndReconTests`, `AggregatorWebhookSecurityTests`) |
+| `SWIGGY` | India | `SwiggyAdapter` HMAC-SHA256 Webhook + SKU Quarantine (`NEEDS_SKU_MAPPING`) + 86 Sync | `VERIFIED_END_TO_END` (`AggregatorGatewayAndReconTests`) |
+| `ONDC` | India | `OndcAdapter` Ed25519 Beckn Webhook (`401/409` replay-guarded) + Order Ingest | `VERIFIED_END_TO_END` (`AggregatorWebhookSecurityTests`, `AggregatorGatewayAndReconTests`) |
+| `UBER_EATS` | US / EU / Global | `UberEatsAdapter` HMAC-SHA256 Webhook + 86 Sync + CSV Payout Recon | `VERIFIED_END_TO_END` (`AggregatorGatewayAndReconTests`) |
+| `DOORDASH` | US / Global | `DoorDashAdapter` HMAC-SHA256 Webhook + 86 Sync + CSV Payout Recon | `VERIFIED_END_TO_END` (`AggregatorGatewayAndReconTests`) |
 
 ## 4. Point-of-Sale Hardware Peripherals (`Pinnacle.Hal`)
 
