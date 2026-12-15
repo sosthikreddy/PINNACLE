@@ -50,7 +50,7 @@ export function GuestQrApp() {
   return (
     <main style={{ maxWidth: 520, margin: "0 auto", padding: 16 }}>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-        <img src="/pinnacle-wordmark-horizontal.svg" alt="PINNACLE" style={{ height: 42 }} />
+        <img src="./pinnacle-wordmark-horizontal.svg" alt="PINNACLE" style={{ height: 42 }} />
         <span style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, background: "#1E293B", color: "#D4AF37" }}>
           {routeMode === "LOCAL_WIFI" ? "LAN Wi-Fi Direct (0 Internet)" : "Opt-In Zero-Retention Relay"}
         </span>

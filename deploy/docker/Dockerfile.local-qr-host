@@ -1,0 +1,27 @@
+FROM node:20-alpine AS web-build
+WORKDIR /web
+COPY src/guest-qr/package.json src/guest-qr/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY src/guest-qr/ ./
+RUN npm run build
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dotnet-build
+WORKDIR /src
+COPY compliance/ ./compliance/
+COPY src/shared/Pinnacle.Domain/ src/shared/Pinnacle.Domain/
+COPY src/shared/Pinnacle.Security/ src/shared/Pinnacle.Security/
+COPY src/local-hub/Pinnacle.Hal/ src/local-hub/Pinnacle.Hal/
+COPY src/local-hub/Pinnacle.Media/ src/local-hub/Pinnacle.Media/
+COPY src/local-hub/Pinnacle.Data/ src/local-hub/Pinnacle.Data/
+COPY src/local-hub/Pinnacle.LocalQrHost/ src/local-hub/Pinnacle.LocalQrHost/
+RUN dotnet restore src/local-hub/Pinnacle.LocalQrHost/Pinnacle.LocalQrHost.csproj && \
+    dotnet publish src/local-hub/Pinnacle.LocalQrHost/Pinnacle.LocalQrHost.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=dotnet-build /app/publish ./
+COPY --from=web-build /web/dist ./wwwroot
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+USER app
+ENTRYPOINT ["dotnet", "Pinnacle.LocalQrHost.dll"]

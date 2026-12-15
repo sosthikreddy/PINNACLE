@@ -1,0 +1,139 @@
+name: pinnacle-production
+
+networks:
+  pinnacle_internal:
+    driver: bridge
+  pinnacle_edge:
+    driver: bridge
+
+volumes:
+  pinnacle_pgdata:
+
+services:
+  postgres:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.postgres
+    container_name: pinnacle-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: pinnacle_control
+      PINNACLE_RUNTIME_PG_PASSWORD: ${PINNACLE_RUNTIME_PG_PASSWORD}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pinnacle_pgdata:/var/lib/postgresql/data
+    networks:
+      - pinnacle_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pinnacle_control"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  control-plane:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.control-plane
+    container_name: pinnacle-control-plane
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      PINNACLE_PG_ADMIN_CONN: "Host=postgres;Port=5432;Database=pinnacle_control;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      PINNACLE_PG_APP_CONN: "Host=postgres;Port=5432;Database=pinnacle_control;Username=pinnacle_app_runtime;Password=${PINNACLE_RUNTIME_PG_PASSWORD}"
+      PINNACLE_CONTROLPLANE_JWT_PEM_FILE: /run/secrets/controlplane-jwt-ec256.pem
+      PINNACLE_LICENSE_ED25519_PRIV_B64: ${PINNACLE_LICENSE_ED25519_PRIV_B64}
+      PINNACLE_LICENSE_ED25519_PUB_B64: ${PINNACLE_LICENSE_ED25519_PUB_B64}
+    volumes:
+      - "${PINNACLE_SECRETS_HOST_DIR:-../keys}:/run/secrets:ro"
+    networks:
+      - pinnacle_internal
+      - pinnacle_edge
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  outlet-hub:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.outlet-hub
+    container_name: pinnacle-outlet-hub
+    restart: unless-stopped
+    environment:
+      PINNACLE_HUB_BIND_ANY: "true"
+      PINNACLE_HUB_PORT: "5443"
+      PINNACLE_OUTLET_TENANT_ID: ${PINNACLE_OUTLET_TENANT_ID}
+      PINNACLE_OUTLET_ID: ${PINNACLE_OUTLET_ID}
+    ports:
+      - "0.0.0.0:5443:5443"
+    networks:
+      - pinnacle_edge
+
+  local-qr-host:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.local-qr-host
+    container_name: pinnacle-local-qr-host
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      PINNACLE_OUTLET_TENANT_ID: ${PINNACLE_OUTLET_TENANT_ID}
+      PINNACLE_OUTLET_ID: ${PINNACLE_OUTLET_ID}
+    ports:
+      - "0.0.0.0:5080:8080"
+    networks:
+      - pinnacle_edge
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  edge-relay:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.edge-relay
+    container_name: pinnacle-edge-relay
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "0.0.0.0:5090:8080"
+    networks:
+      - pinnacle_edge
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/nginx/Dockerfile.gateway
+    container_name: pinnacle-gateway
+    restart: unless-stopped
+    depends_on:
+      control-plane:
+        condition: service_healthy
+      local-qr-host:
+        condition: service_healthy
+    environment:
+      PINNACLE_TLS_SAN: ${PINNACLE_TLS_SAN:-DNS:localhost,IP:127.0.0.1}
+    ports:
+      - "0.0.0.0:5000:80"
+      - "0.0.0.0:8443:443"
+    networks:
+      - pinnacle_edge
+
+  remote-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: pinnacle-remote-tunnel
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    command: tunnel --no-autoupdate --url http://gateway:80
+    networks:
+      - pinnacle_edge

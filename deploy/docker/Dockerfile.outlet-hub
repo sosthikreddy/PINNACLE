@@ -1,0 +1,19 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dotnet-build
+WORKDIR /src
+COPY compliance/ ./compliance/
+COPY contracts/proto/ ./contracts/proto/
+COPY src/shared/Pinnacle.Domain/ src/shared/Pinnacle.Domain/
+COPY src/shared/Pinnacle.Security/ src/shared/Pinnacle.Security/
+COPY src/shared/Pinnacle.Contracts/ src/shared/Pinnacle.Contracts/
+COPY src/local-hub/Pinnacle.OutletService/ src/local-hub/Pinnacle.OutletService/
+RUN dotnet restore src/local-hub/Pinnacle.OutletService/Pinnacle.OutletService.csproj && \
+    dotnet publish src/local-hub/Pinnacle.OutletService/Pinnacle.OutletService.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=dotnet-build /app/publish ./
+ENV PINNACLE_HUB_BIND_ANY=true
+ENV PINNACLE_HUB_PORT=5443
+EXPOSE 5443
+USER app
+ENTRYPOINT ["dotnet", "Pinnacle.OutletService.dll"]

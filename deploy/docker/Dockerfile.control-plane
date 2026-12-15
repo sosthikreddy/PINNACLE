@@ -1,0 +1,25 @@
+FROM node:20-alpine AS web-build
+WORKDIR /web
+COPY src/cloud/admin-portal/package.json src/cloud/admin-portal/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY src/cloud/admin-portal/ ./
+RUN npm run build
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dotnet-build
+WORKDIR /src
+COPY Pinnacle.sln ./
+COPY compliance/ ./compliance/
+COPY src/shared/Pinnacle.Domain/ src/shared/Pinnacle.Domain/
+COPY src/shared/Pinnacle.Security/ src/shared/Pinnacle.Security/
+COPY src/cloud/Pinnacle.ControlPlane/ src/cloud/Pinnacle.ControlPlane/
+RUN dotnet restore src/cloud/Pinnacle.ControlPlane/Pinnacle.ControlPlane.csproj && \
+    dotnet publish src/cloud/Pinnacle.ControlPlane/Pinnacle.ControlPlane.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=dotnet-build /app/publish ./
+COPY --from=web-build /web/dist ./wwwroot
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+USER app
+ENTRYPOINT ["dotnet", "Pinnacle.ControlPlane.dll"]

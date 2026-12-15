@@ -1,0 +1,4 @@
+FROM postgres:16-alpine
+COPY deploy/docker/postgres-init/01-create-runtime-role.sh /docker-entrypoint-initdb.d/01-create-runtime-role.sh
+RUN sed -i 's/\r$//' /docker-entrypoint-initdb.d/01-create-runtime-role.sh && \
+    chmod +x /docker-entrypoint-initdb.d/01-create-runtime-role.sh

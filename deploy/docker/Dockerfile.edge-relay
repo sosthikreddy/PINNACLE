@@ -1,0 +1,16 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dotnet-build
+WORKDIR /src
+COPY compliance/ ./compliance/
+COPY src/shared/Pinnacle.Domain/ src/shared/Pinnacle.Domain/
+COPY src/shared/Pinnacle.Security/ src/shared/Pinnacle.Security/
+COPY src/cloud/Pinnacle.EdgeRelay/ src/cloud/Pinnacle.EdgeRelay/
+RUN dotnet restore src/cloud/Pinnacle.EdgeRelay/Pinnacle.EdgeRelay.csproj && \
+    dotnet publish src/cloud/Pinnacle.EdgeRelay/Pinnacle.EdgeRelay.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=dotnet-build /app/publish ./
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+USER app
+ENTRYPOINT ["dotnet", "Pinnacle.EdgeRelay.dll"]

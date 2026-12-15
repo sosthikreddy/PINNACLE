@@ -1,0 +1,7 @@
+FROM nginx:1.27-alpine
+RUN apk add --no-cache openssl
+COPY deploy/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY deploy/docker/nginx/99-gen-tls.sh /docker-entrypoint.d/99-gen-tls.sh
+RUN sed -i 's/\r$//' /etc/nginx/conf.d/default.conf /docker-entrypoint.d/99-gen-tls.sh && \
+    chmod +x /docker-entrypoint.d/99-gen-tls.sh
+EXPOSE 80 443

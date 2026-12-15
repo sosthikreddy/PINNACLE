@@ -35,7 +35,10 @@ var appConn = Environment.GetEnvironmentVariable("PINNACLE_PG_APP_CONN")
     ?? builder.Configuration.GetConnectionString("ControlPlaneApp")
     ?? string.Empty;
 
-var jwtPem = Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM");
+var jwtPemFile = Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM_FILE");
+var jwtPem = !string.IsNullOrWhiteSpace(jwtPemFile) && File.Exists(jwtPemFile)
+    ? File.ReadAllText(jwtPemFile)
+    : Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM");
 var jwtService = new ControlPlaneJwtService(jwtPem);
 
 var edPrivB64 = Environment.GetEnvironmentVariable("PINNACLE_LICENSE_ED25519_PRIV_B64");
