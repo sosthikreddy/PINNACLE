@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\..\src\shared\Pinnacle.Security\Pinnacle.Security.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.Data\Pinnacle.Data.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.Media\Pinnacle.Media.csproj" />
+    <ProjectReference Include="..\..\..\src\cloud\Pinnacle.SyncVault\Pinnacle.SyncVault.csproj" />
+    <ProjectReference Include="..\..\..\src\windows\Pinnacle.Ui.ViewModels\Pinnacle.Ui.ViewModels.csproj" />
   </ItemGroup>
 
   <ItemGroup>
