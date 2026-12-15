@@ -27,7 +27,7 @@
 | --- | --- | --- | --- |
 | `1.1` | Shared gRPC Protobuf Contracts (20 services) & RBAC/ABAC Middleware | `VERIFIED_END_TO_END` | 20 Protobuf gRPC services compiled (`0` warnings); 25/25 `RbacMatrixTests` passed (6 staff roles, delegation, override, UUIDv7, customer `403`, live gRPC mTLS) |
 | `1.2` | Jurisdiction Tax Pack Engine (`IN-GST-DPDP`, `US-SALES-TAX`, `EU-GDPR-TSE`, `GCC-ZATCA`) & Immutable Invoice Ledger | `VERIFIED_END_TO_END` | Inclusive/exclusive math, Ed25519 pack verify, 20-thread `SERIALIZABLE` concurrency (zero gaps), DB immutability triggers & tamper detection (`TaxAndInvoiceLedgerTests` 2/2) |
-| `1.3` | Menu Engine, `Pinnacle.Media` (4 renditions, EXIF strip, magic bytes) & Core Order Lifecycle | `PLANNED` | `MenuMediaAndOrderTests` |
+| `1.3` | Menu Engine, `Pinnacle.Media` (4 renditions, EXIF strip, magic bytes) & Core Order Lifecycle | `VERIFIED_END_TO_END` | 2/2 `MenuMediaAndOrderTests` passed (4 bounded profiles, zero EXIF, SVG/polyglot rejected, ETag 304, modifier validation, zero duplicate KOTs, zero-variance blind close) |
 | `1.4` | Native Hardware Abstraction Layer (`Pinnacle.Hal`) + `tests/hardware-sim/` | `PLANNED` | 1,000-ticket fault soak test |
 | `1.5` | Native Windows Apps (WinUI 3: Owner Studio, Manager Desk, Cashier POS, Windows KDS) | `PLANNED` | Windows CI MSIX + ViewModel tests |
 | `1.6` | Native Android Apps (Floor & Kitchen: `app-captain`, `app-kds`) | `PLANNED` | 50 offline mutations FIFO + 86 prompt + SQLCipher PII check |
