@@ -85,3 +85,21 @@ jobs:
         run: |
           dotnet restore src/windows/Pinnacle.Windows.sln
           dotnet build src/windows/Pinnacle.Windows.sln --no-restore -c Release -p:Platform=x64 -m:1
+
+  android-gradle-build:
+    needs: governance-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify License Gate, Run Unit Tests & Assemble All Android APKs
+        working-directory: src/android
+        run: |
+          gradle verifyNoCopyleftDeps testDebugUnitTest assembleDebug --no-daemon

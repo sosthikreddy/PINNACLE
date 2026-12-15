@@ -63,3 +63,4 @@ finally {
         Remove-Item -Path $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+exit 0
