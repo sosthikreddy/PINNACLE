@@ -53,6 +53,7 @@ builder.Services.AddSingleton(jwtService);
 builder.Services.AddSingleton(licenseKeyPair);
 builder.Services.AddSingleton(new SignedDownloadTokenService(licenseKeyPair));
 builder.Services.AddSingleton(_ => new TenantDbSessionFactory(appConn, adminConn));
+builder.Services.AddResponseCompression();
 
 if (!string.IsNullOrWhiteSpace(adminConn))
 {
@@ -142,6 +143,7 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+app.UseResponseCompression();
 
 // Hard Zone Isolation: Admin APIs are strictly unreachable on public client origin/port
 app.Use(async (ctx, next) =>
@@ -346,7 +348,7 @@ app.MapPost("/api/v1/onboarding/signup", async (
 // Tenant-Scoped Endpoints (JWT tenant_id + PostgreSQL FORCE RLS)
 app.MapGet("/api/v1/tenants/me/outlets", async (ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
 {
-    var tenantId = GetAuthenticatedTenantId(user);
+    var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
     await using var cmd = new NpgsqlCommand(
         "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets ORDER BY created_at_utc;",
@@ -375,7 +377,7 @@ app.MapGet("/api/v1/tenants/me/outlets", async (ClaimsPrincipal user, TenantDbSe
 
 app.MapGet("/api/v1/tenants/me/outlets/{outletId:guid}", async (Guid outletId, ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
 {
-    var tenantId = GetAuthenticatedTenantId(user);
+    var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
     await using var cmd = new NpgsqlCommand(
         "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets WHERE outlet_id = @oid;",
@@ -414,7 +416,7 @@ app.MapPost("/api/v1/tenants/me/outlets/{outletId:guid}/payment-providers", asyn
         return Results.BadRequest(new { error = "PROVIDER_AND_MODE_REQUIRED" });
     }
 
-    var tenantId = GetAuthenticatedTenantId(user);
+    var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
     string? outletPackId = null;
@@ -585,14 +587,19 @@ app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, Cancellati
     await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
     await using var cmd = new NpgsqlCommand(
         @"SELECT t.tenant_id, t.legal_name, t.brand_name, t.country_code, t.state_or_region, t.jurisdiction_pack_id, t.data_boundary_mode,
-                 (SELECT COUNT(*)::int FROM public.outlets o WHERE o.tenant_id = t.tenant_id) AS outlet_count,
+                 COALESCE(oc.cnt, 0) AS outlet_count,
                  t.created_at_utc, t.license_status, t.revocation_reason,
-                 (SELECT o.outlet_id FROM public.outlets o WHERE o.tenant_id = t.tenant_id ORDER BY o.created_at_utc LIMIT 1) AS primary_outlet_id,
-                 COALESCE((SELECT o.pos_profile FROM public.outlets o WHERE o.tenant_id = t.tenant_id ORDER BY o.created_at_utc LIMIT 1), 'FULL_DINE_IN_TABLE') AS pos_profile,
-                 (SELECT b.payload_json::text FROM public.entitlement_bundles b WHERE b.tenant_id = t.tenant_id ORDER BY b.issued_at_utc DESC LIMIT 1) AS latest_bundle,
-                 (SELECT b.valid_until_utc FROM public.entitlement_bundles b WHERE b.tenant_id = t.tenant_id ORDER BY b.issued_at_utc DESC LIMIT 1) AS valid_until_utc,
-                 (SELECT a.username FROM public.tenant_owner_accounts a WHERE a.tenant_id = t.tenant_id ORDER BY a.created_at_utc LIMIT 1) AS owner_username
-          FROM public.tenants t ORDER BY t.created_at_utc DESC;",
+                 po.outlet_id AS primary_outlet_id,
+                 COALESCE(po.pos_profile, 'FULL_DINE_IN_TABLE') AS pos_profile,
+                 lb.payload_text AS latest_bundle,
+                 lb.valid_until_utc,
+                 oa.username AS owner_username
+          FROM public.tenants t
+          LEFT JOIN LATERAL (SELECT COUNT(*)::int AS cnt FROM public.outlets o WHERE o.tenant_id = t.tenant_id) oc ON TRUE
+          LEFT JOIN LATERAL (SELECT o.outlet_id, o.pos_profile FROM public.outlets o WHERE o.tenant_id = t.tenant_id ORDER BY o.created_at_utc LIMIT 1) po ON TRUE
+          LEFT JOIN LATERAL (SELECT b.payload_json::text AS payload_text, b.valid_until_utc FROM public.entitlement_bundles b WHERE b.tenant_id = t.tenant_id ORDER BY b.issued_at_utc DESC LIMIT 1) lb ON TRUE
+          LEFT JOIN LATERAL (SELECT a.username FROM public.tenant_owner_accounts a WHERE a.tenant_id = t.tenant_id ORDER BY a.created_at_utc LIMIT 1) oa ON TRUE
+          ORDER BY t.created_at_utc DESC;",
         conn);
 
     await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -742,7 +749,7 @@ app.MapPost("/api/v1/heartbeats", async (
     TenantDbSessionFactory db,
     CancellationToken ct) =>
 {
-    var tenantId = GetAuthenticatedTenantId(user);
+    var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
     await using var cmd = new NpgsqlCommand(
         @"INSERT INTO public.license_heartbeats (heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode)
@@ -843,12 +850,6 @@ app.MapSaaSLicensingAndCloudOwnerRoutes();
 app.MapSaasPlatformFlowRoutes();
 
 app.Run();
-
-static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
-{
-    var raw = user.FindFirstValue("tenant_id");
-    return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
-}
 
 public sealed record PlatformAdminLoginRequest(string? Username, string? Password, string? TotpCode);
 

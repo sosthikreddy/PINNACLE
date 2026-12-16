@@ -14,6 +14,8 @@ TestResults/
 
 # Android / Gradle
 .gradle/
+.kotlin/
+**/.kotlin/
 **/build/
 local.properties
 *.apk

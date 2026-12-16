@@ -327,7 +327,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             Ed25519KeyPair keys,
             CancellationToken ct) =>
         {
-            var tenantId = TryGetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             return await BuildActivationKitResponseAsync(tenantId, httpCtx, db, jwt, keys, ct);
         }).RequireAuthorization("TenantOwner");
 
@@ -339,7 +339,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             Ed25519KeyPair keys,
             CancellationToken ct) =>
         {
-            var tenantId = TryGetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             string licenseStatus = "ACTIVE";
@@ -433,7 +433,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             TenantDbSessionFactory db,
             CancellationToken ct) =>
         {
-            var tenantId = TryGetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             await using (var chk = new NpgsqlCommand(
@@ -519,7 +519,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             TenantDbSessionFactory db,
             CancellationToken ct) =>
         {
-            var tenantId = TryGetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             object? tenantInfo = null;
@@ -722,11 +722,5 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             signedBundleJson = bundleJson,
             signedBundleSignature = bundleSig
         });
-    }
-
-    private static Guid TryGetTenantId(ClaimsPrincipal user)
-    {
-        var raw = user.FindFirstValue("tenant_id");
-        return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
     }
 }

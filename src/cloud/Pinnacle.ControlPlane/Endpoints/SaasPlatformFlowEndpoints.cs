@@ -396,7 +396,7 @@ public static class SaasPlatformFlowEndpoints
         // =====================================================================
         app.MapGet("/api/v1/client/license-request", async (ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
         {
-            var tenantId = GetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             await using var cmd = new NpgsqlCommand(
@@ -432,7 +432,7 @@ public static class SaasPlatformFlowEndpoints
             TenantDbSessionFactory db,
             CancellationToken ct) =>
         {
-            var tenantId = GetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             if (string.IsNullOrWhiteSpace(req.PosProfile))
             {
                 return Results.BadRequest(new { error = "POS_PROFILE_REQUIRED" });
@@ -557,7 +557,7 @@ public static class SaasPlatformFlowEndpoints
             Ed25519KeyPair keys,
             CancellationToken ct) =>
         {
-            var tenantId = GetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             var plan = req.PlanType?.Trim().ToUpperInvariant();
             if (plan != "FREE_TRIAL" && plan != "PAID_PREMIUM")
             {
@@ -665,7 +665,7 @@ public static class SaasPlatformFlowEndpoints
             SignedDownloadTokenService signer,
             CancellationToken ct) =>
         {
-            var tenantId = GetTenantId(user);
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             Guid requestId = Guid.Empty;
@@ -1535,76 +1535,46 @@ public static class SaasPlatformFlowEndpoints
         return $"PINNACLE-{hex[..4]}-{hex[4..8]}-{hex[8..12]}-{hex[12..16]}";
     }
 
-    private static Guid GetTenantId(ClaimsPrincipal user)
+    private static Dictionary<string, object?> MapLicenseRequestCore(NpgsqlDataReader r) => new()
     {
-        var raw = user.FindFirstValue("tenant_id");
-        return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing tenant_id claim.");
+        ["requestId"] = r.GetGuid(0),
+        ["tenantId"] = r.GetGuid(1),
+        ["outletId"] = r.GetGuid(2),
+        ["posProfile"] = r.GetString(3),
+        ["requestedModules"] = r.GetFieldValue<string[]>(4),
+        ["terminalCounts"] = JsonSerializer.Deserialize<Dictionary<string, int>>(r.GetString(5)),
+        ["requirementsNotes"] = r.IsDBNull(6) ? null : r.GetString(6),
+        ["planType"] = r.GetString(7),
+        ["billingCycle"] = r.GetString(8),
+        ["paymentGateway"] = r.IsDBNull(9) ? null : r.GetString(9),
+        ["paymentReference"] = r.IsDBNull(10) ? null : r.GetString(10),
+        ["paymentAmountMinor"] = r.GetInt64(11),
+        ["paymentStatus"] = r.GetString(12),
+        ["refundStatus"] = r.GetString(13),
+        ["status"] = r.GetString(14),
+        ["licenseKey"] = r.IsDBNull(15) ? null : r.GetString(15),
+        ["rejectionReason"] = r.IsDBNull(16) ? null : r.GetString(16),
+        ["reviewNotes"] = r.IsDBNull(17) ? null : r.GetString(17),
+        ["trialDays"] = r.GetInt32(18),
+        ["approvedAtUtc"] = r.IsDBNull(19) ? null : r.GetDateTime(19),
+        ["activatedAtUtc"] = r.IsDBNull(20) ? null : r.GetDateTime(20),
+        ["expiresAtUtc"] = r.IsDBNull(21) ? null : r.GetDateTime(21),
+        ["boundDeviceName"] = r.IsDBNull(22) ? null : r.GetString(22),
+        ["createdAtUtc"] = r.GetDateTime(23),
+        ["updatedAtUtc"] = r.GetDateTime(24),
+        ["brandName"] = r.GetString(25),
+        ["jurisdictionPackId"] = r.GetString(26),
+        ["outletName"] = r.GetString(27)
+    };
+
+    private static object MapLicenseRequestRow(NpgsqlDataReader r) => MapLicenseRequestCore(r);
+
+    private static object MapAdminLicenseRequestRow(NpgsqlDataReader r)
+    {
+        var row = MapLicenseRequestCore(r);
+        row["ownerFullName"] = r.GetString(28);
+        row["ownerEmail"] = r.GetString(29);
+        row["ownerPhone"] = r.GetString(30);
+        return row;
     }
-
-    private static object MapLicenseRequestRow(NpgsqlDataReader r) => new
-    {
-        requestId = r.GetGuid(0),
-        tenantId = r.GetGuid(1),
-        outletId = r.GetGuid(2),
-        posProfile = r.GetString(3),
-        requestedModules = r.GetFieldValue<string[]>(4),
-        terminalCounts = JsonSerializer.Deserialize<Dictionary<string, int>>(r.GetString(5)),
-        requirementsNotes = r.IsDBNull(6) ? null : r.GetString(6),
-        planType = r.GetString(7),
-        billingCycle = r.GetString(8),
-        paymentGateway = r.IsDBNull(9) ? null : r.GetString(9),
-        paymentReference = r.IsDBNull(10) ? null : r.GetString(10),
-        paymentAmountMinor = r.GetInt64(11),
-        paymentStatus = r.GetString(12),
-        refundStatus = r.GetString(13),
-        status = r.GetString(14),
-        licenseKey = r.IsDBNull(15) ? null : r.GetString(15),
-        rejectionReason = r.IsDBNull(16) ? null : r.GetString(16),
-        reviewNotes = r.IsDBNull(17) ? null : r.GetString(17),
-        trialDays = r.GetInt32(18),
-        approvedAtUtc = r.IsDBNull(19) ? (DateTime?)null : r.GetDateTime(19),
-        activatedAtUtc = r.IsDBNull(20) ? (DateTime?)null : r.GetDateTime(20),
-        expiresAtUtc = r.IsDBNull(21) ? (DateTime?)null : r.GetDateTime(21),
-        boundDeviceName = r.IsDBNull(22) ? null : r.GetString(22),
-        createdAtUtc = r.GetDateTime(23),
-        updatedAtUtc = r.GetDateTime(24),
-        brandName = r.GetString(25),
-        jurisdictionPackId = r.GetString(26),
-        outletName = r.GetString(27)
-    };
-
-    private static object MapAdminLicenseRequestRow(NpgsqlDataReader r) => new
-    {
-        requestId = r.GetGuid(0),
-        tenantId = r.GetGuid(1),
-        outletId = r.GetGuid(2),
-        posProfile = r.GetString(3),
-        requestedModules = r.GetFieldValue<string[]>(4),
-        terminalCounts = JsonSerializer.Deserialize<Dictionary<string, int>>(r.GetString(5)),
-        requirementsNotes = r.IsDBNull(6) ? null : r.GetString(6),
-        planType = r.GetString(7),
-        billingCycle = r.GetString(8),
-        paymentGateway = r.IsDBNull(9) ? null : r.GetString(9),
-        paymentReference = r.IsDBNull(10) ? null : r.GetString(10),
-        paymentAmountMinor = r.GetInt64(11),
-        paymentStatus = r.GetString(12),
-        refundStatus = r.GetString(13),
-        status = r.GetString(14),
-        licenseKey = r.IsDBNull(15) ? null : r.GetString(15),
-        rejectionReason = r.IsDBNull(16) ? null : r.GetString(16),
-        reviewNotes = r.IsDBNull(17) ? null : r.GetString(17),
-        trialDays = r.GetInt32(18),
-        approvedAtUtc = r.IsDBNull(19) ? (DateTime?)null : r.GetDateTime(19),
-        activatedAtUtc = r.IsDBNull(20) ? (DateTime?)null : r.GetDateTime(20),
-        expiresAtUtc = r.IsDBNull(21) ? (DateTime?)null : r.GetDateTime(21),
-        boundDeviceName = r.IsDBNull(22) ? null : r.GetString(22),
-        createdAtUtc = r.GetDateTime(23),
-        updatedAtUtc = r.GetDateTime(24),
-        brandName = r.GetString(25),
-        jurisdictionPackId = r.GetString(26),
-        outletName = r.GetString(27),
-        ownerFullName = r.GetString(28),
-        ownerEmail = r.GetString(29),
-        ownerPhone = r.GetString(30)
-    };
 }

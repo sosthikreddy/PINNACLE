@@ -93,6 +93,8 @@ public sealed record LicenseGateDecision(bool Allowed, int HttpStatus, string Co
 public sealed class LocalLicenseAndSyncEngine
 {
     private const int CompactHotWindowMaxRows = 25;
+    private static readonly JsonSerializerOptions CompactJson = new(JsonSerializerDefaults.Web);
+    private static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }) { Timeout = TimeSpan.FromSeconds(10) };
     private readonly object _lock = new();
     private readonly string? _dataDir;
     private readonly GuestQrHostEngine _menuEngine;
@@ -104,7 +106,7 @@ public sealed class LocalLicenseAndSyncEngine
     {
         _menuEngine = menuEngine;
         _dataDir = string.IsNullOrWhiteSpace(dataDir) ? null : dataDir;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        _http = httpClient ?? SharedHttp;
 
         if (_dataDir is not null)
         {
@@ -536,7 +538,7 @@ public sealed class LocalLicenseAndSyncEngine
         {
             try
             {
-                var loaded = JsonSerializer.Deserialize<LocalLicensePersistedState>(File.ReadAllText(licFile), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                var loaded = JsonSerializer.Deserialize<LocalLicensePersistedState>(File.ReadAllText(licFile), CompactJson);
                 if (loaded is not null) _license = loaded;
             }
             catch { }
@@ -547,7 +549,7 @@ public sealed class LocalLicenseAndSyncEngine
         {
             try
             {
-                var loadedBox = JsonSerializer.Deserialize<LocalOutboxPersistedState>(File.ReadAllText(boxFile), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                var loadedBox = JsonSerializer.Deserialize<LocalOutboxPersistedState>(File.ReadAllText(boxFile), CompactJson);
                 if (loadedBox is not null) _outbox = loadedBox;
             }
             catch { }
@@ -559,7 +561,7 @@ public sealed class LocalLicenseAndSyncEngine
         if (_dataDir is null) return;
         var path = Path.Combine(_dataDir, "license-state.json");
         var tmp = Path.Combine(_dataDir, $"license-state.{Guid.NewGuid():N}.tmp");
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_license, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }), Encoding.UTF8);
+        File.WriteAllText(tmp, JsonSerializer.Serialize(_license, CompactJson), Encoding.UTF8);
         File.Move(tmp, path, overwrite: true);
     }
 
@@ -568,7 +570,7 @@ public sealed class LocalLicenseAndSyncEngine
         if (_dataDir is null) return;
         var path = Path.Combine(_dataDir, "local-outbox.json");
         var tmp = Path.Combine(_dataDir, $"local-outbox.{Guid.NewGuid():N}.tmp");
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_outbox, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }), Encoding.UTF8);
+        File.WriteAllText(tmp, JsonSerializer.Serialize(_outbox, CompactJson), Encoding.UTF8);
         File.Move(tmp, path, overwrite: true);
     }
 }

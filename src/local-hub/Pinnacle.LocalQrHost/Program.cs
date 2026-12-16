@@ -405,8 +405,10 @@ public class Program
         builder.Services.AddSingleton(engine);
         builder.Services.AddSingleton(sp => new LocalLicenseAndSyncEngine(sp.GetRequiredService<GuestQrHostEngine>(), dataDir));
         builder.Services.AddHostedService<LicenseAndCloudSyncBackgroundService>();
+        builder.Services.AddResponseCompression();
 
         var app = builder.Build();
+        app.UseResponseCompression();
         var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
         if (Directory.Exists(wwwrootDir))
         {

@@ -13,17 +13,18 @@
  * criminal law.
  */
 
+using System.Security.Claims;
 using Npgsql;
 
 namespace Pinnacle.ControlPlane.Data;
 
 /// <summary>
-/// Opens PostgreSQL transactions strictly under the non-BYPASSRLS runtime role and binds app.current_tenant_id.
+/// Opens pooled PostgreSQL transactions via NpgsqlDataSource under non-BYPASSRLS runtime role binding app.current_tenant_id.
 /// </summary>
-public sealed class TenantDbSessionFactory
+public sealed class TenantDbSessionFactory : IAsyncDisposable, IDisposable
 {
-    private readonly string _appConnectionString;
-    private readonly string _adminConnectionString;
+    private readonly NpgsqlDataSource _appDataSource;
+    private readonly NpgsqlDataSource? _adminDataSource;
 
     public TenantDbSessionFactory(string appConnectionString, string adminConnectionString)
     {
@@ -32,14 +33,21 @@ public sealed class TenantDbSessionFactory
             throw new InvalidOperationException("PINNACLE_PG_APP_CONN (non-BYPASSRLS runtime role) is required.");
         }
 
-        _appConnectionString = appConnectionString;
-        _adminConnectionString = adminConnectionString;
+        _appDataSource = NpgsqlDataSource.Create(appConnectionString);
+        _adminDataSource = string.IsNullOrWhiteSpace(adminConnectionString)
+            ? null
+            : NpgsqlDataSource.Create(adminConnectionString);
+    }
+
+    public static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
+    {
+        var raw = user.FindFirstValue("tenant_id");
+        return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
     }
 
     public async Task<TenantDbSession> OpenTenantSessionAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var conn = new NpgsqlConnection(_appConnectionString);
-        await conn.OpenAsync(ct);
+        var conn = await _appDataSource.OpenConnectionAsync(ct);
         var tx = await conn.BeginTransactionAsync(ct);
 
         await using var cmd = new NpgsqlCommand("SELECT set_config('app.current_tenant_id', @tid, true);", conn, tx);
@@ -49,23 +57,27 @@ public sealed class TenantDbSessionFactory
         return new TenantDbSession(conn, tx);
     }
 
-    public async Task<NpgsqlConnection> OpenCatalogReadSessionAsync(CancellationToken ct = default)
+    public ValueTask<NpgsqlConnection> OpenCatalogReadSessionAsync(CancellationToken ct = default) =>
+        _appDataSource.OpenConnectionAsync(ct);
+
+    public ValueTask<NpgsqlConnection> OpenAdminCatalogConnectionAsync(CancellationToken ct = default) =>
+        _adminDataSource is null
+            ? throw new InvalidOperationException("Admin connection string is not configured.")
+            : _adminDataSource.OpenConnectionAsync(ct);
+
+    public void Dispose()
     {
-        var conn = new NpgsqlConnection(_appConnectionString);
-        await conn.OpenAsync(ct);
-        return conn;
+        _appDataSource.Dispose();
+        _adminDataSource?.Dispose();
     }
 
-    public async Task<NpgsqlConnection> OpenAdminCatalogConnectionAsync(CancellationToken ct = default)
+    public async ValueTask DisposeAsync()
     {
-        if (string.IsNullOrWhiteSpace(_adminConnectionString))
+        await _appDataSource.DisposeAsync();
+        if (_adminDataSource is not null)
         {
-            throw new InvalidOperationException("Admin connection string is not configured.");
+            await _adminDataSource.DisposeAsync();
         }
-
-        var conn = new NpgsqlConnection(_adminConnectionString);
-        await conn.OpenAsync(ct);
-        return conn;
     }
 }
 
