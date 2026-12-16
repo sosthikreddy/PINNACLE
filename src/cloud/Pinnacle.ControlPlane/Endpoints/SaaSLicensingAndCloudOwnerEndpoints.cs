@@ -19,6 +19,7 @@ using System.Text.Json;
 using Npgsql;
 using Pinnacle.ControlPlane.Auth;
 using Pinnacle.ControlPlane.Data;
+using Pinnacle.Domain.Pos;
 using Pinnacle.Security.Licensing;
 
 namespace Pinnacle.ControlPlane.Endpoints;
@@ -119,6 +120,10 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 ins.Parameters.AddWithValue("pos", posProfile);
                 await ins.ExecuteNonQueryAsync(ct);
             }
+
+            var initialBp = StoreProfilePresetCatalog.FromLegacyPosProfile(posProfile);
+            var initialCfg = StoreProfilePresetCatalog.GetPresetOrDefault(initialBp).Defaults;
+            await StoreProfileConfigEndpoints.UpsertInSessionAsync(session.Connection, session.Transaction, tenantId, outletId, initialCfg, ct);
 
             await session.CommitAsync(ct);
             return Results.Created($"/api/v1/admin/tenants/{tenantId}/outlets/{outletId}", new
@@ -396,6 +401,10 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             bool isRevoked = bundleRevoked || !string.Equals(licenseStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase);
             var effectiveStatus = isRevoked ? "REVOKED" : (validUntil < DateTimeOffset.UtcNow ? "EXPIRED" : "ACTIVE");
 
+            var storeCfg = req.OutletId == Guid.Empty
+                ? StoreProfilePresetCatalog.DefaultFullDining
+                : await StoreProfileConfigEndpoints.ReadOrInitInSessionAsync(session.Connection, session.Transaction, tenantId, req.OutletId, ct);
+
             await using (var hbCmd = new NpgsqlCommand(
                 "INSERT INTO public.license_heartbeats (heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode) SELECT @hid, @tid, @oid, @ver, t.data_boundary_mode FROM public.tenants t WHERE t.tenant_id = @tid AND EXISTS (SELECT 1 FROM public.outlets o WHERE o.outlet_id = @oid);",
                 session.Connection, session.Transaction))
@@ -419,6 +428,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 status = effectiveStatus,
                 revocationReason,
                 posProfile,
+                storeProfileConfig = storeCfg,
                 enabledModules,
                 offlineMaxDays,
                 validUntilUtc = validUntil,

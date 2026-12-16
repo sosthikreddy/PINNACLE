@@ -82,6 +82,8 @@ public static class LocalPosPhase1Endpoints
         public AttendanceShiftService Attendance { get; }
         public EBillService EBills { get; }
         public InMemoryWhatsAppBusinessAdapter WhatsAppProvider { get; }
+        public StoreProfileConfigService StoreConfig { get; }
+        public PayFirstAtomicCheckoutService PayFirst { get; }
 
         public OutletPgRegistry(string connectionString, string dataDir)
         {
@@ -115,6 +117,8 @@ public static class LocalPosPhase1Endpoints
             Attendance = new AttendanceShiftService(connectionString, hmacKey);
             EBills = new EBillService(connectionString, hmacKey);
             WhatsAppProvider = new InMemoryWhatsAppBusinessAdapter();
+            StoreConfig = new StoreProfileConfigService(connectionString);
+            PayFirst = new PayFirstAtomicCheckoutService(connectionString, Ledger, Inventory);
         }
 
         private static byte[] LoadOrCreateSecret(string path, int bytes)

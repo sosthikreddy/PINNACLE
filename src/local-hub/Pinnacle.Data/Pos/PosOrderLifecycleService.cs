@@ -60,7 +60,8 @@ public sealed record ShiftCloseReport(
     long VarianceMinor,
     long KhataCashCollectedMinor = 0,
     long CashRefundsMinor = 0,
-    long PettyCashPayoutsMinor = 0);
+    long PettyCashPayoutsMinor = 0,
+    long CashAdvanceDepositsMinor = 0);
 
 /// <summary>
 /// Authoritative local POS menu, modifier validation, 86 broadcast, order/KOT lifecycle, and blind shift close engine.
@@ -702,19 +703,38 @@ public sealed class PosOrderLifecycleService
         var recon = await KhataLedgerService.ComputeShiftReconciliationAsync(conn, null, shiftId, countedCashMinor, ct);
 
         await using (var chkCols = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'petty_cash_payouts_minor');",
+            @"SELECT
+                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'petty_cash_payouts_minor'),
+                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'cash_advance_deposits_minor');",
             conn))
         {
-            var hasSnapCols = Convert.ToBoolean(await chkCols.ExecuteScalarAsync(ct));
-            var sql = hasSnapCols
+            var hasSnapCols = false;
+            var hasAdvCols = false;
+            await using (var cr = await chkCols.ExecuteReaderAsync(ct))
+            {
+                if (await cr.ReadAsync(ct))
+                {
+                    hasSnapCols = cr.GetBoolean(0);
+                    hasAdvCols = cr.GetBoolean(1);
+                }
+            }
+
+            var sql = hasAdvCols && hasSnapCols
                 ? @"UPDATE public.register_shifts
                     SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
-                        cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr, petty_cash_payouts_minor = @pc,
+                        cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr,
+                        petty_cash_payouts_minor = @pc, cash_advance_deposits_minor = @ca,
                         status = 'CLOSED', closed_at_utc = NOW()
                     WHERE shift_id = @sid;"
-                : @"UPDATE public.register_shifts
-                    SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var, status = 'CLOSED', closed_at_utc = NOW()
-                    WHERE shift_id = @sid;";
+                : hasSnapCols
+                    ? @"UPDATE public.register_shifts
+                        SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
+                            cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr, petty_cash_payouts_minor = @pc,
+                            status = 'CLOSED', closed_at_utc = NOW()
+                        WHERE shift_id = @sid;"
+                    : @"UPDATE public.register_shifts
+                        SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var, status = 'CLOSED', closed_at_utc = NOW()
+                        WHERE shift_id = @sid;";
 
             await using var upd = new NpgsqlCommand(sql, conn);
             upd.Parameters.AddWithValue("cnt", countedCashMinor);
@@ -726,6 +746,10 @@ public sealed class PosOrderLifecycleService
                 upd.Parameters.AddWithValue("kc", recon.KhataCashCollectionsMinor);
                 upd.Parameters.AddWithValue("cr", recon.CashRefundsTodayMinor);
                 upd.Parameters.AddWithValue("pc", recon.PettyCashPayoutsMinor);
+            }
+            if (hasAdvCols && hasSnapCols)
+            {
+                upd.Parameters.AddWithValue("ca", recon.CashAdvanceDepositsMinor);
             }
             upd.Parameters.AddWithValue("sid", shiftId);
             await upd.ExecuteNonQueryAsync(ct);
@@ -740,7 +764,8 @@ public sealed class PosOrderLifecycleService
             recon.DrawerVarianceMinor,
             recon.KhataCashCollectionsMinor,
             recon.CashRefundsTodayMinor,
-            recon.PettyCashPayoutsMinor);
+            recon.PettyCashPayoutsMinor,
+            recon.CashAdvanceDepositsMinor);
     }
 
     public async Task<IReadOnlyList<KdsTicketSummary>> ListKitchenTicketsForOutletAsync(

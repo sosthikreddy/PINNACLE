@@ -1441,6 +1441,7 @@ public static class SaasPlatformFlowEndpoints
             }
 
             var (bundleJson, bundleSig) = await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, posProfile, mods, termsText, validDays, 7, ct);
+            var storeProfile = await StoreProfileConfigEndpoints.ReadOrInitInSessionAsync(session.Connection, session.Transaction, tenantId, outletId, ct);
             await session.CommitAsync(ct);
 
             var scheme = httpCtx.Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? httpCtx.Request.Scheme;
@@ -1457,6 +1458,7 @@ public static class SaasPlatformFlowEndpoints
                 brandName,
                 outletName,
                 posProfile,
+                storeProfileConfig = storeProfile,
                 licenseKey = licKeyNorm,
                 enabledModules = mods,
                 boundDeviceName = deviceName,
@@ -1507,7 +1509,7 @@ public static class SaasPlatformFlowEndpoints
         return (r.GetString(0), r.GetBoolean(1), r.GetBoolean(2), r.GetInt32(3));
     }
 
-    private static async Task<(string Json, string Signature)> IssueBundleWithinSessionAsync(
+    internal static async Task<(string Json, string Signature)> IssueBundleWithinSessionAsync(
         TenantDbSession session,
         Ed25519KeyPair keys,
         Guid tenantId,

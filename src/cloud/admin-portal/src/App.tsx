@@ -19,6 +19,7 @@ import { LicenseQueueView } from "./LicenseQueueView";
 import { ReleasesAndTenantsView } from "./ReleasesAndTenantsView";
 import type {
   AdminLicenseRequestItem,
+  BusinessProfilePresetDefinition,
   PlatformSettingsSpec,
   PosProfileDefinition,
   SoftwareReleaseCatalogItem,
@@ -50,6 +51,7 @@ export function App() {
   const [releases, setReleases] = useState<SoftwareReleaseCatalogItem[]>([]);
   const [tenants, setTenants] = useState<TenantMetadata[]>([]);
   const [posProfiles, setPosProfiles] = useState<PosProfileDefinition[]>([]);
+  const [businessProfiles, setBusinessProfiles] = useState<BusinessProfilePresetDefinition[]>([]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -69,12 +71,13 @@ export function App() {
   async function loadOpsWorkspace(token = adminToken) {
     if (!token) return;
     const h = { Authorization: `Bearer ${token}` };
-    const [setR, reqR, relR, tenR, posR] = await Promise.all([
+    const [setR, reqR, relR, tenR, posR, bpR] = await Promise.all([
       fetch("/api/v1/admin/settings", { headers: h }),
       fetch("/api/v1/admin/license-requests", { headers: h }),
       fetch("/api/v1/admin/software-releases", { headers: h }),
       fetch("/api/v1/admin/tenants", { headers: h }),
-      fetch("/api/v1/catalog/pos-profiles")
+      fetch("/api/v1/catalog/pos-profiles"),
+      fetch("/api/v1/catalog/business-profiles")
     ]);
 
     if (setR.status === 401 || reqR.status === 401) {
@@ -87,6 +90,7 @@ export function App() {
     if (relR.ok) setReleases((await relR.json()) as SoftwareReleaseCatalogItem[]);
     if (tenR.ok) setTenants((await tenR.json()) as TenantMetadata[]);
     if (posR.ok) setPosProfiles((await posR.json()) as PosProfileDefinition[]);
+    if (bpR.ok) setBusinessProfiles((await bpR.json()) as BusinessProfilePresetDefinition[]);
   }
 
   useEffect(() => {
@@ -159,6 +163,7 @@ export function App() {
             adminToken={adminToken}
             releases={releases}
             tenants={tenants}
+            businessProfiles={businessProfiles}
             onRefresh={() => loadOpsWorkspace(adminToken)}
           />
         )}

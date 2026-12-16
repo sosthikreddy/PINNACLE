@@ -22,6 +22,34 @@ export interface PosProfileDefinition {
   recommendedModules: string[];
 }
 
+export interface StoreProfileConfigSpec {
+  businessProfile: string;
+  deploymentMode: string;
+  billingFlow: string;
+  kotTrigger: string;
+  uiLayout: string;
+  receiptPolicy: string;
+  tokenDisplayEnabled: boolean;
+  weighingScaleEnabled: boolean;
+  barcodeScanEnabled: boolean;
+  preordersEnabled: boolean;
+  multiBrandEnabled: boolean;
+  openTabsEnabled: boolean;
+  liquorMlInventoryEnabled: boolean;
+  vendorSplitEnabled: boolean;
+  mealSubscriptionsEnabled: boolean;
+  configVersion: number;
+}
+
+export interface BusinessProfilePresetDefinition {
+  id: string;
+  displayName: string;
+  description: string;
+  legacyPosProfile: string;
+  defaults: StoreProfileConfigSpec;
+  recommendedModules: string[];
+}
+
 export interface PlatformSettingsSpec {
   approvalMode: "MANUAL" | "AUTO";
   autoApprovePaid: boolean;
@@ -92,6 +120,8 @@ export interface TenantMetadata {
   licenseStatus?: string;
   revocationReason?: string | null;
   posProfile?: string;
+  businessProfile?: string;
+  configVersion?: number;
   enabledModules?: string[];
   validUntilUtc?: string | null;
   ownerUsername?: string | null;

@@ -14,12 +14,18 @@
  */
 
 import { Fragment, useState } from "react";
-import type { SoftwareReleaseCatalogItem, TenantMetadata } from "./types";
+import type {
+  BusinessProfilePresetDefinition,
+  SoftwareReleaseCatalogItem,
+  StoreProfileConfigSpec,
+  TenantMetadata
+} from "./types";
 
 interface Props {
   adminToken: string;
   releases: SoftwareReleaseCatalogItem[];
   tenants: TenantMetadata[];
+  businessProfiles: BusinessProfilePresetDefinition[];
   onRefresh: () => Promise<void>;
 }
 
@@ -52,10 +58,14 @@ const CONTROLLABLE_MODULES: Array<{ id: string; label: string }> = [
   { id: "aggregator_gateway", label: "Aggregators" }
 ];
 
-export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefresh }: Props) {
+export function ReleasesAndTenantsView({ adminToken, releases, tenants, businessProfiles, onRefresh }: Props) {
   const [editing, setEditing] = useState<Record<string, SoftwareReleaseCatalogItem>>({});
   const [editingModsFor, setEditingModsFor] = useState<string | null>(null);
   const [draftModules, setDraftModules] = useState<Record<string, string[]>>({});
+  const [editingPresetFor, setEditingPresetFor] = useState<string | null>(null);
+  const [draftPreset, setDraftPreset] = useState<StoreProfileConfigSpec | null>(null);
+  const [applyRecMods, setApplyRecMods] = useState(true);
+  const [presetReason, setPresetReason] = useState("Initial vertical profile assignment");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
@@ -119,6 +129,75 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : String(ex));
     }
+  }
+
+  async function openPresetEditor(t: TenantMetadata) {
+    setErr("");
+    setMsg("");
+    if (editingPresetFor === t.tenantId) {
+      setEditingPresetFor(null);
+      return;
+    }
+    const resp = await fetch(`/api/v1/admin/outlets/${t.primaryOutletId}/store-profile`, { headers });
+    if (resp.ok) {
+      const data = (await resp.json()) as { config: StoreProfileConfigSpec };
+      setDraftPreset(data.config);
+      setEditingPresetFor(t.tenantId);
+    } else {
+      const def = businessProfiles[0]?.defaults;
+      if (def) setDraftPreset(def);
+      setEditingPresetFor(t.tenantId);
+    }
+  }
+
+  function applyPresetChoice(profileId: string) {
+    const found = businessProfiles.find((p) => p.id === profileId);
+    if (found && draftPreset) {
+      setDraftPreset({ ...found.defaults, configVersion: draftPreset.configVersion });
+    }
+  }
+
+  async function saveStoreProfilePreset(t: TenantMetadata) {
+    if (!draftPreset) return;
+    setErr("");
+    setMsg("");
+    const reason = presetReason.trim();
+    if (!reason) {
+      setErr("Audit reason is required before saving store profile changes.");
+      return;
+    }
+    const resp = await fetch(`/api/v1/admin/outlets/${t.primaryOutletId}/store-profile`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        businessProfile: draftPreset.businessProfile,
+        applyPresetDefaults: false,
+        applyRecommendedModules: applyRecMods,
+        deploymentMode: draftPreset.deploymentMode,
+        billingFlow: draftPreset.billingFlow,
+        kotTrigger: draftPreset.kotTrigger,
+        uiLayout: draftPreset.uiLayout,
+        receiptPolicy: draftPreset.receiptPolicy,
+        tokenDisplayEnabled: draftPreset.tokenDisplayEnabled,
+        weighingScaleEnabled: draftPreset.weighingScaleEnabled,
+        barcodeScanEnabled: draftPreset.barcodeScanEnabled,
+        preordersEnabled: draftPreset.preordersEnabled,
+        multiBrandEnabled: draftPreset.multiBrandEnabled,
+        openTabsEnabled: draftPreset.openTabsEnabled,
+        liquorMlInventoryEnabled: draftPreset.liquorMlInventoryEnabled,
+        vendorSplitEnabled: draftPreset.vendorSplitEnabled,
+        mealSubscriptionsEnabled: draftPreset.mealSubscriptionsEnabled,
+        reason
+      })
+    });
+    const data = (await resp.json()) as { config?: StoreProfileConfigSpec; message?: string; error?: string };
+    if (!resp.ok) {
+      setErr(data.message || data.error || "Failed updating store profile configuration.");
+      return;
+    }
+    setMsg(`Saved ${data.config?.businessProfile} (v${data.config?.configVersion}) for ${t.brandName}.`);
+    setEditingPresetFor(null);
+    await onRefresh();
   }
 
   return (
@@ -196,7 +275,7 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
             <thead>
               <tr>
                 <th>Brand</th>
-                <th>POS Profile</th>
+                <th>Vertical / Config</th>
                 <th>Pack / Region</th>
                 <th>Status</th>
                 <th>Control</th>
@@ -207,7 +286,11 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
                 <Fragment key={t.tenantId}>
                   <tr>
                     <td><strong>{t.brandName}</strong><br /><span className="subtitle" style={{ fontSize: 12 }}>{t.tenantId}</span></td>
-                    <td><code>{t.posProfile || "FULL_DINE_IN_TABLE"}</code></td>
+                    <td>
+                      <code>{t.businessProfile || "FULL_DINING"}</code>{" "}
+                      <span className="pill ok" style={{ fontSize: 11 }}>v{t.configVersion || 1}</span>
+                      <div className="subtitle" style={{ fontSize: 11 }}>{t.posProfile || "FULL_DINE_IN_TABLE"}</div>
+                    </td>
                     <td>{t.jurisdictionPackId} ({t.countryCode})</td>
                     <td>
                       <span className={`pill ${t.licenseStatus === "REVOKED" ? "error" : "ok"}`}>
@@ -216,6 +299,13 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => void openPresetEditor(t)}
+                        >
+                          {editingPresetFor === t.tenantId ? "Hide Preset" : "Vertical Preset"}
+                        </button>
                         <button
                           type="button"
                           className="btn btn-secondary"
@@ -243,6 +333,118 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
                       </div>
                     </td>
                   </tr>
+                  {editingPresetFor === t.tenantId && draftPreset && (
+                    <tr key={`${t.tenantId}-preset`}>
+                      <td colSpan={5} style={{ padding: 14, background: "rgba(99, 102, 241, 0.08)" }}>
+                        <div style={{ display: "grid", gap: 10 }}>
+                          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                            <label style={{ fontSize: 12, fontWeight: 700 }}>
+                              Business Preset (11 Verticals):
+                              <select
+                                style={{ marginLeft: 8 }}
+                                value={draftPreset.businessProfile}
+                                onChange={(e) => applyPresetChoice(e.target.value)}
+                              >
+                                {businessProfiles.map((bp) => (
+                                  <option key={bp.id} value={bp.id}>
+                                    {bp.id} — {bp.displayName}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <span className="subtitle" style={{ fontSize: 12 }}>
+                              {businessProfiles.find((b) => b.id === draftPreset.businessProfile)?.description}
+                            </span>
+                          </div>
+
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 8 }}>
+                            <label style={{ fontSize: 12 }}>
+                              Deployment Mode
+                              <select value={draftPreset.deploymentMode} onChange={(e) => setDraftPreset({ ...draftPreset, deploymentMode: e.target.value })}>
+                                <option value="STORE_HUB_LAN">STORE_HUB_LAN</option>
+                                <option value="STANDALONE_MOBILE">STANDALONE_MOBILE</option>
+                              </select>
+                            </label>
+                            <label style={{ fontSize: 12 }}>
+                              Billing Flow
+                              <select value={draftPreset.billingFlow} onChange={(e) => setDraftPreset({ ...draftPreset, billingFlow: e.target.value })}>
+                                <option value="PAY_LATER">PAY_LATER</option>
+                                <option value="PAY_FIRST">PAY_FIRST</option>
+                                <option value="HYBRID">HYBRID</option>
+                              </select>
+                            </label>
+                            <label style={{ fontSize: 12 }}>
+                              KOT Trigger
+                              <select value={draftPreset.kotTrigger} onChange={(e) => setDraftPreset({ ...draftPreset, kotTrigger: e.target.value })}>
+                                <option value="WAITER_CONFIRM">WAITER_CONFIRM</option>
+                                <option value="AUTO_ON_PAID">AUTO_ON_PAID</option>
+                                <option value="AUTO_ON_ORDER">AUTO_ON_ORDER</option>
+                                <option value="NONE">NONE</option>
+                              </select>
+                            </label>
+                            <label style={{ fontSize: 12 }}>
+                              UI Layout
+                              <select value={draftPreset.uiLayout} onChange={(e) => setDraftPreset({ ...draftPreset, uiLayout: e.target.value })}>
+                                <option value="TABLE_FLOOR">TABLE_FLOOR</option>
+                                <option value="COUNTER_TOKEN">COUNTER_TOKEN</option>
+                                <option value="EXPRESS_ONE_TAP">EXPRESS_ONE_TAP</option>
+                                <option value="DISPATCH_ONLY">DISPATCH_ONLY</option>
+                              </select>
+                            </label>
+                            <label style={{ fontSize: 12 }}>
+                              Receipt Policy
+                              <select value={draftPreset.receiptPolicy} onChange={(e) => setDraftPreset({ ...draftPreset, receiptPolicy: e.target.value })}>
+                                <option value="ALWAYS_PRINT">ALWAYS_PRINT</option>
+                                <option value="ON_DEMAND">ON_DEMAND</option>
+                                <option value="WHATSAPP_DIGITAL_ONLY">WHATSAPP_DIGITAL_ONLY</option>
+                              </select>
+                            </label>
+                          </div>
+
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                            {(
+                              [
+                                ["tokenDisplayEnabled", "Token Display"],
+                                ["weighingScaleEnabled", "Weighing Scale"],
+                                ["barcodeScanEnabled", "Barcode Scan"],
+                                ["preordersEnabled", "Pre-Orders"],
+                                ["multiBrandEnabled", "Multi-Brand Kitchen"],
+                                ["openTabsEnabled", "Open Bar Tabs"],
+                                ["liquorMlInventoryEnabled", "Liquor ml Stock"],
+                                ["vendorSplitEnabled", "Vendor Split"],
+                                ["mealSubscriptionsEnabled", "Meal Subscriptions"]
+                              ] as Array<[keyof StoreProfileConfigSpec, string]>
+                            ).map(([k, label]) => (
+                              <label key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, padding: "4px 8px", borderRadius: 8, border: "1px solid rgba(128,128,128,0.3)" }}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(draftPreset[k])}
+                                  onChange={(e) => setDraftPreset({ ...draftPreset, [k]: e.target.checked })}
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+
+                          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                              <input type="checkbox" checked={applyRecMods} onChange={(e) => setApplyRecMods(e.target.checked)} />
+                              Apply Recommended Preset Modules &amp; Re-sign Bundle
+                            </label>
+                            <input
+                              style={{ flex: 1, minWidth: 220 }}
+                              value={presetReason}
+                              onChange={(e) => setPresetReason(e.target.value)}
+                              placeholder="Mandatory audit reason"
+                            />
+                            <button type="button" className="btn btn-primary" onClick={() => void saveStoreProfilePreset(t)}>
+                              Save Vertical Config (v{draftPreset.configVersion + 1})
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   {editingModsFor === t.tenantId && (
                     <tr key={`${t.tenantId}-mods`}>
                       <td colSpan={5} style={{ padding: 12, background: "rgba(128,128,128,0.08)" }}>

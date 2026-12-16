@@ -17,6 +17,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Pinnacle.Domain.Pos;
 using Pinnacle.Domain.Security;
 
 namespace Pinnacle.LocalQrHost;
@@ -74,6 +75,7 @@ public sealed class LocalLicensePersistedState
     public DateTimeOffset? ValidUntilUtc { get; set; }
     public DateTimeOffset LastCloudCheckUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastCloudSyncUtc { get; set; }
+    public StoreProfileConfigSpec StoreProfile { get; set; } = StoreProfilePresetCatalog.DefaultFullDining;
 }
 
 public sealed class LocalOutboxPersistedState
@@ -136,7 +138,8 @@ public sealed class LocalLicenseAndSyncEngine
                 OfflineMaxDays = _license.OfflineMaxDays,
                 ValidUntilUtc = _license.ValidUntilUtc,
                 LastCloudCheckUtc = _license.LastCloudCheckUtc,
-                LastCloudSyncUtc = _license.LastCloudSyncUtc
+                LastCloudSyncUtc = _license.LastCloudSyncUtc,
+                StoreProfile = _license.StoreProfile
             };
         }
     }
@@ -253,6 +256,11 @@ public sealed class LocalLicenseAndSyncEngine
                 if (root.TryGetProperty("enabledModules", out var mp) && mp.ValueKind == JsonValueKind.Array)
                 {
                     _license.EnabledModules = mp.EnumerateArray().Select(x => x.GetString()!).ToList();
+                }
+                if (root.TryGetProperty("storeProfileConfig", out var sp) && sp.ValueKind == JsonValueKind.Object)
+                {
+                    var parsed = JsonSerializer.Deserialize<StoreProfileConfigSpec>(sp.GetRawText(), CompactJson);
+                    if (parsed is not null) _license.StoreProfile = parsed;
                 }
                 _license.LastCloudCheckUtc = DateTimeOffset.UtcNow;
                 PersistLicenseLocked();
@@ -391,6 +399,11 @@ public sealed class LocalLicenseAndSyncEngine
                     if (!string.IsNullOrWhiteSpace(serverPos)) _license.PosProfile = serverPos;
                     if (mods is { Count: > 0 }) _license.EnabledModules = mods;
                     if (doc.TryGetProperty("offlineMaxDays", out var od) && od.TryGetInt32(out int offDays)) _license.OfflineMaxDays = offDays;
+                    if (doc.TryGetProperty("storeProfileConfig", out var sp) && sp.ValueKind == JsonValueKind.Object)
+                    {
+                        var parsed = JsonSerializer.Deserialize<StoreProfileConfigSpec>(sp.GetRawText(), CompactJson);
+                        if (parsed is not null) _license.StoreProfile = parsed;
+                    }
                     _license.LastCloudCheckUtc = DateTimeOffset.UtcNow;
                     PersistLicenseLocked();
                 }
@@ -477,6 +490,15 @@ public sealed class LocalLicenseAndSyncEngine
             .ToList();
 
         _outbox.Records = unsynced.Concat(syncedHotWindow).OrderByDescending(r => r.OccurredAtUtc).ToList();
+    }
+
+    public void UpdateLocalStoreProfileCache(StoreProfileConfigSpec config)
+    {
+        lock (_lock)
+        {
+            _license.StoreProfile = config;
+            PersistLicenseLocked();
+        }
     }
 
     private static string GetDefaultChannelForPos(string posProfile) => posProfile switch

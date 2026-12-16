@@ -196,9 +196,7 @@ public sealed class InventoryBomService
         DateTimeOffset occurredAtUtc,
         CancellationToken ct = default)
     {
-        var isOffPremise = channel is "TAKEAWAY" or "DELIVERY" or "AGGREGATOR";
         const int maxRetries = 40;
-
         for (var attempt = 0; attempt < maxRetries; attempt++)
         {
             try
@@ -207,113 +205,10 @@ public sealed class InventoryBomService
                 await conn.OpenAsync(ct);
                 await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
-                var bomLines = new List<(Guid StockItemId, decimal QtyPerItem, string Filter)>();
-                await using (var bomCmd = new NpgsqlCommand(
-                    "SELECT stock_item_id, quantity_base_units, channel_filter FROM public.menu_boms WHERE outlet_id = @oid AND menu_item_id = @mid ORDER BY stock_item_id;",
-                    conn, tx))
-                {
-                    bomCmd.Parameters.AddWithValue("oid", outletId);
-                    bomCmd.Parameters.AddWithValue("mid", menuItemId);
-                    await using var r = await bomCmd.ExecuteReaderAsync(ct);
-                    while (await r.ReadAsync(ct))
-                    {
-                        var filter = r.GetString(2);
-                        if (filter == "OFF_PREMISE_PACKAGING" && !isOffPremise) continue;
-                        if (filter != "ALL" && filter != "OFF_PREMISE_PACKAGING" && !string.Equals(filter, channel, StringComparison.OrdinalIgnoreCase)) continue;
-                        bomLines.Add((r.GetGuid(0), r.GetDecimal(1), filter));
-                    }
-                }
-
-                var auto86List = new List<Guid>();
-                foreach (var (stockId, qtyPerItem, _) in bomLines)
-                {
-                    var requiredTotal = qtyPerItem * itemQuantity;
-                    decimal currentQty, minLevel, parLevel;
-                    long unitCost;
-
-                    await using (var lockItem = new NpgsqlCommand(
-                        "SELECT current_qty, min_level_qty, par_level_qty, unit_cost_minor FROM public.stock_items WHERE stock_item_id = @sid FOR UPDATE;",
-                        conn, tx))
-                    {
-                        lockItem.Parameters.AddWithValue("sid", stockId);
-                        await using var r = await lockItem.ExecuteReaderAsync(ct);
-                        if (!await r.ReadAsync(ct)) throw new InvalidOperationException("BOM stock item missing.");
-                        currentQty = r.GetDecimal(0);
-                        minLevel = r.GetDecimal(1);
-                        parLevel = r.GetDecimal(2);
-                        unitCost = r.GetInt64(3);
-                    }
-
-                    if (currentQty < requiredTotal)
-                    {
-                        return new SaleBomDeductionResult(false, Array.Empty<Guid>());
-                    }
-
-                    // Strict FEFO batch deduction
-                    var batches = new List<(Guid BatchId, decimal Remaining)>();
-                    await using (var bCmd = new NpgsqlCommand(
-                        "SELECT batch_id, remaining_qty FROM public.stock_batches WHERE stock_item_id = @sid AND remaining_qty > 0 ORDER BY expiry_utc ASC NULLS LAST, received_at_utc ASC FOR UPDATE;",
-                        conn, tx))
-                    {
-                        bCmd.Parameters.AddWithValue("sid", stockId);
-                        await using var r = await bCmd.ExecuteReaderAsync(ct);
-                        while (await r.ReadAsync(ct)) batches.Add((r.GetGuid(0), r.GetDecimal(1)));
-                    }
-
-                    var remToDeduct = requiredTotal;
-                    foreach (var (batchId, batchRem) in batches)
-                    {
-                        if (remToDeduct <= 0) break;
-                        var take = Math.Min(batchRem, remToDeduct);
-                        await using var updB = new NpgsqlCommand("UPDATE public.stock_batches SET remaining_qty = remaining_qty - @t WHERE batch_id = @bid;", conn, tx);
-                        updB.Parameters.AddWithValue("t", take);
-                        updB.Parameters.AddWithValue("bid", batchId);
-                        await updB.ExecuteNonQueryAsync(ct);
-                        remToDeduct -= take;
-
-                        var moveIdemp = DeriveMovementIdempKey(idempotencyKey, stockId, batchId);
-                        await InsertMovementAsync(conn, tx, outletId, stockId, batchId, orderId, "SALE_BOM_DEDUCTION", -take, unitCost, channel, moveIdemp, occurredAtUtc, ct);
-                    }
-
-                    var nextQty = currentQty - requiredTotal;
-                    await using (var updS = new NpgsqlCommand("UPDATE public.stock_items SET current_qty = @nq WHERE stock_item_id = @sid;", conn, tx))
-                    {
-                        updS.Parameters.AddWithValue("nq", nextQty);
-                        updS.Parameters.AddWithValue("sid", stockId);
-                        await updS.ExecuteNonQueryAsync(ct);
-                    }
-
-                    if (nextQty <= minLevel && parLevel > nextQty)
-                    {
-                        await using var poCmd = new NpgsqlCommand(
-                            "INSERT INTO public.draft_purchase_orders (draft_po_id, outlet_id, stock_item_id, suggested_qty) VALUES (@pid, @oid, @sid, @qty);",
-                            conn, tx);
-                        poCmd.Parameters.AddWithValue("pid", UuidV7.NewGuid());
-                        poCmd.Parameters.AddWithValue("oid", outletId);
-                        poCmd.Parameters.AddWithValue("sid", stockId);
-                        poCmd.Parameters.AddWithValue("qty", parLevel - nextQty);
-                        await poCmd.ExecuteNonQueryAsync(ct);
-                    }
-
-                    if (nextQty < qtyPerItem)
-                    {
-                        await using var autoCmd = new NpgsqlCommand(
-                            @"UPDATE public.menu_items
-                              SET is_available = FALSE
-                              WHERE outlet_id = @oid AND auto_86_from_stock = TRUE
-                                AND item_id IN (SELECT menu_item_id FROM public.menu_boms WHERE stock_item_id = @sid)
-                              RETURNING item_id;",
-                            conn, tx);
-                        autoCmd.Parameters.AddWithValue("oid", outletId);
-                        autoCmd.Parameters.AddWithValue("sid", stockId);
-                        await using var r = await autoCmd.ExecuteReaderAsync(ct);
-                        while (await r.ReadAsync(ct)) auto86List.Add(r.GetGuid(0));
-                    }
-                }
-
+                var res = await DeductSaleBomWithinTxAsync(conn, tx, idempotencyKey, outletId, orderId, menuItemId, itemQuantity, channel, occurredAtUtc, ct);
                 await tx.CommitAsync(ct);
-                foreach (var mid in auto86List.Distinct()) Auto86Broadcasted?.Invoke(outletId, mid);
-                return new SaleBomDeductionResult(true, auto86List.Distinct().ToArray());
+                EmitAuto86Broadcasts(outletId, res.Auto86MenuItemIds);
+                return res;
             }
             catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01")
             {
@@ -322,6 +217,130 @@ public sealed class InventoryBomService
         }
 
         throw new InvalidOperationException("SERIALIZATION_RETRY_EXHAUSTED");
+    }
+
+    internal void EmitAuto86Broadcasts(Guid outletId, IReadOnlyList<Guid> menuItemIds)
+    {
+        foreach (var mid in menuItemIds) Auto86Broadcasted?.Invoke(outletId, mid);
+    }
+
+    internal async Task<SaleBomDeductionResult> DeductSaleBomWithinTxAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        Guid idempotencyKey,
+        Guid outletId,
+        Guid orderId,
+        Guid menuItemId,
+        int itemQuantity,
+        string channel,
+        DateTimeOffset occurredAtUtc,
+        CancellationToken ct = default)
+    {
+        var isOffPremise = channel is "TAKEAWAY" or "DELIVERY" or "AGGREGATOR";
+        var bomLines = new List<(Guid StockItemId, decimal QtyPerItem, string Filter)>();
+        await using (var bomCmd = new NpgsqlCommand(
+            "SELECT stock_item_id, quantity_base_units, channel_filter FROM public.menu_boms WHERE outlet_id = @oid AND menu_item_id = @mid ORDER BY stock_item_id;",
+            conn, tx))
+        {
+            bomCmd.Parameters.AddWithValue("oid", outletId);
+            bomCmd.Parameters.AddWithValue("mid", menuItemId);
+            await using var r = await bomCmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                var filter = r.GetString(2);
+                if (filter == "OFF_PREMISE_PACKAGING" && !isOffPremise) continue;
+                if (filter != "ALL" && filter != "OFF_PREMISE_PACKAGING" && !string.Equals(filter, channel, StringComparison.OrdinalIgnoreCase)) continue;
+                bomLines.Add((r.GetGuid(0), r.GetDecimal(1), filter));
+            }
+        }
+
+        var auto86List = new List<Guid>();
+        foreach (var (stockId, qtyPerItem, _) in bomLines)
+        {
+            var requiredTotal = qtyPerItem * itemQuantity;
+            decimal currentQty, minLevel, parLevel;
+            long unitCost;
+
+            await using (var lockItem = new NpgsqlCommand(
+                "SELECT current_qty, min_level_qty, par_level_qty, unit_cost_minor FROM public.stock_items WHERE stock_item_id = @sid FOR UPDATE;",
+                conn, tx))
+            {
+                lockItem.Parameters.AddWithValue("sid", stockId);
+                await using var r = await lockItem.ExecuteReaderAsync(ct);
+                if (!await r.ReadAsync(ct)) throw new InvalidOperationException("BOM stock item missing.");
+                currentQty = r.GetDecimal(0);
+                minLevel = r.GetDecimal(1);
+                parLevel = r.GetDecimal(2);
+                unitCost = r.GetInt64(3);
+            }
+
+            if (currentQty < requiredTotal)
+            {
+                return new SaleBomDeductionResult(false, Array.Empty<Guid>());
+            }
+
+            var batches = new List<(Guid BatchId, decimal Remaining)>();
+            await using (var bCmd = new NpgsqlCommand(
+                "SELECT batch_id, remaining_qty FROM public.stock_batches WHERE stock_item_id = @sid AND remaining_qty > 0 ORDER BY expiry_utc ASC NULLS LAST, received_at_utc ASC FOR UPDATE;",
+                conn, tx))
+            {
+                bCmd.Parameters.AddWithValue("sid", stockId);
+                await using var r = await bCmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct)) batches.Add((r.GetGuid(0), r.GetDecimal(1)));
+            }
+
+            var remToDeduct = requiredTotal;
+            foreach (var (batchId, batchRem) in batches)
+            {
+                if (remToDeduct <= 0) break;
+                var take = Math.Min(batchRem, remToDeduct);
+                await using var updB = new NpgsqlCommand("UPDATE public.stock_batches SET remaining_qty = remaining_qty - @t WHERE batch_id = @bid;", conn, tx);
+                updB.Parameters.AddWithValue("t", take);
+                updB.Parameters.AddWithValue("bid", batchId);
+                await updB.ExecuteNonQueryAsync(ct);
+                remToDeduct -= take;
+
+                var moveIdemp = DeriveMovementIdempKey(idempotencyKey, stockId, batchId);
+                await InsertMovementAsync(conn, tx, outletId, stockId, batchId, orderId, "SALE_BOM_DEDUCTION", -take, unitCost, channel, moveIdemp, occurredAtUtc, ct);
+            }
+
+            var nextQty = currentQty - requiredTotal;
+            await using (var updS = new NpgsqlCommand("UPDATE public.stock_items SET current_qty = @nq WHERE stock_item_id = @sid;", conn, tx))
+            {
+                updS.Parameters.AddWithValue("nq", nextQty);
+                updS.Parameters.AddWithValue("sid", stockId);
+                await updS.ExecuteNonQueryAsync(ct);
+            }
+
+            if (nextQty <= minLevel && parLevel > nextQty)
+            {
+                await using var poCmd = new NpgsqlCommand(
+                    "INSERT INTO public.draft_purchase_orders (draft_po_id, outlet_id, stock_item_id, suggested_qty) VALUES (@pid, @oid, @sid, @qty);",
+                    conn, tx);
+                poCmd.Parameters.AddWithValue("pid", UuidV7.NewGuid());
+                poCmd.Parameters.AddWithValue("oid", outletId);
+                poCmd.Parameters.AddWithValue("sid", stockId);
+                poCmd.Parameters.AddWithValue("qty", parLevel - nextQty);
+                await poCmd.ExecuteNonQueryAsync(ct);
+            }
+
+            if (nextQty < qtyPerItem)
+            {
+                await using var autoCmd = new NpgsqlCommand(
+                    @"UPDATE public.menu_items
+                      SET is_available = FALSE
+                      WHERE outlet_id = @oid AND auto_86_from_stock = TRUE
+                        AND item_id IN (SELECT menu_item_id FROM public.menu_boms WHERE stock_item_id = @sid)
+                      RETURNING item_id;",
+                    conn, tx);
+                autoCmd.Parameters.AddWithValue("oid", outletId);
+                autoCmd.Parameters.AddWithValue("sid", stockId);
+                await using var r = await autoCmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct)) auto86List.Add(r.GetGuid(0));
+            }
+        }
+
+        return new SaleBomDeductionResult(true, auto86List.Distinct().ToArray());
     }
 
     public async Task ProcessVoidStockDispositionAsync(

@@ -83,15 +83,6 @@ public sealed class InvoiceLedgerService
 
     public async Task<IssuedInvoiceRecord> IssueClosedInvoiceAsync(IssueInvoiceRequest req, CancellationToken ct = default)
     {
-        var computedLines = req.Lines.Select(JurisdictionTaxEngine.ComputeLine).ToList();
-        var subtotal = computedLines.Sum(l => l.TaxableMinor);
-        var discount = computedLines.Sum(l => l.DiscountMinor);
-        var taxTotal = computedLines.Sum(l => l.TaxTotalMinor);
-        var grandTotal = computedLines.Sum(l => l.LineGrossTotalMinor);
-        var taxBreakdownJson = JsonSerializer.Serialize(computedLines.SelectMany(l => l.Components)
-            .GroupBy(c => c.Code)
-            .Select(g => new { code = g.Key, taxMinor = g.Sum(x => x.TaxMinor) }));
-
         const int maxRetries = 40;
         for (var attempt = 0; attempt < maxRetries; attempt++)
         {
@@ -101,176 +92,9 @@ public sealed class InvoiceLedgerService
                 await conn.OpenAsync(ct);
                 await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
-                await using (var initSeq = new NpgsqlCommand(
-                    @"INSERT INTO public.invoice_sequences (outlet_id, series_prefix, last_sequence_no)
-                      VALUES (@oid, @prefix, 0) ON CONFLICT (outlet_id) DO NOTHING;",
-                    conn,
-                    tx))
-                {
-                    initSeq.Parameters.AddWithValue("oid", req.OutletId);
-                    initSeq.Parameters.AddWithValue("prefix", req.SeriesPrefix);
-                    await initSeq.ExecuteNonQueryAsync(ct);
-                }
-
-                long nextSeq;
-                await using (var incCmd = new NpgsqlCommand(
-                    @"UPDATE public.invoice_sequences
-                      SET last_sequence_no = last_sequence_no + 1
-                      WHERE outlet_id = @oid
-                      RETURNING last_sequence_no;",
-                    conn,
-                    tx))
-                {
-                    incCmd.Parameters.AddWithValue("oid", req.OutletId);
-                    nextSeq = (long)(await incCmd.ExecuteScalarAsync(ct))!;
-                }
-
-                string prevHash = GenesisHash;
-                if (nextSeq > 1)
-                {
-                    var hasSeriesCol = await HasSeriesPrefixColumnAsync(conn, tx, ct);
-                    var prevSql = hasSeriesCol
-                        ? "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND series_prefix = @sp AND sequence_no = @prevSeq;"
-                        : "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND sequence_no = @prevSeq;";
-                    await using var prevCmd = new NpgsqlCommand(prevSql, conn, tx);
-                    prevCmd.Parameters.AddWithValue("oid", req.OutletId);
-                    if (hasSeriesCol) prevCmd.Parameters.AddWithValue("sp", req.SeriesPrefix);
-                    prevCmd.Parameters.AddWithValue("prevSeq", nextSeq - 1);
-                    prevHash = (await prevCmd.ExecuteScalarAsync(ct) as string) ?? GenesisHash;
-                }
-
-                var invoiceId = UuidV7.NewGuid();
-                var issuedAt = DateTimeOffset.UtcNow;
-                var invoiceNumber = $"{req.SeriesPrefix}-{nextSeq:D6}";
-                var canonicalPayload = BuildCanonicalPayload(
-                    invoiceId,
-                    req.TenantId,
-                    req.OutletId,
-                    nextSeq,
-                    invoiceNumber,
-                    req.JurisdictionPackId,
-                    req.CurrencyCode,
-                    subtotal,
-                    discount,
-                    taxTotal,
-                    grandTotal,
-                    issuedAt);
-
-                var invoiceHash = ComputeInvoiceHash(prevHash, canonicalPayload);
-                var fiscalResult = await _fiscalSigner.SignFiscalInvoiceAsync(
-                    new FiscalSignContext(req.TenantId, req.OutletId, invoiceNumber, req.JurisdictionPackId, grandTotal, taxTotal, invoiceHash, issuedAt),
-                    ct);
-
-                var hasSeriesForIns = await HasSeriesPrefixColumnAsync(conn, tx, ct);
-                var hasB2bCols = hasSeriesForIns && await HasColumnAsync(conn, tx, "invoices", "customer_b2b_gstin", ct);
-                string insInvSql;
-                if (hasB2bCols)
-                {
-                    insInvSql = @"INSERT INTO public.invoices
-                        (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
-                         subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
-                         invoice_hash, fiscal_signer_name, fiscal_payload, customer_b2b_gstin, customer_b2b_legal_name, customer_b2b_address, status, issued_at_utc)
-                        VALUES
-                        (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
-                         @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
-                         @hash, @fsign, @fpay, @b2bg, @b2bn, @b2ba, 'CLOSED', @issued);";
-                }
-                else
-                {
-                    insInvSql = hasSeriesForIns
-                        ? @"INSERT INTO public.invoices
-                            (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
-                             subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
-                             invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
-                            VALUES
-                            (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
-                             @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
-                             @hash, @fsign, @fpay, 'CLOSED', @issued);"
-                        : @"INSERT INTO public.invoices
-                            (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, order_id, shift_id, jurisdiction_pack_id, currency_code,
-                             subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
-                             invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
-                            VALUES
-                            (@id, @tid, @oid, @seq, @num, @ord, @shf, @pack, @curr,
-                             @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
-                             @hash, @fsign, @fpay, 'CLOSED', @issued);";
-                }
-
-                await using (var insInv = new NpgsqlCommand(insInvSql, conn, tx))
-                {
-                    insInv.Parameters.AddWithValue("id", invoiceId);
-                    insInv.Parameters.AddWithValue("tid", req.TenantId);
-                    insInv.Parameters.AddWithValue("oid", req.OutletId);
-                    insInv.Parameters.AddWithValue("seq", nextSeq);
-                    insInv.Parameters.AddWithValue("num", invoiceNumber);
-                    if (hasSeriesForIns)
-                    {
-                        insInv.Parameters.AddWithValue("sp", req.SeriesPrefix);
-                        insInv.Parameters.AddWithValue("term", req.ActorDeviceId);
-                    }
-                    if (hasB2bCols)
-                    {
-                        insInv.Parameters.AddWithValue("b2bg", (object?)req.B2bDetails?.Gstin?.Trim().ToUpperInvariant() ?? DBNull.Value);
-                        insInv.Parameters.AddWithValue("b2bn", (object?)req.B2bDetails?.LegalName?.Trim() ?? DBNull.Value);
-                        insInv.Parameters.AddWithValue("b2ba", (object?)req.B2bDetails?.BillingAddress?.Trim() ?? DBNull.Value);
-                    }
-                    insInv.Parameters.AddWithValue("ord", req.OrderId);
-                    insInv.Parameters.AddWithValue("shf", req.ShiftId);
-                    insInv.Parameters.AddWithValue("pack", req.JurisdictionPackId);
-                    insInv.Parameters.AddWithValue("curr", req.CurrencyCode);
-                    insInv.Parameters.AddWithValue("sub", subtotal);
-                    insInv.Parameters.AddWithValue("disc", discount);
-                    insInv.Parameters.AddWithValue("tax", taxTotal);
-                    insInv.Parameters.AddWithValue("grand", grandTotal);
-                    insInv.Parameters.AddWithValue("tb", taxBreakdownJson);
-                    insInv.Parameters.AddWithValue("canon", canonicalPayload);
-                    insInv.Parameters.AddWithValue("prev", prevHash);
-                    insInv.Parameters.AddWithValue("hash", invoiceHash);
-                    insInv.Parameters.AddWithValue("fsign", fiscalResult.SignerName);
-                    insInv.Parameters.AddWithValue("fpay", fiscalResult.FiscalPayload);
-                    insInv.Parameters.AddWithValue("issued", issuedAt.UtcDateTime);
-                    await insInv.ExecuteNonQueryAsync(ct);
-                }
-
-                foreach (var line in computedLines)
-                {
-                    await using var insLine = new NpgsqlCommand(
-                        @"INSERT INTO public.invoice_lines
-                          (line_id, invoice_id, item_name, hsn_sac_code, quantity, unit_price_minor, taxable_minor, tax_total_minor, line_gross_total_minor)
-                          VALUES (@lid, @iid, @name, @hsn, @qty, @up, @txb, @tx, @grs);",
-                        conn,
-                        tx);
-                    insLine.Parameters.AddWithValue("lid", UuidV7.NewGuid());
-                    insLine.Parameters.AddWithValue("iid", invoiceId);
-                    insLine.Parameters.AddWithValue("name", line.ItemName);
-                    insLine.Parameters.AddWithValue("hsn", line.HsnSacCode);
-                    insLine.Parameters.AddWithValue("qty", line.Quantity);
-                    insLine.Parameters.AddWithValue("up", line.UnitPriceMinor);
-                    insLine.Parameters.AddWithValue("txb", line.TaxableMinor);
-                    insLine.Parameters.AddWithValue("tx", line.TaxTotalMinor);
-                    insLine.Parameters.AddWithValue("grs", line.LineGrossTotalMinor);
-                    await insLine.ExecuteNonQueryAsync(ct);
-                }
-
-                await using (var insAudit = new NpgsqlCommand(
-                    @"INSERT INTO public.audit_events
-                      (event_id, tenant_id, outlet_id, actor_user_id, actor_device_id, action, resource_type, resource_id, details_json)
-                      VALUES (@eid, @tid, @oid, @uid, @did, 'INVOICE_ISSUED', 'Invoice', @rid, @det::jsonb);",
-                    conn,
-                    tx))
-                {
-                    insAudit.Parameters.AddWithValue("eid", UuidV7.NewGuid());
-                    insAudit.Parameters.AddWithValue("tid", req.TenantId);
-                    insAudit.Parameters.AddWithValue("oid", req.OutletId);
-                    insAudit.Parameters.AddWithValue("uid", req.ActorUserId);
-                    insAudit.Parameters.AddWithValue("did", req.ActorDeviceId);
-                    insAudit.Parameters.AddWithValue("rid", invoiceNumber);
-                    insAudit.Parameters.AddWithValue("det", JsonSerializer.Serialize(new { sequenceNo = nextSeq, invoiceHash }));
-                    await insAudit.ExecuteNonQueryAsync(ct);
-                }
-
+                var issued = await IssueClosedInvoiceWithinTxAsync(conn, tx, req, ct);
                 await tx.CommitAsync(ct);
-                return new IssuedInvoiceRecord(invoiceId, nextSeq, invoiceNumber, subtotal, discount, taxTotal, grandTotal, prevHash, invoiceHash, issuedAt);
+                return issued;
             }
             catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01")
             {
@@ -283,6 +107,192 @@ public sealed class InvoiceLedgerService
         }
 
         throw new InvalidOperationException("Exhausted serialization retries.");
+    }
+
+    internal async Task<IssuedInvoiceRecord> IssueClosedInvoiceWithinTxAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        IssueInvoiceRequest req,
+        CancellationToken ct = default)
+    {
+        var computedLines = req.Lines.Select(JurisdictionTaxEngine.ComputeLine).ToList();
+        var subtotal = computedLines.Sum(l => l.TaxableMinor);
+        var discount = computedLines.Sum(l => l.DiscountMinor);
+        var taxTotal = computedLines.Sum(l => l.TaxTotalMinor);
+        var grandTotal = computedLines.Sum(l => l.LineGrossTotalMinor);
+        var taxBreakdownJson = JsonSerializer.Serialize(computedLines.SelectMany(l => l.Components)
+            .GroupBy(c => c.Code)
+            .Select(g => new { code = g.Key, taxMinor = g.Sum(x => x.TaxMinor) }));
+
+        await using (var initSeq = new NpgsqlCommand(
+            @"INSERT INTO public.invoice_sequences (outlet_id, series_prefix, last_sequence_no)
+              VALUES (@oid, @prefix, 0) ON CONFLICT (outlet_id) DO NOTHING;",
+            conn,
+            tx))
+        {
+            initSeq.Parameters.AddWithValue("oid", req.OutletId);
+            initSeq.Parameters.AddWithValue("prefix", req.SeriesPrefix);
+            await initSeq.ExecuteNonQueryAsync(ct);
+        }
+
+        long nextSeq;
+        await using (var incCmd = new NpgsqlCommand(
+            @"UPDATE public.invoice_sequences
+              SET last_sequence_no = last_sequence_no + 1
+              WHERE outlet_id = @oid
+              RETURNING last_sequence_no;",
+            conn,
+            tx))
+        {
+            incCmd.Parameters.AddWithValue("oid", req.OutletId);
+            nextSeq = (long)(await incCmd.ExecuteScalarAsync(ct))!;
+        }
+
+        string prevHash = GenesisHash;
+        if (nextSeq > 1)
+        {
+            var hasSeriesCol = await HasSeriesPrefixColumnAsync(conn, tx, ct);
+            var prevSql = hasSeriesCol
+                ? "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND series_prefix = @sp AND sequence_no = @prevSeq;"
+                : "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND sequence_no = @prevSeq;";
+            await using var prevCmd = new NpgsqlCommand(prevSql, conn, tx);
+            prevCmd.Parameters.AddWithValue("oid", req.OutletId);
+            if (hasSeriesCol) prevCmd.Parameters.AddWithValue("sp", req.SeriesPrefix);
+            prevCmd.Parameters.AddWithValue("prevSeq", nextSeq - 1);
+            prevHash = (await prevCmd.ExecuteScalarAsync(ct) as string) ?? GenesisHash;
+        }
+
+        var invoiceId = UuidV7.NewGuid();
+        var issuedAt = DateTimeOffset.UtcNow;
+        var invoiceNumber = $"{req.SeriesPrefix}-{nextSeq:D6}";
+        var canonicalPayload = BuildCanonicalPayload(
+            invoiceId,
+            req.TenantId,
+            req.OutletId,
+            nextSeq,
+            invoiceNumber,
+            req.JurisdictionPackId,
+            req.CurrencyCode,
+            subtotal,
+            discount,
+            taxTotal,
+            grandTotal,
+            issuedAt);
+
+        var invoiceHash = ComputeInvoiceHash(prevHash, canonicalPayload);
+        var fiscalResult = await _fiscalSigner.SignFiscalInvoiceAsync(
+            new FiscalSignContext(req.TenantId, req.OutletId, invoiceNumber, req.JurisdictionPackId, grandTotal, taxTotal, invoiceHash, issuedAt),
+            ct);
+
+        var hasSeriesForIns = await HasSeriesPrefixColumnAsync(conn, tx, ct);
+        var hasB2bCols = hasSeriesForIns && await HasColumnAsync(conn, tx, "invoices", "customer_b2b_gstin", ct);
+        string insInvSql;
+        if (hasB2bCols)
+        {
+            insInvSql = @"INSERT INTO public.invoices
+                (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                 subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                 invoice_hash, fiscal_signer_name, fiscal_payload, customer_b2b_gstin, customer_b2b_legal_name, customer_b2b_address, status, issued_at_utc)
+                VALUES
+                (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
+                 @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                 @hash, @fsign, @fpay, @b2bg, @b2bn, @b2ba, 'CLOSED', @issued);";
+        }
+        else
+        {
+            insInvSql = hasSeriesForIns
+                ? @"INSERT INTO public.invoices
+                    (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                     subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                     invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                    VALUES
+                    (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
+                     @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                     @hash, @fsign, @fpay, 'CLOSED', @issued);"
+                : @"INSERT INTO public.invoices
+                    (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                     subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                     invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                    VALUES
+                    (@id, @tid, @oid, @seq, @num, @ord, @shf, @pack, @curr,
+                     @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                     @hash, @fsign, @fpay, 'CLOSED', @issued);";
+        }
+
+        await using (var insInv = new NpgsqlCommand(insInvSql, conn, tx))
+        {
+            insInv.Parameters.AddWithValue("id", invoiceId);
+            insInv.Parameters.AddWithValue("tid", req.TenantId);
+            insInv.Parameters.AddWithValue("oid", req.OutletId);
+            insInv.Parameters.AddWithValue("seq", nextSeq);
+            insInv.Parameters.AddWithValue("num", invoiceNumber);
+            if (hasSeriesForIns)
+            {
+                insInv.Parameters.AddWithValue("sp", req.SeriesPrefix);
+                insInv.Parameters.AddWithValue("term", req.ActorDeviceId);
+            }
+            if (hasB2bCols)
+            {
+                insInv.Parameters.AddWithValue("b2bg", (object?)req.B2bDetails?.Gstin?.Trim().ToUpperInvariant() ?? DBNull.Value);
+                insInv.Parameters.AddWithValue("b2bn", (object?)req.B2bDetails?.LegalName?.Trim() ?? DBNull.Value);
+                insInv.Parameters.AddWithValue("b2ba", (object?)req.B2bDetails?.BillingAddress?.Trim() ?? DBNull.Value);
+            }
+            insInv.Parameters.AddWithValue("ord", req.OrderId);
+            insInv.Parameters.AddWithValue("shf", req.ShiftId);
+            insInv.Parameters.AddWithValue("pack", req.JurisdictionPackId);
+            insInv.Parameters.AddWithValue("curr", req.CurrencyCode);
+            insInv.Parameters.AddWithValue("sub", subtotal);
+            insInv.Parameters.AddWithValue("disc", discount);
+            insInv.Parameters.AddWithValue("tax", taxTotal);
+            insInv.Parameters.AddWithValue("grand", grandTotal);
+            insInv.Parameters.AddWithValue("tb", taxBreakdownJson);
+            insInv.Parameters.AddWithValue("canon", canonicalPayload);
+            insInv.Parameters.AddWithValue("prev", prevHash);
+            insInv.Parameters.AddWithValue("hash", invoiceHash);
+            insInv.Parameters.AddWithValue("fsign", fiscalResult.SignerName);
+            insInv.Parameters.AddWithValue("fpay", fiscalResult.FiscalPayload);
+            insInv.Parameters.AddWithValue("issued", issuedAt.UtcDateTime);
+            await insInv.ExecuteNonQueryAsync(ct);
+        }
+
+        foreach (var line in computedLines)
+        {
+            await using var insLine = new NpgsqlCommand(
+                @"INSERT INTO public.invoice_lines
+                  (line_id, invoice_id, item_name, hsn_sac_code, quantity, unit_price_minor, taxable_minor, tax_total_minor, line_gross_total_minor)
+                  VALUES (@lid, @iid, @name, @hsn, @qty, @up, @txb, @tx, @grs);",
+                conn,
+                tx);
+            insLine.Parameters.AddWithValue("lid", UuidV7.NewGuid());
+            insLine.Parameters.AddWithValue("iid", invoiceId);
+            insLine.Parameters.AddWithValue("name", line.ItemName);
+            insLine.Parameters.AddWithValue("hsn", line.HsnSacCode);
+            insLine.Parameters.AddWithValue("qty", line.Quantity);
+            insLine.Parameters.AddWithValue("up", line.UnitPriceMinor);
+            insLine.Parameters.AddWithValue("txb", line.TaxableMinor);
+            insLine.Parameters.AddWithValue("tx", line.TaxTotalMinor);
+            insLine.Parameters.AddWithValue("grs", line.LineGrossTotalMinor);
+            await insLine.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var insAudit = new NpgsqlCommand(
+            @"INSERT INTO public.audit_events
+              (event_id, tenant_id, outlet_id, actor_user_id, actor_device_id, action, resource_type, resource_id, details_json)
+              VALUES (@eid, @tid, @oid, @uid, @did, 'INVOICE_ISSUED', 'Invoice', @rid, @det::jsonb);",
+            conn,
+            tx))
+        {
+            insAudit.Parameters.AddWithValue("eid", UuidV7.NewGuid());
+            insAudit.Parameters.AddWithValue("tid", req.TenantId);
+            insAudit.Parameters.AddWithValue("oid", req.OutletId);
+            insAudit.Parameters.AddWithValue("uid", req.ActorUserId);
+            insAudit.Parameters.AddWithValue("did", req.ActorDeviceId);
+            insAudit.Parameters.AddWithValue("rid", invoiceNumber);
+            insAudit.Parameters.AddWithValue("det", JsonSerializer.Serialize(new { sequenceNo = nextSeq, invoiceHash }));
+            await insAudit.ExecuteNonQueryAsync(ct);
+        }
+
+        return new IssuedInvoiceRecord(invoiceId, nextSeq, invoiceNumber, subtotal, discount, taxTotal, grandTotal, prevHash, invoiceHash, issuedAt);
     }
 
     public Task<HashChainVerificationResult> VerifyHashChainAsync(Guid outletId, CancellationToken ct = default) =>

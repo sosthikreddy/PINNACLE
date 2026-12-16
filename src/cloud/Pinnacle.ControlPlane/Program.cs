@@ -593,12 +593,15 @@ app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, Cancellati
                  COALESCE(po.pos_profile, 'FULL_DINE_IN_TABLE') AS pos_profile,
                  lb.payload_text AS latest_bundle,
                  lb.valid_until_utc,
-                 oa.username AS owner_username
+                 oa.username AS owner_username,
+                 COALESCE(spc.business_profile, 'FULL_DINING') AS business_profile,
+                 COALESCE(spc.config_version, 1) AS config_version
           FROM public.tenants t
           LEFT JOIN LATERAL (SELECT COUNT(*)::int AS cnt FROM public.outlets o WHERE o.tenant_id = t.tenant_id) oc ON TRUE
           LEFT JOIN LATERAL (SELECT o.outlet_id, o.pos_profile FROM public.outlets o WHERE o.tenant_id = t.tenant_id ORDER BY o.created_at_utc LIMIT 1) po ON TRUE
           LEFT JOIN LATERAL (SELECT b.payload_json::text AS payload_text, b.valid_until_utc FROM public.entitlement_bundles b WHERE b.tenant_id = t.tenant_id ORDER BY b.issued_at_utc DESC LIMIT 1) lb ON TRUE
           LEFT JOIN LATERAL (SELECT a.username FROM public.tenant_owner_accounts a WHERE a.tenant_id = t.tenant_id ORDER BY a.created_at_utc LIMIT 1) oa ON TRUE
+          LEFT JOIN public.store_profile_config spc ON spc.outlet_id = po.outlet_id
           ORDER BY t.created_at_utc DESC;",
         conn);
 
@@ -633,7 +636,9 @@ app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, Cancellati
             posProfile = reader.GetString(12),
             enabledModules,
             validUntilUtc = reader.IsDBNull(14) ? (DateTime?)null : reader.GetDateTime(14),
-            ownerUsername = reader.IsDBNull(15) ? null : reader.GetString(15)
+            ownerUsername = reader.IsDBNull(15) ? null : reader.GetString(15),
+            businessProfile = reader.GetString(16),
+            configVersion = reader.GetInt32(17)
         });
     }
     return Results.Ok(list);
@@ -848,6 +853,7 @@ app.MapGet("/api/v1/admin/releases", async (TenantDbSessionFactory db, Cancellat
 
 app.MapSaaSLicensingAndCloudOwnerRoutes();
 app.MapSaasPlatformFlowRoutes();
+app.MapStoreProfileConfigRoutes();
 
 app.Run();
 

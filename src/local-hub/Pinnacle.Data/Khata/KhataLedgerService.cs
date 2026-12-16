@@ -69,7 +69,8 @@ public sealed record ShiftRevenueAndDrawerReconciliation(
     long ExpectedCashDrawerMinor,
     long CountedCashDrawerMinor,
     long DrawerVarianceMinor,
-    long PettyCashPayoutsMinor = 0);
+    long PettyCashPayoutsMinor = 0,
+    long CashAdvanceDepositsMinor = 0);
 
 /// <summary>
 /// Section 10.4 Serializable double-entry Khata credit ledger separating Today Sales Revenue from Prior-Day Khata Collections.
@@ -571,11 +572,23 @@ public sealed class KhataLedgerService
         var cashRefunds = await QueryIfTableExists("credit_note_refunds", "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.credit_note_refunds WHERE outlet_id = @oid AND shift_id = @sid AND tender_mode = 'CASH';");
         var pettyCashPayouts = await QueryIfTableExists("petty_cash_vouchers", "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.petty_cash_vouchers WHERE outlet_id = @oid AND shift_id = @sid;");
 
-        var expectedDrawer = openingFloat + cashSales + khataCashCollected - cashRefunds - pettyCashPayouts;
+        long cashAdvanceDeposits = 0;
+        await using (var chkAdvCol = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deferred_revenue_ledger' AND column_name = 'shift_id');",
+            conn))
+        {
+            if (Convert.ToBoolean(await chkAdvCol.ExecuteScalarAsync(ct)))
+            {
+                cashAdvanceDeposits = await Query(
+                    "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.deferred_revenue_ledger WHERE outlet_id = @oid AND shift_id = @sid AND entry_type = 'DEFERRED_ISSUED' AND COALESCE(tender_mode, 'CASH') = 'CASH';");
+            }
+        }
+
+        var expectedDrawer = openingFloat + cashSales + khataCashCollected + cashAdvanceDeposits - cashRefunds - pettyCashPayouts;
         var variance = countedCashDrawerMinor - expectedDrawer;
         return new ShiftRevenueAndDrawerReconciliation(
             shiftId, openingFloat, todaySalesRevenue, cashSales, khataCashCollected,
-            khataNonCashCollected, cashRefunds, expectedDrawer, countedCashDrawerMinor, variance, pettyCashPayouts);
+            khataNonCashCollected, cashRefunds, expectedDrawer, countedCashDrawerMinor, variance, pettyCashPayouts, cashAdvanceDeposits);
     }
 
     public async Task<bool> CanSendKhataReminderAsync(Guid customerId, bool ownerMessagingOptIn, CancellationToken ct = default)

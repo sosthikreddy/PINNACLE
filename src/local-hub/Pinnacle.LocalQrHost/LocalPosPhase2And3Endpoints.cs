@@ -63,6 +63,49 @@ public sealed record RedeemMealPackHttpRequest(string PackCode, int MealsToConsu
 public sealed record SandboxOrderHttpRequest(string TableLabel, IReadOnlyList<SandboxTrainingOrderLine> Lines);
 public sealed record ManagerSelfToggleHttpRequest(string ModuleKey, bool EnableLocally);
 public sealed record DemoAttendancePunchHttpRequest(Guid EmployeeUserId, string PunchType, string Reason);
+public sealed record LocalStoreConfigUpdateHttpRequest(
+    string? BusinessProfile,
+    bool ApplyPresetDefaults,
+    string? DeploymentMode,
+    string? BillingFlow,
+    string? KotTrigger,
+    string? UiLayout,
+    string? ReceiptPolicy,
+    bool? TokenDisplayEnabled,
+    bool? WeighingScaleEnabled,
+    bool? BarcodeScanEnabled,
+    bool? PreordersEnabled,
+    bool? MultiBrandEnabled,
+    bool? OpenTabsEnabled,
+    bool? LiquorMlInventoryEnabled,
+    bool? VendorSplitEnabled,
+    bool? MealSubscriptionsEnabled,
+    string Reason);
+
+public sealed record PayFirstLineHttpRequest(
+    Guid? ItemId,
+    string ItemName,
+    decimal QuantityOrWeight,
+    long UnitPriceMinor,
+    int TaxRateBps = 500,
+    string? HsnSacCode = null,
+    string? KitchenStation = null,
+    bool IsTaxInclusive = false);
+
+public sealed record PayFirstCheckoutHttpRequest(
+    Guid? IdempotencyKey,
+    Guid? ShiftId,
+    string? Channel,
+    string? SeriesPrefix,
+    string? JurisdictionPackId,
+    string? CurrencyCode,
+    IReadOnlyList<PayFirstLineHttpRequest> Lines,
+    IReadOnlyList<SplitTenderAllocation> Tenders,
+    int OrderDiscountBps = 0,
+    string? TableOrLabel = null,
+    Pinnacle.Data.Ledger.B2bGstinDetails? B2bDetails = null);
+
+public sealed record TokenStatusUpdateHttpRequest(string NextStatus);
 
 public static class LocalPosPhase2And3Endpoints
 {
@@ -879,6 +922,182 @@ public static class LocalPosPhase2And3Endpoints
             var mgr = new AuthorizationSubject(RbacPolicyEngine.StaffAudience, actor!.UserId, lic.TenantId, StaffRole.Manager, new HashSet<Guid> { lic.OutletId }, new HashSet<string>(), TerminalId: actor.TerminalId);
             var res = await pg!.Attendance.SubmitManagerMissedPunchOverrideAsync(mgr, lic.OutletId, body.EmployeeUserId, body.PunchType, DateTimeOffset.UtcNow, body.Reason, UuidV7.NewGuid(), ct);
             return Results.Ok(res);
+        });
+
+        // ==================== Slice 1: Store Behavioral Config & Presets ====================
+        app.MapGet("/api/local-pos/store-config", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var lic = licSync.GetStatusSnapshot();
+            var pg = ctx.RequestServices.GetService<LocalPosPhase1Endpoints.OutletPgRegistry>();
+            if (pg is null)
+            {
+                return Results.Ok(new { pgBacked = false, config = lic.StoreProfile, auditLogs = Array.Empty<StoreProfileAuditEntry>() });
+            }
+
+            await pg.StoreConfig.UpsertSyncedFromCloudAsync(lic.TenantId, lic.OutletId, lic.StoreProfile, ct);
+            var cfg = await pg.StoreConfig.GetOrInitializeAsync(lic.TenantId, lic.OutletId, ct);
+            var logs = await pg.StoreConfig.ListAuditLogsAsync(lic.OutletId, 20, ct);
+            return Results.Ok(new { pgBacked = true, config = cfg, auditLogs = logs });
+        });
+
+        app.MapPut("/api/local-pos/store-config", async ([FromBody] LocalStoreConfigUpdateHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
+                return deny!;
+            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+                return Results.Json(new { code = "OWNER_OR_MANAGER_REQUIRED", message = "Only Owner or Manager can alter store behavioral profile." }, statusCode: 403);
+            if (string.IsNullOrWhiteSpace(body.Reason))
+                return Results.BadRequest(new { code = "AUDIT_REASON_REQUIRED", message = "Audit reason is mandatory." });
+
+            var updated = await pg!.StoreConfig.UpdateConfigAsync(new UpdateStoreProfileFlagsRequest(
+                lic.TenantId,
+                lic.OutletId,
+                actor.UserId,
+                actor.TerminalId ?? lic.OutletId,
+                DateTimeOffset.UtcNow,
+                body.Reason,
+                body.BusinessProfile,
+                body.ApplyPresetDefaults,
+                body.DeploymentMode,
+                body.BillingFlow,
+                body.KotTrigger,
+                body.UiLayout,
+                body.ReceiptPolicy,
+                body.TokenDisplayEnabled,
+                body.WeighingScaleEnabled,
+                body.BarcodeScanEnabled,
+                body.PreordersEnabled,
+                body.MultiBrandEnabled,
+                body.OpenTabsEnabled,
+                body.LiquorMlInventoryEnabled,
+                body.VendorSplitEnabled,
+                body.MealSubscriptionsEnabled), ct);
+
+            licSync.UpdateLocalStoreProfileCache(updated);
+            return Results.Ok(new { config = updated });
+        });
+
+        // ==================== Slice 2: Atomic Pay-First Checkout & Token Queue ====================
+        app.MapPost("/api/local-pos/orders/pay-first-checkout", async (
+            [FromBody] PayFirstCheckoutHttpRequest body,
+            HttpContext ctx,
+            LocalLicenseAndSyncEngine licSync,
+            CancellationToken ct) =>
+        {
+            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
+                return deny!;
+
+            var capDecision = Pinnacle.Domain.Security.RbacPolicyEngine.EvaluateDiscountCap(
+                actor!, lic!.OutletId, body.OrderDiscountBps, DateTimeOffset.UtcNow);
+            if (!capDecision.Allowed)
+            {
+                return Results.Json(new { code = capDecision.DenialCode, message = capDecision.Message }, statusCode: 403);
+            }
+
+            var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic.OutletId, ct);
+            if (!shiftId.HasValue)
+            {
+                return Results.BadRequest(new { code = "NO_OPEN_SHIFT", message = "Open a register shift before processing pay-first checkout." });
+            }
+
+            var storeConfig = await pg!.StoreConfig.GetOrInitializeAsync(lic.TenantId, lic.OutletId, ct);
+            licSync.UpdateLocalStoreProfileCache(storeConfig);
+
+            var lines = (body.Lines ?? Array.Empty<PayFirstLineHttpRequest>())
+                .Select(l => new PayFirstOrderLineInput(
+                    l.ItemId,
+                    l.ItemName,
+                    l.QuantityOrWeight,
+                    l.UnitPriceMinor,
+                    l.TaxRateBps,
+                    string.IsNullOrWhiteSpace(l.HsnSacCode) ? "996331" : l.HsnSacCode,
+                    string.IsNullOrWhiteSpace(l.KitchenStation) ? "Main Kitchen" : l.KitchenStation,
+                    l.IsTaxInclusive))
+                .ToList();
+
+            var req = new PayFirstCheckoutRequest(
+                body.IdempotencyKey ?? Pinnacle.Domain.Security.UuidV7.NewGuid(),
+                lic.TenantId,
+                lic.OutletId,
+                shiftId.Value,
+                actor!.UserId,
+                actor.TerminalId ?? lic.OutletId,
+                string.IsNullOrWhiteSpace(body.Channel) ? "COUNTER" : body.Channel.Trim().ToUpperInvariant(),
+                string.IsNullOrWhiteSpace(body.SeriesPrefix) ? "INV" : body.SeriesPrefix.Trim().ToUpperInvariant(),
+                string.IsNullOrWhiteSpace(body.JurisdictionPackId) ? "IN-GST-DPDP" : body.JurisdictionPackId,
+                string.IsNullOrWhiteSpace(body.CurrencyCode) ? "INR" : body.CurrencyCode,
+                storeConfig,
+                lines,
+                body.Tenders ?? Array.Empty<SplitTenderAllocation>(),
+                body.OrderDiscountBps,
+                body.TableOrLabel,
+                body.B2bDetails);
+
+            try
+            {
+                var result = await pg.PayFirst.ExecuteAtomicCheckoutAsync(req, ct);
+                return Results.Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var code = ex.Message.Contains(':', StringComparison.Ordinal) ? ex.Message[..ex.Message.IndexOf(':')] : "PAY_FIRST_ERROR";
+                var status = code is "INSUFFICIENT_STOCK_AUTO_86" or "ITEM_86_UNAVAILABLE" ? 409 : 400;
+                return Results.Json(new { code, message = ex.Message }, statusCode: status);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { code = "INVALID_CHECKOUT_REQUEST", message = ex.Message });
+            }
+        });
+
+        app.MapGet("/api/local-pos/tokens", async (
+            HttpContext ctx,
+            LocalLicenseAndSyncEngine licSync,
+            bool includeCollected = false,
+            CancellationToken ct = default) =>
+        {
+            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, false, out var pg, out var lic, out _, out var deny))
+                return deny!;
+
+            var tokens = await pg!.PayFirst.ListActiveTokenQueueAsync(lic!.OutletId, DateTimeOffset.UtcNow, includeCollected, ct);
+            var bdate = await pg.PayFirst.GetOutletBusinessDateAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
+            return Results.Ok(new
+            {
+                businessDate = bdate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                tokens
+            });
+        });
+
+        app.MapPost("/api/local-pos/tokens/{tokenId:guid}/status", async (
+            Guid tokenId,
+            [FromBody] TokenStatusUpdateHttpRequest body,
+            HttpContext ctx,
+            LocalLicenseAndSyncEngine licSync,
+            CancellationToken ct) =>
+        {
+            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
+                return deny!;
+
+            var auth = Pinnacle.Domain.Security.RbacPolicyEngine.Evaluate(
+                actor!, lic!.OutletId, Pinnacle.Domain.Security.Permissions.OrderFireKot, DateTimeOffset.UtcNow);
+            if (!auth.Allowed)
+            {
+                return Results.Json(new { code = auth.DenialCode, message = auth.Message }, statusCode: 403);
+            }
+
+            try
+            {
+                var updated = await pg!.PayFirst.UpdateTokenStatusAsync(lic.OutletId, tokenId, body.NextStatus, DateTimeOffset.UtcNow, ct);
+                return Results.Ok(new { token = updated });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { code = "TOKEN_NOT_FOUND", message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { code = "INVALID_TOKEN_STATUS", message = ex.Message });
+            }
         });
     }
 }
