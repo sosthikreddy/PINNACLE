@@ -131,14 +131,13 @@ public sealed class Phase1StaffSwitchAndLanSecurityTests
             : new AesGcmKeyProtector(RandomNumberGenerator.GetBytes(32));
 
         using var ca = OutletCertificateAuthority.Create(tenantId, outletId, protector);
-        var discoveryPort = 54440 + RandomNumberGenerator.GetInt32(100, 900);
-        using var svc = new PinnacleLanDiscoveryService(new OutletHubIdentity(tenantId, outletId), 5443, 5085, ca.CaSha256Thumbprint, discoveryPort);
+        using var svc = new PinnacleLanDiscoveryService(new OutletHubIdentity(tenantId, outletId), 5443, 5085, ca.CaSha256Thumbprint, discoveryPort: 0, bindAddress: IPAddress.Loopback);
         await svc.StartAsync(CancellationToken.None);
-        await Task.Delay(120);
+        var boundPort = await svc.WaitForBoundPortAsync();
 
         try
         {
-            var hubs = await PinnacleLanDiscoveryService.ProbeLanHubsAsync(discoveryPort, TimeSpan.FromMilliseconds(900), IPAddress.Loopback);
+            var hubs = await PinnacleLanDiscoveryService.ProbeLanHubsAsync(boundPort, TimeSpan.FromMilliseconds(900), IPAddress.Loopback);
             var hit = Assert.Single(hubs);
             Assert.Equal(outletId, hit.OutletId);
             Assert.Equal(ca.CaSha256Thumbprint, hit.CaThumbprintSha256);

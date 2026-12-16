@@ -190,17 +190,18 @@ public sealed class Phase1FloorPaymentsAndFailoverTests
                 [("CASH", 40_000, "CASH-1", null), ("DYNAMIC_UPI_QR", 2_000, "UPI-SPLIT", null)]);
 
             // Khata Cash collection (15_000) + Non-Cash Khata collection (30_000)
-            var cust = await crm.RegisterOrUpdateCustomerAsync(outletId, "+919876543210", "Vikram Corporate", null);
+            var cust = await crm.CreateOrUpdateCustomerAsync(outletId, "Vikram Corporate", "+919876543210", null);
             var khAcc = await khata.OpenAccountAsync(outletId, cust.CustomerId, 500_000, 30);
-            await khata.PostDebitForInvoiceAsync(UuidV7.NewGuid(), outletId, khAcc, invUpi.InvoiceId, 45_000, now.AddDays(-20));
-            await khata.RecordRepaymentAsync(UuidV7.NewGuid(), outletId, khAcc, shiftId, "CASH", 15_000, cashierSubject);
-            await khata.RecordRepaymentAsync(UuidV7.NewGuid(), outletId, khAcc, shiftId, "UPI", 30_000, cashierSubject);
+            var cashierSubjectKhata = cashierSubject;
+            await khata.PostBillToKhataAsync(UuidV7.NewGuid(), outletId, khAcc.KhataAccountId, invUpi.InvoiceId, 45_000, cashierSubjectKhata, now.AddDays(-20));
+            await khata.RecordRepaymentAsync(UuidV7.NewGuid(), outletId, khAcc.KhataAccountId, shiftId, "CASH", 15_000, cashierSubject);
+            await khata.RecordRepaymentAsync(UuidV7.NewGuid(), outletId, khAcc.KhataAccountId, shiftId, "UPI", 30_000, cashierSubject);
 
             // Cash Credit Note Refund (5_000)
             var managerSubject = new AuthorizationSubject(RbacPolicyEngine.StaffAudience, managerId, tenantId, StaffRole.Manager, new HashSet<Guid> { outletId }, new HashSet<string>(), terminal1);
-            await adv.IssueCreditNoteWithReversalAsync(new CreditNoteIssueRequest(
-                UuidV7.NewGuid(), tenantId, outletId, invUpi.InvoiceId, shiftId, managerSubject, terminal1,
-                "PARTIAL_ITEM_RETURN", "CASH", 5_000));
+            await adv.IssueAuditedCreditNoteAsync(new CreditNoteIssueRequest(
+                UuidV7.NewGuid(), tenantId, outletId, invUpi.InvoiceId, shiftId, managerSubject,
+                "PARTIAL_ITEM_RETURN", 5_000, "CASH", "CN-CASH-1"));
 
             await pettySvc.ConfigureThresholdAsync(outletId, managerApprovalThresholdMinor: 50_000);
             var pcv1 = await pettySvc.IssueVoucherAsync(new IssuePettyCashVoucherRequest(
@@ -267,10 +268,10 @@ public sealed class Phase1FloorPaymentsAndFailoverTests
             Assert.True(printTest.PayloadBytesCount > 30);
 
             var stockId = Guid.NewGuid();
-            await invSvc.UpsertStockItemAsync(outletId, stockId, "PNR-KG", "Fresh Paneer", "kg", "kg", 1m, 2m, 10m, 40_000, true);
-            await invSvc.ReceiveStockBatchAsync(UuidV7.NewGuid(), outletId, stockId, "BATCH-1", 10m, 40_000, now.AddDays(5), now.AddHours(-2));
-            await invSvc.MapBomIngredientAsync(outletId, itemTandoor, stockId, 0.5m);
-            await invSvc.DeductSaleBomFefoAsync(UuidV7.NewGuid(), outletId, ordCash.OrderId, itemTandoor, 1, "QSR", now.AddHours(-1)); // Theoretical 9.5 left
+            await invSvc.UpsertStockItemAsync(outletId, stockId, "PNR-KG", "Fresh Paneer", "kg", "kg", 1m, "FIFO", 2m, 10m, 40_000, true);
+            await invSvc.RecordStockIntakeAsync(UuidV7.NewGuid(), outletId, stockId, "PURCHASE_GRN", 10m, 40_000, "BATCH-1", now.AddDays(5), now.AddHours(-2));
+            await invSvc.AddBomLineAsync(outletId, itemTandoor, stockId, 0.5m);
+            await invSvc.DeductSaleBomAtomicAsync(UuidV7.NewGuid(), outletId, ordCash.OrderId, itemTandoor, 1, "QSR", now.AddHours(-1)); // Theoretical 9.5 left
 
             var countRes = await stockCountSvc.SubmitPhysicalStockCountAsync(new SubmitStockCountRequest(
                 UuidV7.NewGuid(), tenantId, outletId, managerSubject, terminal1, "Night Shift Audit", now,
@@ -280,8 +281,8 @@ public sealed class Phase1FloorPaymentsAndFailoverTests
             var avt = await invSvc.ComputeAvTVarianceReportAsync(outletId, now.AddDays(-1), now.AddMinutes(5));
             var paneerAvt = Assert.Single(avt);
             Assert.Equal(1.0m, paneerAvt.ActualUsageQty);        // 10.0 - 9.0
-            Assert.Equal(0.5m, paneerAvt.TheoreticalBomSaleQty); // 0.5
-            Assert.Equal(0.5m, paneerAvt.AvtVarianceQty);        // 0.5 unexplained variance
+            Assert.Equal(0.5m, paneerAvt.TheoreticalBomUsageQty); // 0.5
+            Assert.Equal(0.5m, paneerAvt.AvTVarianceQty);        // 0.5 unexplained variance
         }
         finally
         {

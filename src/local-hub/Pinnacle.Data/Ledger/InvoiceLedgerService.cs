@@ -24,6 +24,8 @@ using Pinnacle.Domain.Tax;
 
 namespace Pinnacle.Data.Ledger;
 
+public sealed record B2bGstinDetails(string Gstin, string LegalName, string? BillingAddress = null);
+
 public sealed record IssueInvoiceRequest(
     Guid TenantId,
     Guid OutletId,
@@ -34,7 +36,8 @@ public sealed record IssueInvoiceRequest(
     string SeriesPrefix,
     string JurisdictionPackId,
     string CurrencyCode,
-    IReadOnlyList<TaxCalculationLineInput> Lines);
+    IReadOnlyList<TaxCalculationLineInput> Lines,
+    B2bGstinDetails? B2bDetails = null);
 
 public sealed record IssuedInvoiceRecord(
     Guid InvoiceId,
@@ -159,23 +162,39 @@ public sealed class InvoiceLedgerService
                     ct);
 
                 var hasSeriesForIns = await HasSeriesPrefixColumnAsync(conn, tx, ct);
-                var insInvSql = hasSeriesForIns
-                    ? @"INSERT INTO public.invoices
+                var hasB2bCols = hasSeriesForIns && await HasColumnAsync(conn, tx, "invoices", "customer_b2b_gstin", ct);
+                string insInvSql;
+                if (hasB2bCols)
+                {
+                    insInvSql = @"INSERT INTO public.invoices
                         (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
                          subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
-                         invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                         invoice_hash, fiscal_signer_name, fiscal_payload, customer_b2b_gstin, customer_b2b_legal_name, customer_b2b_address, status, issued_at_utc)
                         VALUES
                         (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
                          @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
-                         @hash, @fsign, @fpay, 'CLOSED', @issued);"
-                    : @"INSERT INTO public.invoices
-                        (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, order_id, shift_id, jurisdiction_pack_id, currency_code,
-                         subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
-                         invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
-                        VALUES
-                        (@id, @tid, @oid, @seq, @num, @ord, @shf, @pack, @curr,
-                         @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
-                         @hash, @fsign, @fpay, 'CLOSED', @issued);";
+                         @hash, @fsign, @fpay, @b2bg, @b2bn, @b2ba, 'CLOSED', @issued);";
+                }
+                else
+                {
+                    insInvSql = hasSeriesForIns
+                        ? @"INSERT INTO public.invoices
+                            (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                             subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                             invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                            VALUES
+                            (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
+                             @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                             @hash, @fsign, @fpay, 'CLOSED', @issued);"
+                        : @"INSERT INTO public.invoices
+                            (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                             subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                             invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                            VALUES
+                            (@id, @tid, @oid, @seq, @num, @ord, @shf, @pack, @curr,
+                             @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                             @hash, @fsign, @fpay, 'CLOSED', @issued);";
+                }
 
                 await using (var insInv = new NpgsqlCommand(insInvSql, conn, tx))
                 {
@@ -188,6 +207,12 @@ public sealed class InvoiceLedgerService
                     {
                         insInv.Parameters.AddWithValue("sp", req.SeriesPrefix);
                         insInv.Parameters.AddWithValue("term", req.ActorDeviceId);
+                    }
+                    if (hasB2bCols)
+                    {
+                        insInv.Parameters.AddWithValue("b2bg", (object?)req.B2bDetails?.Gstin?.Trim().ToUpperInvariant() ?? DBNull.Value);
+                        insInv.Parameters.AddWithValue("b2bn", (object?)req.B2bDetails?.LegalName?.Trim() ?? DBNull.Value);
+                        insInv.Parameters.AddWithValue("b2ba", (object?)req.B2bDetails?.BillingAddress?.Trim() ?? DBNull.Value);
                     }
                     insInv.Parameters.AddWithValue("ord", req.OrderId);
                     insInv.Parameters.AddWithValue("shf", req.ShiftId);
@@ -383,12 +408,17 @@ public sealed class InvoiceLedgerService
         return results;
     }
 
-    private static async Task<bool> HasSeriesPrefixColumnAsync(NpgsqlConnection conn, NpgsqlTransaction? tx, CancellationToken ct)
+    private static Task<bool> HasSeriesPrefixColumnAsync(NpgsqlConnection conn, NpgsqlTransaction? tx, CancellationToken ct) =>
+        HasColumnAsync(conn, tx, "invoices", "series_prefix", ct);
+
+    private static async Task<bool> HasColumnAsync(NpgsqlConnection conn, NpgsqlTransaction? tx, string tableName, string columnName, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'invoices' AND column_name = 'series_prefix');",
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = @tbl AND column_name = @col);",
             conn,
             tx);
+        cmd.Parameters.AddWithValue("tbl", tableName);
+        cmd.Parameters.AddWithValue("col", columnName);
         return Convert.ToBoolean(await cmd.ExecuteScalarAsync(ct));
     }
 

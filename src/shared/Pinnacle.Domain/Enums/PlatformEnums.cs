@@ -63,6 +63,19 @@ public static class PlatformModuleFlags
     public const string PettyCashVouchers = "petty_cash_vouchers";
     public const string LanMultiTerminalFailover = "lan_multi_terminal_failover";
     public const string StaffPinNfcSwitch = "staff_pin_nfc_switch";
+    public const string MenuPricingDepth = "menu_pricing_depth";
+    public const string VendorsPoGrn = "vendors_po_grn";
+    public const string PrepSubRecipes = "prep_sub_recipes";
+    public const string InterOutletTransfers = "inter_outlet_transfers";
+    public const string GstAccountingExports = "gst_accounting_exports";
+    public const string OwnerRemoteApprovals = "owner_remote_approvals";
+    public const string KdsExpoThrottling = "kds_expo_throttling";
+    public const string QrPayAtTable = "qr_pay_at_table";
+    public const string WhatsappAutomation = "whatsapp_automation";
+    public const string DirectOrderingLogistics = "direct_ordering_logistics";
+    public const string WaitlistDepositReservations = "waitlist_deposit_reservations";
+    public const string GiftCardsMealPacks = "gift_cards_meal_packs";
+    public const string StaffTrainingSandbox = "staff_training_sandbox";
 
     public static readonly IReadOnlyList<string> All = new[]
     {

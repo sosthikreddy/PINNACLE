@@ -177,14 +177,14 @@ export function PosStockCountPanel({ ownerPin, operatorToken }: Props) {
           <tbody>
             {avtLines.map((a) => (
               <tr key={a.stockItemId}>
-                <td><code>{a.sku}</code></td>
+                <td><code>{a.stockSku}</code></td>
                 <td>{a.actualUsageQty}</td>
-                <td>{a.theoreticalBomSaleQty}</td>
-                <td>{a.recordedWasteAndStaffQty}</td>
-                <td style={{ color: a.avtVarianceQty > 0 ? "var(--pnc-danger)" : "var(--pnc-emerald)", fontWeight: 700 }}>
-                  {a.avtVarianceQty}
+                <td>{a.theoreticalBomUsageQty}</td>
+                <td>{a.loggedWasteAndStaffQty}</td>
+                <td style={{ color: a.avTVarianceQty > 0 ? "var(--pnc-danger)" : "var(--pnc-emerald)", fontWeight: 700 }}>
+                  {a.avTVarianceQty}
                 </td>
-                <td>INR {formatMoneyMajor(a.avtVarianceCostMinor)}</td>
+                <td>INR {formatMoneyMajor(a.avTVarianceCostMinor)}</td>
               </tr>
             ))}
           </tbody>

@@ -230,17 +230,17 @@ export interface StockSnapshotItem {
 
 export interface AvtVarianceLine {
   stockItemId: string;
-  sku: string;
+  stockSku: string;
   openingQty: number;
   purchasesQty: number;
   transfersInQty: number;
   transfersOutQty: number;
-  closingQty: number;
+  closingAuditedQty: number;
   actualUsageQty: number;
-  theoreticalBomSaleQty: number;
-  recordedWasteAndStaffQty: number;
-  avtVarianceQty: number;
-  avtVarianceCostMinor: number;
+  theoreticalBomUsageQty: number;
+  loggedWasteAndStaffQty: number;
+  avTVarianceQty: number;
+  avTVarianceCostMinor: number;
 }
 
 export interface TerminalIntentCreatedResult {

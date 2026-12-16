@@ -46,20 +46,27 @@ public sealed class PinnacleLanDiscoveryService : BackgroundService
     private readonly int _localPosHttpPort;
     private readonly string _caThumbprintSha256;
     private readonly int _discoveryPort;
+    private readonly IPAddress _bindAddress;
+    private readonly TaskCompletionSource<int> _boundPortTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public PinnacleLanDiscoveryService(
         OutletHubIdentity identity,
         int grpcPort,
         int localPosHttpPort,
         string caThumbprintSha256,
-        int discoveryPort = DefaultDiscoveryPort)
+        int discoveryPort = DefaultDiscoveryPort,
+        IPAddress? bindAddress = null)
     {
         _identity = identity;
         _grpcPort = grpcPort;
         _localPosHttpPort = localPosHttpPort;
         _caThumbprintSha256 = caThumbprintSha256;
         _discoveryPort = discoveryPort;
+        _bindAddress = bindAddress ?? IPAddress.Any;
     }
+
+    public Task<int> WaitForBoundPortAsync(CancellationToken ct = default) =>
+        _boundPortTcs.Task.WaitAsync(ct);
 
     public LanHubBeaconAnnouncement BuildAnnouncement() =>
         new(
@@ -75,12 +82,17 @@ public sealed class PinnacleLanDiscoveryService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_discoveryPort <= 0) return;
+        if (_discoveryPort < 0) return;
 
         using var udp = new UdpClient();
         udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-        udp.Client.Bind(new IPEndPoint(IPAddress.Any, _discoveryPort));
-        udp.EnableBroadcast = true;
+        udp.Client.Bind(new IPEndPoint(_bindAddress, _discoveryPort));
+        if (!IPAddress.IsLoopback(_bindAddress))
+        {
+            udp.EnableBroadcast = true;
+        }
+        var actualPort = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        _boundPortTcs.TrySetResult(actualPort);
 
         var probeTask = Task.Run(async () =>
         {
@@ -104,12 +116,15 @@ public sealed class PinnacleLanDiscoveryService : BackgroundService
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
+            if (!IPAddress.IsLoopback(_bindAddress))
             {
-                var payload = JsonSerializer.SerializeToUtf8Bytes(BuildAnnouncement());
-                await udp.SendAsync(payload, payload.Length, new IPEndPoint(IPAddress.Broadcast, _discoveryPort));
+                try
+                {
+                    var payload = JsonSerializer.SerializeToUtf8Bytes(BuildAnnouncement());
+                    await udp.SendAsync(payload, payload.Length, new IPEndPoint(IPAddress.Broadcast, actualPort));
+                }
+                catch { /* skip offline interface without crashing hub */ }
             }
-            catch { /* skip offline interface without crashing hub */ }
 
             if (!await timer.WaitForNextTickAsync(stoppingToken)) break;
         }
@@ -124,9 +139,11 @@ public sealed class PinnacleLanDiscoveryService : BackgroundService
         CancellationToken ct = default)
     {
         var results = new Dictionary<Guid, LanHubBeaconAnnouncement>();
-        using var client = new UdpClient(new IPEndPoint(IPAddress.Any, 0)) { EnableBroadcast = true };
+        var targetIp = targetUnicastOrBroadcast ?? IPAddress.Broadcast;
+        using var client = new UdpClient(new IPEndPoint(IPAddress.IsLoopback(targetIp) ? IPAddress.Loopback : IPAddress.Any, 0));
+        if (!IPAddress.IsLoopback(targetIp)) client.EnableBroadcast = true;
         var probeBytes = Encoding.UTF8.GetBytes(ProbeRequestToken);
-        var endpoint = new IPEndPoint(targetUnicastOrBroadcast ?? IPAddress.Broadcast, discoveryPort);
+        var endpoint = new IPEndPoint(targetIp, discoveryPort);
         await client.SendAsync(probeBytes, probeBytes.Length, endpoint);
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
