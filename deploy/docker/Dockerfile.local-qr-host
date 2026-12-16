@@ -15,7 +15,7 @@ COPY src/local-hub/Pinnacle.Media/ src/local-hub/Pinnacle.Media/
 COPY src/local-hub/Pinnacle.Data/ src/local-hub/Pinnacle.Data/
 COPY src/local-hub/Pinnacle.LocalQrHost/ src/local-hub/Pinnacle.LocalQrHost/
 RUN dotnet restore src/local-hub/Pinnacle.LocalQrHost/Pinnacle.LocalQrHost.csproj && \
-    dotnet publish src/local-hub/Pinnacle.LocalQrHost/Pinnacle.LocalQrHost.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+    dotnet publish src/local-hub/Pinnacle.LocalQrHost/Pinnacle.LocalQrHost.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -p:DebugType=None -p:DebugSymbols=false -p:SatelliteResourceLanguages=en -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app

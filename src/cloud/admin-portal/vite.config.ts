@@ -17,7 +17,14 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   esbuild: {
-    jsx: "automatic"
+    jsx: "automatic",
+    legalComments: "none"
+  },
+  build: {
+    target: "es2022",
+    minify: "esbuild",
+    cssMinify: true,
+    sourcemap: false
   },
   server: {
     port: 5173,

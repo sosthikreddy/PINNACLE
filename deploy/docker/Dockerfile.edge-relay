@@ -5,7 +5,7 @@ COPY src/shared/Pinnacle.Domain/ src/shared/Pinnacle.Domain/
 COPY src/shared/Pinnacle.Security/ src/shared/Pinnacle.Security/
 COPY src/cloud/Pinnacle.EdgeRelay/ src/cloud/Pinnacle.EdgeRelay/
 RUN dotnet restore src/cloud/Pinnacle.EdgeRelay/Pinnacle.EdgeRelay.csproj && \
-    dotnet publish src/cloud/Pinnacle.EdgeRelay/Pinnacle.EdgeRelay.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+    dotnet publish src/cloud/Pinnacle.EdgeRelay/Pinnacle.EdgeRelay.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -p:DebugType=None -p:DebugSymbols=false -p:SatelliteResourceLanguages=en -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app

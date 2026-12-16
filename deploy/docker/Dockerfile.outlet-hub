@@ -7,7 +7,7 @@ COPY src/shared/Pinnacle.Security/ src/shared/Pinnacle.Security/
 COPY src/shared/Pinnacle.Contracts/ src/shared/Pinnacle.Contracts/
 COPY src/local-hub/Pinnacle.OutletService/ src/local-hub/Pinnacle.OutletService/
 RUN dotnet restore src/local-hub/Pinnacle.OutletService/Pinnacle.OutletService.csproj && \
-    dotnet publish src/local-hub/Pinnacle.OutletService/Pinnacle.OutletService.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -o /app/publish
+    dotnet publish src/local-hub/Pinnacle.OutletService/Pinnacle.OutletService.csproj -c Release --no-restore -p:TreatWarningsAsErrors=false -p:DebugType=None -p:DebugSymbols=false -p:SatelliteResourceLanguages=en -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
