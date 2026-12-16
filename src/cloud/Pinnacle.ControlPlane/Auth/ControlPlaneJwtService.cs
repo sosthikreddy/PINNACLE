@@ -42,7 +42,7 @@ public sealed class ControlPlaneJwtService
         SigningCredentials = new SigningCredentials(ValidationKey, SecurityAlgorithms.EcdsaSha256);
     }
 
-    public string IssueTenantOwnerToken(Guid tenantId, Guid primaryOutletId, string jurisdictionPackId)
+    public string IssueTenantOwnerToken(Guid tenantId, Guid primaryOutletId, string jurisdictionPackId, TimeSpan? lifetime = null)
     {
         var claims = new[]
         {
@@ -57,7 +57,7 @@ public sealed class ControlPlaneJwtService
             audience: TenantOwnerAudience,
             claims: claims,
             notBefore: DateTime.UtcNow.AddMinutes(-1),
-            expires: DateTime.UtcNow.AddHours(4),
+            expires: DateTime.UtcNow.Add(lifetime ?? TimeSpan.FromHours(4)),
             signingCredentials: SigningCredentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);

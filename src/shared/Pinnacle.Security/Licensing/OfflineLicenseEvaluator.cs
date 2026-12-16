@@ -43,8 +43,25 @@ public sealed class OfflineLicenseEvaluator
         Guid boundOutletId,
         DateTimeOffset nowUtc,
         LicenseOperation operation,
-        string? requiredModule = null)
+        string? requiredModule = null,
+        bool isRevokedByAdmin = false,
+        string? revocationReason = null)
     {
+        if (isRevokedByAdmin)
+        {
+            var reasonText = string.IsNullOrWhiteSpace(revocationReason)
+                ? "License access has been revoked by the PINNACLE Administrator."
+                : $"License revoked by PINNACLE Admin: {revocationReason}";
+            // Admin revocation locks operational POS/Shift/Feature access immediately while still permitting emergency local CSV export
+            var allowSafe = operation == LicenseOperation.LocalDataExport;
+            return new LicenseEvaluationResult(
+                LicenseState.Revoked,
+                allowSafe,
+                allowSafe ? null : "LICENSE_REVOKED_BY_ADMIN",
+                null,
+                reasonText);
+        }
+
         if (!Ed25519LicenseAuthority.VerifySignature(bundle, _authorityPublicKey32))
         {
             return BlockOrAllowSafely(operation, "SIGNATURE_INVALID", "Ed25519 license signature verification failed.");

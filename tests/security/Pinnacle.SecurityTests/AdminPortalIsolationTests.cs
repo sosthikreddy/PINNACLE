@@ -204,6 +204,88 @@ public sealed class AdminPortalIsolationTests : IAsyncLifetime
                 var resp = await _client.SendAsync(req);
                 Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
             }
+
+            // 10. SaaS Admin creates Owner Cloud Account -> Owner syncs live orders -> Remote Dashboard -> Admin Revoke Kill-Switch -> Restore!
+            var ownerUser = $"owner_{adminId:N}"[..16];
+            using var createOwnerReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/tenants/{tenantId.Value}/owner-account")
+            {
+                Content = JsonContent.Create(new { username = ownerUser, password = "OwnerPass!2026", displayName = "Crown Owner" })
+            };
+            createOwnerReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(createOwnerReq)).StatusCode);
+
+            var ownerLoginResp = await _client.PostAsJsonAsync("/api/v1/owner/auth/login", new { username = ownerUser, password = "OwnerPass!2026" });
+            Assert.Equal(HttpStatusCode.OK, ownerLoginResp.StatusCode);
+            var ownerLoginJson = await ownerLoginResp.Content.ReadFromJsonAsync<JsonElement>();
+            var cloudOwnerToken = ownerLoginJson.GetProperty("accessToken").GetString()!;
+
+            // Sync compact outbox batch to Shared Cloud PG16 DB
+            using var syncReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/owner/cloud/sync")
+            {
+                Content = JsonContent.Create(new
+                {
+                    outletId,
+                    outletName = "Bandra Flagship",
+                    posProfile = "FULL_DINE_IN_TABLE",
+                    appVersion = "1.0.1-test",
+                    menuItemCount = 12,
+                    activeTablesCount = 3,
+                    pendingOutboxCount = 1,
+                    todayOrdersCount = 1,
+                    todayGrossSalesMinor = 42000L,
+                    todayTaxMinor = 2000L,
+                    recentOrders = new[]
+                    {
+                        new { localOrderRef = "ORD-CLOUD-1", channel = "DINE_IN", orderTotalMinor = 42000L, taxMinor = 2000L, itemCount = 2, status = "SETTLED", occurredAtUtc = DateTimeOffset.UtcNow }
+                    }
+                })
+            };
+            syncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cloudOwnerToken);
+            Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(syncReq)).StatusCode);
+
+            // Owner reads remote multi-outlet cloud dashboard cleanly
+            using var dashReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/owner/cloud/dashboard");
+            dashReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cloudOwnerToken);
+            var dashResp = await _client.SendAsync(dashReq);
+            Assert.Equal(HttpStatusCode.OK, dashResp.StatusCode);
+            var dashJson = await dashResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(42000L, dashJson.GetProperty("totals").GetProperty("totalGrossSalesMinorToday").GetInt64());
+
+            // Admin Revokes Access -> Lease Check reports REVOKED and Cloud Sync rejects 403!
+            using var revReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/tenants/{tenantId.Value}/revoke")
+            {
+                Content = JsonContent.Create(new { reason = "Overdue invoice" })
+            };
+            revReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(revReq)).StatusCode);
+
+            using var leaseReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/license/lease-check")
+            {
+                Content = JsonContent.Create(new { outletId, appVersion = "1.0.1-test" })
+            };
+            leaseReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cloudOwnerToken);
+            var leaseJson = await (await _client.SendAsync(leaseReq)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("REVOKED", leaseJson.GetProperty("status").GetString());
+
+            using var blockedSync = new HttpRequestMessage(HttpMethod.Post, "/api/v1/owner/cloud/sync")
+            {
+                Content = JsonContent.Create(new { outletId, outletName = "Bandra Flagship", menuItemCount = 12, todayOrdersCount = 2, todayGrossSalesMinor = 50000L, todayTaxMinor = 2500L })
+            };
+            blockedSync.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cloudOwnerToken);
+            Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(blockedSync)).StatusCode);
+
+            // Admin Restores Access -> Lease Check returns ACTIVE!
+            using var restoreReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/tenants/{tenantId.Value}/restore");
+            restoreReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(restoreReq)).StatusCode);
+
+            using var leaseReq2 = new HttpRequestMessage(HttpMethod.Post, "/api/v1/license/lease-check")
+            {
+                Content = JsonContent.Create(new { outletId, appVersion = "1.0.1-test" })
+            };
+            leaseReq2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cloudOwnerToken);
+            var leaseJson2 = await (await _client.SendAsync(leaseReq2)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("ACTIVE", leaseJson2.GetProperty("status").GetString());
         }
         finally
         {

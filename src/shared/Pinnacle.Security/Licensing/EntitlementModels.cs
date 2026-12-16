@@ -24,7 +24,8 @@ public enum LicenseState
 {
     Active = 1,
     GracePeriod = 2,
-    ExpiredOrTampered = 3
+    ExpiredOrTampered = 3,
+    Revoked = 4
 }
 
 public enum LicenseOperation
@@ -46,7 +47,9 @@ public sealed record EntitlementPayload(
     DateTimeOffset IssuedAtUtc,
     DateTimeOffset ValidUntilUtc,
     DateTimeOffset GraceUntilUtc,
-    string KeyId)
+    string KeyId,
+    string PosProfile = "FULL_DINE_IN_TABLE",
+    int OfflineMaxDays = 7)
 {
     /// <summary>
     /// Deterministic canonical UTF-8 representation for Ed25519 signing and 1-byte tamper detection.
@@ -80,6 +83,8 @@ public sealed record EntitlementPayload(
             writer.WriteString("valid_until_utc", ValidUntilUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
             writer.WriteString("grace_until_utc", GraceUntilUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
             writer.WriteString("key_id", KeyId);
+            writer.WriteString("pos_profile", PosProfile);
+            writer.WriteNumber("offline_max_days", OfflineMaxDays);
             writer.WriteEndObject();
         }
 

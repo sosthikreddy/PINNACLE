@@ -21,6 +21,7 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Pinnacle.ControlPlane.Auth;
 using Pinnacle.ControlPlane.Data;
+using Pinnacle.ControlPlane.Endpoints;
 using Pinnacle.Domain.Compliance;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Security.Licensing;
@@ -102,6 +103,14 @@ if (Directory.Exists(wwwrootDir))
     var provider = new PhysicalFileProvider(wwwrootDir);
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = provider });
     app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
+
+    var indexPath = Path.Combine(wwwrootDir, "index.html");
+    foreach (var spaPath in new[] { "/owner-dashboard", "/download-client" })
+    {
+        app.MapGet(spaPath, () => File.Exists(indexPath)
+            ? Results.File(indexPath, "text/html; charset=utf-8")
+            : Results.NotFound());
+    }
 }
 
 app.UseAuthentication();
@@ -251,8 +260,8 @@ app.MapPost("/api/v1/onboarding/signup", async (
 
     await using (var insertOutlet = new NpgsqlCommand(
         @"INSERT INTO public.outlets
-          (outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, tax_registration_ref, food_safety_license_ref)
-          VALUES (@oid, @tid, @code, @name, @country, @region, @pack, @taxRef, @fssaiRef);",
+          (outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, tax_registration_ref, food_safety_license_ref, pos_profile)
+          VALUES (@oid, @tid, @code, @name, @country, @region, @pack, @taxRef, @fssaiRef, @posProfile);",
         session.Connection,
         session.Transaction))
     {
@@ -265,6 +274,7 @@ app.MapPost("/api/v1/onboarding/signup", async (
         insertOutlet.Parameters.AddWithValue("pack", packId);
         insertOutlet.Parameters.AddWithValue("taxRef", (object?)req.TaxRegistrationRef ?? DBNull.Value);
         insertOutlet.Parameters.AddWithValue("fssaiRef", (object?)req.FoodSafetyLicenseRef ?? DBNull.Value);
+        insertOutlet.Parameters.AddWithValue("posProfile", string.IsNullOrWhiteSpace(req.PosProfile) ? "FULL_DINE_IN_TABLE" : req.PosProfile.Trim().ToUpperInvariant());
         await insertOutlet.ExecuteNonQueryAsync(ct);
     }
 
@@ -494,14 +504,19 @@ app.MapPost("/api/v1/admin/auth/login", async (
     return Results.Ok(new { adminId, username = req.Username.Trim(), accessToken = token });
 });
 
-// Platform Admin: Tenant Metadata List (Zero restaurant operational data / Zero PII)
+// Platform Admin: Tenant Metadata & Licensing Control List (Zero restaurant operational data / Zero PII)
 app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, CancellationToken ct) =>
 {
     await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
     await using var cmd = new NpgsqlCommand(
         @"SELECT t.tenant_id, t.legal_name, t.brand_name, t.country_code, t.state_or_region, t.jurisdiction_pack_id, t.data_boundary_mode,
                  (SELECT COUNT(*)::int FROM public.outlets o WHERE o.tenant_id = t.tenant_id) AS outlet_count,
-                 t.created_at_utc
+                 t.created_at_utc, t.license_status, t.revocation_reason,
+                 (SELECT o.outlet_id FROM public.outlets o WHERE o.tenant_id = t.tenant_id ORDER BY o.created_at_utc LIMIT 1) AS primary_outlet_id,
+                 COALESCE((SELECT o.pos_profile FROM public.outlets o WHERE o.tenant_id = t.tenant_id ORDER BY o.created_at_utc LIMIT 1), 'FULL_DINE_IN_TABLE') AS pos_profile,
+                 (SELECT b.payload_json::text FROM public.entitlement_bundles b WHERE b.tenant_id = t.tenant_id ORDER BY b.issued_at_utc DESC LIMIT 1) AS latest_bundle,
+                 (SELECT b.valid_until_utc FROM public.entitlement_bundles b WHERE b.tenant_id = t.tenant_id ORDER BY b.issued_at_utc DESC LIMIT 1) AS valid_until_utc,
+                 (SELECT a.username FROM public.tenant_owner_accounts a WHERE a.tenant_id = t.tenant_id ORDER BY a.created_at_utc LIMIT 1) AS owner_username
           FROM public.tenants t ORDER BY t.created_at_utc DESC;",
         conn);
 
@@ -509,6 +524,16 @@ app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, Cancellati
     var list = new List<object>();
     while (await reader.ReadAsync(ct))
     {
+        string[] enabledModules = [];
+        if (!reader.IsDBNull(13))
+        {
+            using var doc = JsonDocument.Parse(reader.GetString(13));
+            if (doc.RootElement.TryGetProperty("enabled_modules", out var mods))
+            {
+                enabledModules = mods.EnumerateArray().Select(x => x.GetString()!).ToArray();
+            }
+        }
+
         list.Add(new
         {
             tenantId = reader.GetGuid(0),
@@ -519,13 +544,20 @@ app.MapGet("/api/v1/admin/tenants", async (TenantDbSessionFactory db, Cancellati
             jurisdictionPackId = reader.GetString(5),
             dataBoundaryMode = reader.GetString(6),
             outletCount = reader.GetInt32(7),
-            createdAtUtc = reader.GetDateTime(8)
+            createdAtUtc = reader.GetDateTime(8),
+            licenseStatus = reader.GetString(9),
+            revocationReason = reader.IsDBNull(10) ? null : reader.GetString(10),
+            primaryOutletId = reader.IsDBNull(11) ? Guid.Empty : reader.GetGuid(11),
+            posProfile = reader.GetString(12),
+            enabledModules,
+            validUntilUtc = reader.IsDBNull(14) ? (DateTime?)null : reader.GetDateTime(14),
+            ownerUsername = reader.IsDBNull(15) ? null : reader.GetString(15)
         });
     }
     return Results.Ok(list);
 }).RequireAuthorization("PlatformAdmin");
 
-// Platform Admin: Issue Ed25519 Signed Offline Entitlement Bundle
+// Platform Admin: Issue Ed25519 Signed Entitlement Bundle with POS Edition & Feature Approvals
 app.MapPost("/api/v1/admin/entitlements/issue", async (
     IssueEntitlementRequest req,
     TenantDbSessionFactory db,
@@ -554,6 +586,26 @@ app.MapPost("/api/v1/admin/entitlements/issue", async (
         return Results.NotFound(new { error = "OUTLET_NOT_FOUND" });
     }
 
+    var posProfile = string.IsNullOrWhiteSpace(req.PosProfile) ? "FULL_DINE_IN_TABLE" : req.PosProfile.Trim().ToUpperInvariant();
+    var offlineMaxDays = req.OfflineMaxDays is > 0 ? req.OfflineMaxDays.Value : 7;
+
+    await using (var upTenant = new NpgsqlCommand(
+        "UPDATE public.tenants SET license_status = 'ACTIVE', revoked_at_utc = NULL, revocation_reason = NULL WHERE tenant_id = @tid;",
+        session.Connection, session.Transaction))
+    {
+        upTenant.Parameters.AddWithValue("tid", req.TenantId);
+        await upTenant.ExecuteNonQueryAsync(ct);
+    }
+
+    await using (var upOutlet = new NpgsqlCommand(
+        "UPDATE public.outlets SET pos_profile = @pos WHERE outlet_id = @oid;",
+        session.Connection, session.Transaction))
+    {
+        upOutlet.Parameters.AddWithValue("pos", posProfile);
+        upOutlet.Parameters.AddWithValue("oid", req.OutletId);
+        await upOutlet.ExecuteNonQueryAsync(ct);
+    }
+
     var now = DateTimeOffset.UtcNow;
     var bundleId = Guid.NewGuid();
     var payload = new EntitlementPayload(
@@ -566,15 +618,17 @@ app.MapPost("/api/v1/admin/entitlements/issue", async (
         now,
         now.AddDays(req.ValidDays),
         now.AddDays(req.ValidDays + req.GraceDays),
-        "ed25519-control-k1");
+        "ed25519-control-k1",
+        posProfile,
+        offlineMaxDays);
 
     var signed = Ed25519LicenseAuthority.SignBundle(payload, keys.PrivateKey32);
     var canonicalJson = System.Text.Encoding.UTF8.GetString(payload.ToCanonicalUtf8Bytes());
 
     await using (var ins = new NpgsqlCommand(
         @"INSERT INTO public.entitlement_bundles
-          (bundle_id, tenant_id, outlet_id, payload_json, ed25519_signature, issued_at_utc, valid_until_utc)
-          VALUES (@bid, @tid, @oid, @json::jsonb, @sig, @issued, @valid);",
+          (bundle_id, tenant_id, outlet_id, payload_json, ed25519_signature, issued_at_utc, valid_until_utc, pos_profile, offline_max_days, is_revoked)
+          VALUES (@bid, @tid, @oid, @json::jsonb, @sig, @issued, @valid, @pos, @offDays, FALSE);",
         session.Connection,
         session.Transaction))
     {
@@ -585,6 +639,8 @@ app.MapPost("/api/v1/admin/entitlements/issue", async (
         ins.Parameters.AddWithValue("sig", signed.SignatureBase64);
         ins.Parameters.AddWithValue("issued", payload.IssuedAtUtc.UtcDateTime);
         ins.Parameters.AddWithValue("valid", payload.ValidUntilUtc.UtcDateTime);
+        ins.Parameters.AddWithValue("pos", posProfile);
+        ins.Parameters.AddWithValue("offDays", offlineMaxDays);
         await ins.ExecuteNonQueryAsync(ct);
     }
 
@@ -596,6 +652,9 @@ app.MapPost("/api/v1/admin/entitlements/issue", async (
         tenantId = req.TenantId,
         outletId = req.OutletId,
         jurisdictionPackId = packId,
+        posProfile,
+        offlineMaxDays,
+        licenseStatus = "ACTIVE",
         publicKeyBase64 = Convert.ToBase64String(keys.PublicKey32),
         signedBundle = signed
     });
@@ -705,6 +764,8 @@ app.MapGet("/api/v1/admin/releases", async (TenantDbSessionFactory db, Cancellat
     return Results.Ok(items);
 }).RequireAuthorization("PlatformAdmin");
 
+app.MapSaaSLicensingAndCloudOwnerRoutes();
+
 app.Run();
 
 static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
@@ -721,7 +782,9 @@ public sealed record IssueEntitlementRequest(
     IReadOnlyList<string> EnabledModules,
     IReadOnlyDictionary<StaffRole, int> RoleDeviceLimits,
     int ValidDays,
-    int GraceDays);
+    int GraceDays,
+    string? PosProfile = null,
+    int? OfflineMaxDays = null);
 
 public sealed record LicenseHeartbeatRequest(Guid OutletId, string AppVersion, string DataBoundaryMode);
 
@@ -737,7 +800,8 @@ public sealed record TenantSignupRequest(
     string? PrimaryOutletCode,
     string? PrimaryOutletName,
     string? TaxRegistrationRef,
-    string? FoodSafetyLicenseRef);
+    string? FoodSafetyLicenseRef,
+    string? PosProfile = null);
 
 public sealed record ConfigurePaymentProviderRequest(
     string? ProviderId,

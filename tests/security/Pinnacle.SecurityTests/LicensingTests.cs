@@ -162,4 +162,27 @@ public sealed class LicensingTests
         var exportData = evaluator.Evaluate(bundle, TenantA, OutletA, baseUtc.AddDays(38), LicenseOperation.LocalDataExport);
         Assert.True(exportData.IsOperationAllowed);
     }
+
+    [Fact]
+    public void Admin_Revocation_Locks_Operations_And_PosProfile_Tamper_Fails()
+    {
+        var baseUtc = new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.Zero);
+        var (keys, bundle, hmacKey) = CreateFixture(baseUtc);
+        var evaluator = new OfflineLicenseEvaluator(keys.PublicKey32, new MonotonicClockGuard(new InMemoryMonotonicClockStore(), hmacKey));
+
+        // 1. Revoked license immediately denies operational features & shift opens while allowing CSV backup export
+        var revokedShift = evaluator.Evaluate(bundle, TenantA, OutletA, baseUtc.AddHours(1), LicenseOperation.NewShiftOpen, isRevokedByAdmin: true, revocationReason: "Non-payment");
+        Assert.Equal(LicenseState.Revoked, revokedShift.State);
+        Assert.False(revokedShift.IsOperationAllowed);
+        Assert.Equal("LICENSE_REVOKED_BY_ADMIN", revokedShift.DenialCode);
+
+        var revokedExport = evaluator.Evaluate(bundle, TenantA, OutletA, baseUtc.AddHours(1), LicenseOperation.LocalDataExport, isRevokedByAdmin: true);
+        Assert.True(revokedExport.IsOperationAllowed);
+
+        // 2. Changing PosProfile without re-signing breaks Ed25519 signature verification
+        var forgedPos = bundle with { Payload = bundle.Payload with { PosProfile = "ENTERPRISE_FRANCHISE" } };
+        var forgedRes = evaluator.Evaluate(forgedPos, TenantA, OutletA, baseUtc.AddHours(1), LicenseOperation.NewShiftOpen);
+        Assert.False(forgedRes.IsOperationAllowed);
+        Assert.Equal("SIGNATURE_INVALID", forgedRes.DenialCode);
+    }
 }

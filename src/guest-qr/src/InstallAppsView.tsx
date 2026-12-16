@@ -13,54 +13,38 @@
  * criminal law.
  */
 
-import { STUDIO_STYLES } from "./types";
-
 const ANDROID_APPS = [
-  {
-    name: "PINNACLE Owner App",
-    desc: "Manage outlets, device security, live alerts, and owner controls.",
-    pkg: "com.pinnacle.owner",
-    file: "app-owner-release-signed.apk"
-  },
-  {
-    name: "PINNACLE Manager App",
-    desc: "Floor approvals, staff shift supervision, and void overrides.",
-    pkg: "com.pinnacle.manager",
-    file: "app-manager-release-signed.apk"
-  },
-  {
-    name: "PINNACLE Captain Ordering App",
-    desc: "Tableside order taking, guest cart approvals, and instant KOT fire.",
-    pkg: "com.pinnacle.captain",
-    file: "app-captain-release-signed.apk"
-  },
-  {
-    name: "PINNACLE Kitchen Display (KDS)",
-    desc: "Kitchen ticket bump screen (zero pricing or customer phone PII shown).",
-    pkg: "com.pinnacle.kds",
-    file: "app-kds-release-signed.apk"
-  },
-  {
-    name: "PINNACLE Staff Attendance App",
-    desc: "Rotating QR shift punch-in / punch-out with anti-proxy checks.",
-    pkg: "com.pinnacle.attendance",
-    file: "app-attendance-release-signed.apk"
-  }
+  { name: "PINNACLE Owner App", desc: "Manage outlets, device security, live alerts & owner controls.", pkg: "com.pinnacle.owner", file: "app-owner-release-signed.apk" },
+  { name: "PINNACLE Manager App", desc: "Floor approvals, staff shift supervision & void overrides.", pkg: "com.pinnacle.manager", file: "app-manager-release-signed.apk" },
+  { name: "PINNACLE Captain Ordering App", desc: "Tableside order taking, guest cart approvals & KOT fire.", pkg: "com.pinnacle.captain", file: "app-captain-release-signed.apk" },
+  { name: "PINNACLE Kitchen Display (KDS)", desc: "Kitchen ticket bump screen (zero pricing or phone PII).", pkg: "com.pinnacle.kds", file: "app-kds-release-signed.apk" },
+  { name: "PINNACLE Staff Attendance App", desc: "Rotating QR shift punch-in / punch-out.", pkg: "com.pinnacle.attendance", file: "app-attendance-release-signed.apk" }
 ];
 
 export function InstallAppsView() {
   const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5000";
 
   return (
-    <div>
-      <section style={STUDIO_STYLES.card}>
-        <h2 style={{ marginTop: 0, color: "#D4AF37" }}>Install Phone &amp; Tablet Apps (No Cables Needed)</h2>
-        <p style={{ fontSize: 14, color: "#CBD5E1", lineHeight: 1.55 }}>
-          Open <strong>{origin}/install-apps/</strong> in Chrome on any Android phone or kitchen tablet connected to your shop Wi-Fi,
-          then tap Download below and allow &ldquo;Install unknown apps&rdquo; once when Android asks.
+    <div className="pnc-animate-in">
+      <section className="pnc-card pnc-card-interactive">
+        <span className="pnc-badge pnc-badge-accent">INSTALL ON RESTAURANT COMPUTER (WINDOWS)</span>
+        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Download Complete Windows Setup Bundle</h2>
+        <p style={{ fontSize: 13.5, color: "var(--pnc-text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
+          Downloads everything needed on a fresh restaurant computer (local hub, POS, Menu Studio &amp; sync engine — no Docker or developer software required).
+        </p>
+        <a href="/downloads/PINNACLE-Restaurant-Client-Setup.zip" download className="pnc-btn pnc-btn-accent">
+          Download PINNACLE-Restaurant-Client-Setup.zip
+        </a>
+      </section>
+
+      <section className="pnc-card">
+        <span className="pnc-badge pnc-badge-active">INSTALL ON PHONES &amp; TABLETS (NO CABLES)</span>
+        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Android Apps Over-The-Air Download</h2>
+        <p style={{ fontSize: 13.5, color: "var(--pnc-text-muted)", lineHeight: 1.55, marginTop: 0 }}>
+          Open <strong>{origin}/install-apps/</strong> in Chrome on any Android phone or kitchen tablet connected to your Wi-Fi, then tap Download below.
         </p>
 
-        <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
           {ANDROID_APPS.map((app) => (
             <div
               key={app.file}
@@ -71,42 +55,21 @@ export function InstallAppsView() {
                 flexWrap: "wrap",
                 gap: 10,
                 padding: 14,
-                borderRadius: 10,
-                background: "#0F172A",
-                border: "1px solid #334155"
+                borderRadius: 12,
+                background: "var(--pnc-surface-muted)",
+                border: "1px solid var(--pnc-border)"
               }}
             >
               <div>
-                <div style={{ fontWeight: 700, fontSize: 15, color: "#F8FAFC" }}>{app.name}</div>
-                <div style={{ fontSize: 12, color: "#94A3B8" }}>{app.desc} ({app.pkg})</div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{app.name}</div>
+                <div style={{ fontSize: 12, color: "var(--pnc-text-muted)" }}>{app.desc} (<code>{app.pkg}</code>)</div>
               </div>
-              <a
-                href={`/apks/${app.file}`}
-                download={app.file}
-                style={{ ...STUDIO_STYLES.goldBtn, textDecoration: "none", display: "inline-block" }}
-              >
+              <a href={`/apks/${app.file}`} download={app.file} className="pnc-btn pnc-btn-accent">
                 Download APK
               </a>
             </div>
           ))}
         </div>
-      </section>
-
-      <section style={STUDIO_STYLES.card}>
-        <h2 style={{ marginTop: 0, color: "#D4AF37" }}>Install PINNACLE on a Different Computer (Step-by-Step)</h2>
-        <ol style={{ color: "#E2E8F0", fontSize: 14, lineHeight: 1.75, paddingLeft: 20 }}>
-          <li>
-            <strong>Copy your portable setup folder:</strong> On your first computer, open <code>C:\Users\DELL\Desktop\THE APP\installers\portable-new-pc\</code>.
-            Double-click <code>0-CREATE-BACKUP-ON-OLD-PC.bat</code> if you want to carry over your existing menu and settings, then copy the entire <code>portable-new-pc</code> folder to a USB pendrive or cloud folder.
-          </li>
-          <li>
-            <strong>Paste &amp; Double-Click 1 File on the New Computer:</strong> Paste the folder onto the new Windows 10/11 PC and double-click <code>1-INSTALL-ON-NEW-PC.bat</code>.
-            It installs Docker Desktop automatically (or prompts you cleanly), loads all 6 PINNACLE services offline (zero coding needed), configures passwords, opens the firewall for phones, and creates Desktop shortcuts.
-          </li>
-          <li>
-            <strong>No Docker Support on the Other PC?</strong> Double-click <code>4-NO-DOCKER-SIMPLE-MENU-MODE.bat</code> to run Local Menu Studio (Upload, Download, Edit, Remove) &amp; Guest QR Ordering immediately as plain Windows apps with zero Docker installation required.
-          </li>
-        </ol>
       </section>
     </div>
   );

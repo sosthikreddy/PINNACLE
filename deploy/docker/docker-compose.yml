@@ -89,6 +89,8 @@ services:
       PINNACLE_OUTLET_ID: ${PINNACLE_OUTLET_ID}
       PINNACLE_MENU_DATA_DIR: /app/data
       PINNACLE_OWNER_PIN: ${PINNACLE_OWNER_PIN:-}
+      PINNACLE_CONTROLPLANE_URL: "http://control-plane:8080"
+      PINNACLE_CLOUD_SYNC_TOKEN: ${PINNACLE_CLOUD_SYNC_TOKEN:-}
     ports:
       - "0.0.0.0:5080:8080"
     volumes:
@@ -129,6 +131,7 @@ services:
       PINNACLE_TLS_SAN: ${PINNACLE_TLS_SAN:-DNS:localhost,IP:127.0.0.1}
     volumes:
       - "${PINNACLE_APKS_HOST_DIR:-../android-apks/release-signed}:/usr/share/nginx/html/apks:ro"
+      - "${PINNACLE_DOWNLOADS_HOST_DIR:-../downloads}:/usr/share/nginx/html/downloads:ro"
     ports:
       - "0.0.0.0:5000:80"
       - "0.0.0.0:8443:443"

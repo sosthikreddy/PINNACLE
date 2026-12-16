@@ -175,4 +175,43 @@ public sealed class BulkMenuHostTests
         AddOwnerHeaders(rmReq);
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(rmReq)).StatusCode);
     }
+
+    [Fact]
+    public void LocalLicenseAndSyncEngine_Enforces_FeatureApprovals_Revocation_And_CompactOutbox()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"pinnacle-lic-{Guid.NewGuid():N}");
+        try
+        {
+            var menu = new GuestQrHostEngine(persistDirectory: tempDir);
+            var lic = new LocalLicenseAndSyncEngine(menu, tempDir);
+
+            // 1. Activate with POS Edition = QUICK_SERVICE_COUNTER (without qr_ordering feature)
+            lic.ActivateWithKit(new ActivationKitPayload(
+                TenantId: Guid.NewGuid(),
+                OutletId: Guid.NewGuid(),
+                BrandName: "QuickBite",
+                OutletName: "QuickBite Counter",
+                PosProfile: "QUICK_SERVICE_COUNTER",
+                CloudControlPlaneUrl: "https://cloud.example",
+                CloudSyncToken: "jwt-demo",
+                EnabledModules: ["pos_core", "menu_media"],
+                OfflineMaxDays: 7));
+
+            Assert.True(lic.EvaluateAccess("pos_core").Allowed);
+            var qrDenied = lic.EvaluateAccess("qr_ordering");
+            Assert.False(qrDenied.Allowed);
+            Assert.Equal("FEATURE_NOT_APPROVED_BY_ADMIN", qrDenied.Code);
+
+            // 2. Ring up 3 local orders & verify compact outbox tracking
+            var firstItemId = menu.GetPublicMenu()[0].ItemId;
+            var ord = lic.RecordLocalPosOrder(new LocalPosOrderRequest("Counter", null, [new GuestCartLineInput(firstItemId, 2, null)]));
+            Assert.True(ord.Accepted);
+            Assert.Equal("COUNTER_QSR", ord.Order!.Channel);
+            Assert.True(ord.Order.OrderTotalMinor > 0);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

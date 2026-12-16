@@ -48,8 +48,14 @@ public static class LocalQrHostAppBuilder
             return Results.Ok(new { table = session.TableLabel, outletId = session.OutletId, items = engine.GetPublicMenu() });
         });
 
-        app.MapPost("/api/guest/{tokenId}/cart", (string tokenId, [FromBody] GuestCartPostRequest body, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/guest/{tokenId}/cart", (string tokenId, [FromBody] GuestCartPostRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
         {
+            var lic = licenseSync.EvaluateAccess("qr_ordering");
+            if (!lic.Allowed)
+            {
+                return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
+            }
+
             var clientIp = ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
             var (status, code, session) = engine.ValidateAndConsumeRateLimit(tokenId, clientIp, DateTimeOffset.UtcNow);
             if (status != 200 || session is null)
@@ -165,60 +171,126 @@ public static class LocalQrHostAppBuilder
             });
         });
 
-        app.MapPost("/api/outlet/menu/bulk-upload/preview", ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/outlet/menu/bulk-upload/preview", ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
         {
             if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
             {
                 return denyResult!;
             }
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
             var preview = engine.PreviewBulkMenuUpload(body.CsvContent);
             return Results.Json(preview, statusCode: preview.CanCommit ? 200 : 422);
         });
 
-        app.MapPost("/api/outlet/menu/bulk-upload/commit", ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/outlet/menu/bulk-upload/commit", ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
         {
             if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
             {
                 return denyResult!;
             }
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
             var actor = ctx.Request.Headers["X-Actor-Label"].FirstOrDefault() ?? "OutletOwner";
             var res = engine.CommitBulkMenuUpload(body.CsvContent, actor);
             return Results.Json(res, statusCode: res.Committed ? 200 : 422);
         });
 
-        app.MapPost("/api/outlet/menu/batches/{batchId:guid}/undo", (Guid batchId, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/outlet/menu/batches/{batchId:guid}/undo", (Guid batchId, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
         {
             if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
             {
                 return denyResult!;
             }
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
             var res = engine.UndoUploadBatch(batchId);
             return Results.Json(res, statusCode: res.HttpStatus);
         });
 
-        app.MapPost("/api/outlet/menu/bulk-edit", ([FromBody] BulkMenuEditCommand body, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/outlet/menu/bulk-edit", ([FromBody] BulkMenuEditCommand body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
         {
             if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
             {
                 return denyResult!;
             }
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
             var res = engine.BulkEditMenu(body);
             return Results.Json(res, statusCode: res.HttpStatus);
         });
 
-        app.MapPost("/api/outlet/menu/bulk-remove", ([FromBody] BulkMenuRemoveCommand body, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/outlet/menu/bulk-remove", ([FromBody] BulkMenuRemoveCommand body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
         {
             if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
             {
                 return denyResult!;
             }
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
             var res = engine.BulkRemoveMenu(body);
             return Results.Json(res, statusCode: res.HttpStatus);
+        });
+
+        app.MapGet("/api/outlet/license/status", (LocalLicenseAndSyncEngine licenseSync) =>
+        {
+            return Results.Ok(new
+            {
+                license = licenseSync.GetStatusSnapshot(),
+                compactOutbox = licenseSync.GetCompactStorageStats()
+            });
+        });
+
+        app.MapPost("/api/outlet/license/activate", async ([FromBody] ActivationKitPayload body, HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
+            {
+                return denyResult!;
+            }
+            licenseSync.ActivateWithKit(body);
+            var (reachable, state) = await licenseSync.SyncLeaseAndOutboxNowAsync(ct);
+            return Results.Ok(new { activated = true, cloudReachable = reachable, license = state });
+        });
+
+        app.MapPost("/api/outlet/license/sync-now", async (HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogRead, out var denyResult))
+            {
+                return denyResult!;
+            }
+            var (reachable, state) = await licenseSync.SyncLeaseAndOutboxNowAsync(ct);
+            return Results.Ok(new
+            {
+                cloudReachable = reachable,
+                license = state,
+                compactOutbox = licenseSync.GetCompactStorageStats()
+            });
+        });
+
+        app.MapPost("/api/outlet/pos/orders", async ([FromBody] LocalPosOrderRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
+            {
+                return denyResult!;
+            }
+            var (accepted, httpStatus, code, order) = licenseSync.RecordLocalPosOrder(body);
+            if (!accepted)
+            {
+                return Results.Json(new { code, message = licenseSync.EvaluateAccess("pos_core").Message }, statusCode: httpStatus);
+            }
+            var (synced, state) = await licenseSync.SyncLeaseAndOutboxNowAsync(ct);
+            return Results.Ok(new
+            {
+                order,
+                syncedToCloud = synced,
+                licenseStatus = state.LicenseStatus,
+                compactOutbox = licenseSync.GetCompactStorageStats()
+            });
         });
     }
 
@@ -317,6 +389,8 @@ public class Program
         var demoSession = engine.IssueTableQrSession(demoTenant, demoOutlet, Guid.NewGuid(), "Table-T01");
         engine.SetDemoQrTokenId(demoSession.TokenId);
         builder.Services.AddSingleton(engine);
+        builder.Services.AddSingleton(sp => new LocalLicenseAndSyncEngine(sp.GetRequiredService<GuestQrHostEngine>(), dataDir));
+        builder.Services.AddHostedService<LicenseAndCloudSyncBackgroundService>();
 
         var app = builder.Build();
         var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");

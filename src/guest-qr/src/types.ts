@@ -13,6 +13,8 @@
  * criminal law.
  */
 
+export type ThemeMode = "light" | "dark";
+
 export interface OutletMenuItem {
   itemId: string;
   sku: string;
@@ -76,53 +78,42 @@ export interface OutletMenuSnapshotResponse {
   batches: BulkUploadBatchSummary[];
 }
 
-export const STUDIO_STYLES = {
-  card: {
-    background: "#1E293B",
-    borderRadius: 12,
-    padding: 18,
-    border: "1px solid rgba(212, 175, 55, 0.28)",
-    marginBottom: 16
-  },
-  input: {
-    padding: "9px 11px",
-    borderRadius: 8,
-    border: "1px solid #334155",
-    background: "#0F172A",
-    color: "#F8FAFC",
-    fontSize: 13
-  },
-  goldBtn: {
-    padding: "9px 14px",
-    borderRadius: 8,
-    border: "none",
-    background: "#D4AF37",
-    color: "#090E1A",
-    fontWeight: 700,
-    cursor: "pointer",
-    fontSize: 13
-  },
-  darkBtn: {
-    padding: "9px 14px",
-    borderRadius: 8,
-    border: "1px solid rgba(212, 175, 55, 0.45)",
-    background: "#0F172A",
-    color: "#F8FAFC",
-    fontWeight: 600,
-    cursor: "pointer",
-    fontSize: 13
-  },
-  dangerBtn: {
-    padding: "9px 14px",
-    borderRadius: 8,
-    border: "1px solid rgba(239, 68, 68, 0.7)",
-    background: "#7F1D1D",
-    color: "#FEE2E2",
-    fontWeight: 700,
-    cursor: "pointer",
-    fontSize: 13
-  }
-} as const;
+export interface LocalLicenseStatus {
+  isActivated: boolean;
+  licenseStatus: string;
+  revocationReason?: string | null;
+  posProfile: string;
+  enabledModules: string[];
+  tenantId: string;
+  outletId: string;
+  outletName: string;
+  cloudControlPlaneUrl?: string | null;
+  offlineMaxDays: number;
+  lastCloudCheckUtc: string;
+  lastCloudSyncUtc?: string | null;
+}
+
+export interface LocalOutboxOrderRecord {
+  localOrderRef: string;
+  tableOrTokenLabel: string;
+  channel: string;
+  orderTotalMinor: number;
+  taxMinor: number;
+  itemCount: number;
+  status: string;
+  occurredAtUtc: string;
+  syncedToCloud: boolean;
+}
+
+export interface LocalCompactOutboxStats {
+  todayOrdersCount: number;
+  todayGrossSalesMinor: number;
+  todayTaxMinor: number;
+  pendingUnsyncedCount: number;
+  localRetainedRowCount: number;
+  compactCap: number;
+  recentLocalOrders: LocalOutboxOrderRecord[];
+}
 
 export function formatMoneyMajor(minor: number): string {
   return (minor / 100).toFixed(2);

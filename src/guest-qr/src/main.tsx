@@ -15,6 +15,7 @@
 
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "./theme.css";
 import { GuestQrApp } from "./App";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
