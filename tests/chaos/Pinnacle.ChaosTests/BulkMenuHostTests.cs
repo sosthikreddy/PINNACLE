@@ -13,6 +13,9 @@
  * criminal law.
  */
 
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 using Pinnacle.LocalQrHost;
@@ -104,5 +107,72 @@ public sealed class BulkMenuHostTests
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public async Task BulkMenu_HttpEndpoints_Enforce_OwnerAuth_And_Execute_Upload_Download_Edit_Remove()
+    {
+        await using var factory = new WebApplicationFactory<Pinnacle.LocalQrHost.Program>();
+        using var client = factory.CreateClient();
+
+        // 1. Unauthenticated access rejected 401
+        var unauth = await client.GetAsync("/api/outlet/menu");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
+
+        // 2. Non-Owner role (Manager) rejected 403 on catalog write
+        var tenantId = Guid.NewGuid();
+        var outletId = Guid.NewGuid();
+        using var mgrReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-upload/commit")
+        {
+            Content = JsonContent.Create(new BulkMenuCsvRequest("sku,name,price_major\nD1,Dosa,120.00"))
+        };
+        mgrReq.Headers.Add("X-Token-Audience", RbacPolicyEngine.StaffAudience);
+        mgrReq.Headers.Add("X-Staff-Role", nameof(StaffRole.Manager));
+        mgrReq.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        mgrReq.Headers.Add("X-Outlet-Id", outletId.ToString());
+        var mgrResp = await client.SendAsync(mgrReq);
+        Assert.Equal(HttpStatusCode.Forbidden, mgrResp.StatusCode);
+
+        // 3. Owner Upload -> Download -> Edit -> Remove succeeds cleanly
+        void AddOwnerHeaders(HttpRequestMessage req)
+        {
+            req.Headers.Add("X-Token-Audience", RbacPolicyEngine.StaffAudience);
+            req.Headers.Add("X-Staff-Role", nameof(StaffRole.Owner));
+            req.Headers.Add("X-Tenant-Id", tenantId.ToString());
+            req.Headers.Add("X-Outlet-Id", outletId.ToString());
+        }
+
+        using var upReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-upload/commit")
+        {
+            Content = JsonContent.Create(new BulkMenuCsvRequest("sku,name,price_major,category\nD1,Masala Dosa,150.00,South Indian\nD2,Idli Sambar,90.00,South Indian"))
+        };
+        AddOwnerHeaders(upReq);
+        var upResp = await client.SendAsync(upReq);
+        Assert.Equal(HttpStatusCode.OK, upResp.StatusCode);
+
+        using var dlReq = new HttpRequestMessage(HttpMethod.Get, "/api/outlet/menu/download.csv");
+        AddOwnerHeaders(dlReq);
+        var dlResp = await client.SendAsync(dlReq);
+        Assert.Equal(HttpStatusCode.OK, dlResp.StatusCode);
+        var csv = await dlResp.Content.ReadAsStringAsync();
+        Assert.Contains("D1,Masala Dosa,South Indian,150.00", csv);
+
+        using var editReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-edit")
+        {
+            Content = JsonContent.Create(new BulkMenuEditCommand(TargetSkus: ["D1"], PriceAdjustPercent: 20m))
+        };
+        AddOwnerHeaders(editReq);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(editReq)).StatusCode);
+
+        using var dl2Req = new HttpRequestMessage(HttpMethod.Get, "/api/outlet/menu/download.csv");
+        AddOwnerHeaders(dl2Req);
+        Assert.Contains("D1,Masala Dosa,South Indian,180.00", await (await client.SendAsync(dl2Req)).Content.ReadAsStringAsync());
+
+        using var rmReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-remove")
+        {
+            Content = JsonContent.Create(new BulkMenuRemoveCommand(Skus: ["D2"]))
+        };
+        AddOwnerHeaders(rmReq);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(rmReq)).StatusCode);
     }
 }
