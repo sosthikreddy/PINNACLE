@@ -213,12 +213,12 @@ export function PosDayEndKhataPanel({ ownerPin, operatorToken }: Props) {
           </div>
         </div>
         <div className="pnc-kpi">
-          <div className="pnc-kpi-label">Cash In + Khata Collections</div>
+          <div className="pnc-kpi-label">Cash In + Khata + Advances</div>
           <div className="pnc-kpi-value" style={{ fontSize: 19 }}>
-            INR {formatMoneyMajor((shiftRecon?.todayCashSalesMinor ?? 0) + (shiftRecon?.khataCashCollectionsMinor ?? 0))}
+            INR {formatMoneyMajor((shiftRecon?.todayCashSalesMinor ?? 0) + (shiftRecon?.khataCashCollectionsMinor ?? 0) + (shiftRecon?.cashAdvanceDepositsMinor ?? 0))}
           </div>
           <div style={{ fontSize: 11.5, color: "var(--pnc-text-muted)" }}>
-            Sales: {formatMoneyMajor(shiftRecon?.todayCashSalesMinor ?? 0)} + Khata Cash: {formatMoneyMajor(shiftRecon?.khataCashCollectionsMinor ?? 0)}
+            Sales: {formatMoneyMajor(shiftRecon?.todayCashSalesMinor ?? 0)} + Khata: {formatMoneyMajor(shiftRecon?.khataCashCollectionsMinor ?? 0)} + Adv: {formatMoneyMajor(shiftRecon?.cashAdvanceDepositsMinor ?? 0)}
           </div>
         </div>
         <div className="pnc-kpi">

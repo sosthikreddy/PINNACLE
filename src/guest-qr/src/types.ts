@@ -212,6 +212,7 @@ export interface ShiftRevenueAndDrawerReconciliation {
   countedCashDrawerMinor: number;
   drawerVarianceMinor: number;
   pettyCashPayoutsMinor: number;
+  cashAdvanceDepositsMinor?: number;
 }
 
 export interface StockSnapshotItem {
@@ -263,6 +264,60 @@ export interface KotTicketSummary {
   businessDate: string;
   status: string;
   firedAtUtc: string;
+}
+
+export type StoreUiLayout = "TABLE_FLOOR" | "COUNTER_TOKEN" | "EXPRESS_ONE_TAP" | "DISPATCH_ONLY";
+
+export interface StoreProfileConfigSpec {
+  businessProfile: string;
+  deploymentMode: string;
+  billingFlow: string;
+  kotTrigger: string;
+  uiLayout: StoreUiLayout;
+  receiptPolicy: string;
+  tokenDisplayEnabled: boolean;
+  weighingScaleEnabled: boolean;
+  barcodeScanEnabled: boolean;
+  preordersEnabled: boolean;
+  multiBrandEnabled: boolean;
+  openTabsEnabled: boolean;
+  liquorMlInventoryEnabled: boolean;
+  vendorSplitEnabled: boolean;
+  mealSubscriptionsEnabled: boolean;
+  configVersion: number;
+}
+
+export interface TokenQueueItem {
+  tokenId: string;
+  outletId: string;
+  orderId: string;
+  invoiceId: string;
+  businessDate: string;
+  tokenNumber: number;
+  tokenDisplayNumber: string;
+  status: "PREPARING" | "READY" | "COLLECTED";
+  createdAtUtc: string;
+  readyAtUtc?: string | null;
+  collectedAtUtc?: string | null;
+  invoiceNumber?: string | null;
+  grandTotalMinor?: number | null;
+}
+
+export interface PayFirstCheckoutResult {
+  orderId: string;
+  orderNumber: string;
+  invoice: {
+    invoiceId: string;
+    invoiceNumber: string;
+    subtotalMinor: number;
+    taxTotalMinor: number;
+    grandTotalMinor: number;
+  };
+  tokenNumber?: number | null;
+  tokenDisplayNumber?: string | null;
+  firedKots: KotTicketSummary[];
+  auto86MenuItemIds: string[];
+  replayedFromIdempotency: boolean;
 }
 
 export function buildPosAuthHeaders(ownerPin: string, operatorToken?: string): Record<string, string> {

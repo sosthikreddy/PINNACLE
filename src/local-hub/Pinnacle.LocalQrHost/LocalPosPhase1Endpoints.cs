@@ -84,6 +84,7 @@ public static class LocalPosPhase1Endpoints
         public InMemoryWhatsAppBusinessAdapter WhatsAppProvider { get; }
         public StoreProfileConfigService StoreConfig { get; }
         public PayFirstAtomicCheckoutService PayFirst { get; }
+        public BakeryPreorderAndScaleService BakeryScale { get; }
 
         public OutletPgRegistry(string connectionString, string dataDir)
         {
@@ -119,6 +120,7 @@ public static class LocalPosPhase1Endpoints
             WhatsAppProvider = new InMemoryWhatsAppBusinessAdapter();
             StoreConfig = new StoreProfileConfigService(connectionString);
             PayFirst = new PayFirstAtomicCheckoutService(connectionString, Ledger, Inventory);
+            BakeryScale = new BakeryPreorderAndScaleService(connectionString, Ledger, Inventory);
         }
 
         private static byte[] LoadOrCreateSecret(string path, int bytes)

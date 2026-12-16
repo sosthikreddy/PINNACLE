@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { PosAdaptiveRegister } from "./PosAdaptiveRegister";
 import { PosBackOfficePanel } from "./PosBackOfficePanel";
 import { PosDayEndKhataPanel } from "./PosDayEndKhataPanel";
 import { PosFloorWaitlistSandboxPanel } from "./PosFloorWaitlistSandboxPanel";
@@ -27,25 +28,45 @@ import {
   type LocalLicenseStatus,
   type OperatorSwitchSession,
   type OutletMenuItem,
+  type StoreProfileConfigSpec,
   type TerminalIntentCreatedResult
 } from "./types";
 
 const PIN_STORAGE_KEY = "pinnacle_owner_menu_pin";
 type PosSubTab = "register" | "printers" | "dayend" | "stock" | "backoffice" | "operations" | "license";
 
+const DEFAULT_STORE_CONFIG: StoreProfileConfigSpec = {
+  businessProfile: "FULL_DINING",
+  deploymentMode: "STORE_HUB_LAN",
+  billingFlow: "PAY_LATER",
+  kotTrigger: "WAITER_CONFIRM",
+  uiLayout: "TABLE_FLOOR",
+  receiptPolicy: "ALWAYS_PRINT",
+  tokenDisplayEnabled: false,
+  weighingScaleEnabled: false,
+  barcodeScanEnabled: false,
+  preordersEnabled: false,
+  multiBrandEnabled: false,
+  openTabsEnabled: false,
+  liquorMlInventoryEnabled: false,
+  vendorSplitEnabled: false,
+  mealSubscriptionsEnabled: false,
+  configVersion: 1
+};
+
 interface Props {
   license: LocalLicenseStatus | null;
   outbox: LocalCompactOutboxStats | null;
   onRefreshLicense: () => Promise<void>;
+  onOpenTokenBoard: () => void;
 }
 
-export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) {
+export function PosAndLicenseView({ license, outbox, onRefreshLicense, onOpenTokenBoard }: Props) {
   const [ownerPin, setOwnerPin] = useState<string>(() => sessionStorage.getItem(PIN_STORAGE_KEY) ?? "");
   const [pinInput, setPinInput] = useState("");
   const [unlocked, setUnlocked] = useState(Boolean(sessionStorage.getItem(PIN_STORAGE_KEY)));
   const [menuItems, setMenuItems] = useState<OutletMenuItem[]>([]);
-  const [cart, setCart] = useState<Record<string, number>>({});
-  const [tableLabel, setTableLabel] = useState("Table T-01");
+  const [storeConfig, setStoreConfig] = useState<StoreProfileConfigSpec>(DEFAULT_STORE_CONFIG);
   const [kitJsonText, setKitJsonText] = useState("");
   const [cloudUrl, setCloudUrl] = useState(() => window.location.origin);
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -67,14 +88,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
   const [todayKotCount, setTodayKotCount] = useState(0);
   const [kotResetHour, setKotResetHour] = useState(4);
   const [kotTickets, setKotTickets] = useState<KotTicketSummary[]>([]);
-  const [discountBps, setDiscountBps] = useState(0);
-  const [paymentProvider, setPaymentProvider] = useState("MANUAL_DYNAMIC_UPI");
   const [activeIntent, setActiveIntent] = useState<TerminalIntentCreatedResult | null>(null);
-  const [utrInput, setUtrInput] = useState("");
-  const [utrReason, setUtrReason] = useState("");
   const [terminalBlockInfo, setTerminalBlockInfo] = useState<string>("");
-  const [b2bGstin, setB2bGstin] = useState("");
-  const [b2bLegalName, setB2bLegalName] = useState("");
 
   async function loadPosMenu(activePin = ownerPin) {
     try {
@@ -82,6 +97,13 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
       if (resp.ok) {
         const data = (await resp.json()) as { items: OutletMenuItem[] };
         setMenuItems(data.items);
+      }
+      const cfgResp = await fetch("/api/local-pos/store-config", {
+        headers: buildPosAuthHeaders(activePin, operatorSession?.operatorToken)
+      });
+      if (cfgResp.ok) {
+        const cj = (await cfgResp.json()) as { config?: StoreProfileConfigSpec };
+        if (cj.config) setStoreConfig(cj.config);
       }
       const stResp = await fetch("/api/local-pos/status");
       if (stResp.ok) {
@@ -210,10 +232,18 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
     }
   }
 
-  async function handleRingUpOrder() {
+  async function handleTableOrderCheckout(params: {
+    tableLabel: string;
+    channel: string;
+    paymentProvider: string;
+    discountBps: number;
+    b2bGstin: string;
+    b2bLegalName: string;
+    cart: Record<string, number>;
+  }) {
     setErrorMsg("");
     setStatusMsg("");
-    const lines = Object.entries(cart)
+    const lines = Object.entries(params.cart)
       .filter(([, qty]) => qty > 0)
       .map(([itemId, quantity]) => ({ itemId, quantity, specialNotes: null }));
 
@@ -226,8 +256,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
         method: "POST",
         headers: buildPosAuthHeaders(ownerPin, operatorSession?.operatorToken),
         body: JSON.stringify({
-          tableOrTokenLabel: isQuickCounter ? "Counter-Token" : tableLabel,
-          channel: isQuickCounter ? "COUNTER_QSR" : "DINE_IN",
+          tableOrTokenLabel: params.tableLabel,
+          channel: params.channel,
           lines
         })
       });
@@ -247,11 +277,11 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
           method: "POST",
           headers: buildPosAuthHeaders(ownerPin, operatorSession?.operatorToken),
           body: JSON.stringify({
-            tableLabel: isQuickCounter ? "Counter-Token" : tableLabel,
-            channel: isQuickCounter ? "QSR" : "DINE_IN",
-            discountBps,
-            b2bGstin: b2bGstin.trim() || null,
-            b2bLegalName: b2bLegalName.trim() || null,
+            tableLabel: params.tableLabel,
+            channel: params.channel,
+            discountBps: params.discountBps,
+            b2bGstin: params.b2bGstin.trim() || null,
+            b2bLegalName: params.b2bLegalName.trim() || null,
             lines: selectedItems.map(({ line, item }) => ({
               itemName: item!.name,
               unitPriceMinor: item!.unitPriceMinor,
@@ -265,14 +295,14 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
         if (kotResp.ok) {
           const kj = await kotResp.json();
           const labels = (kj.kot?.tickets ?? []).map((t: { kotDisplayNumber: string }) => t.kotDisplayNumber).join(", ");
-          if (paymentProvider !== "CASH" && kj.invoice?.invoiceId) {
+          if (params.paymentProvider !== "CASH" && kj.invoice?.invoiceId) {
             const pResp = await fetch("/api/local-pos/payments/terminal-intent", {
               method: "POST",
               headers: buildPosAuthHeaders(ownerPin, operatorSession?.operatorToken),
               body: JSON.stringify({
                 invoiceId: kj.invoice.invoiceId,
                 shiftId: kj.shiftId,
-                providerId: paymentProvider,
+                providerId: params.paymentProvider,
                 amountMinor: kj.invoice.grandTotalMinor,
                 currencyCode: "INR",
                 awaitWebhook: true
@@ -294,7 +324,6 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
         }
       }
 
-      setCart({});
       await loadPosMenu(ownerPin);
       await onRefreshLicense();
     } catch (err) {
@@ -377,8 +406,7 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
     }
   }
 
-  async function handleOfflineUtrSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleOfflineUtrSubmit(utr: string, reason: string) {
     if (!activeIntent) return;
     setErrorMsg("");
     try {
@@ -388,16 +416,14 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
         body: JSON.stringify({
           terminalTxnId: activeIntent.terminalTxnId,
           shiftId: null,
-          utrReference: utrInput,
-          reason: utrReason
+          utrReference: utr,
+          reason
         })
       });
       const json = await resp.json();
       if (!resp.ok) throw new Error(json.message || json.code || "Offline UTR rejected.");
       setActiveIntent({ ...activeIntent, status: "CAPTURED_OFFLINE_UTR", gatewayReference: json.utrReference });
       setStatusMsg(`Audited Offline UTR ${json.utrReference} recorded & invoice auto-settled.`);
-      setUtrInput("");
-      setUtrReason("");
     } catch (ex) {
       setErrorMsg(ex instanceof Error ? ex.message : String(ex));
     }
@@ -428,8 +454,6 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
   }
 
   const isRevoked = license?.licenseStatus === "REVOKED";
-  const posEnabled = !license || license.enabledModules.includes("pos_core");
-  const isQuickCounter = license?.posProfile === "QUICK_SERVICE_COUNTER" || license?.posProfile === "CAFE_BAKERY_SCALE";
 
   if (!unlocked) {
     return (
@@ -593,129 +617,29 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
       )}
 
       {subTab === "register" && (
-      <>
-      {/* Live POS Billing Grid (Enforces Admin Revocation & Feature Lockout!) */}
-      <section className="pnc-card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18 }}>
-              {isQuickCounter ? "Express Counter QSR Register" : "Dine-In Table POS Register"}
-            </h2>
-            <span className="pnc-badge pnc-badge-accent" style={{ marginTop: 6 }}>
-              Profile Active: {license?.posProfile ?? "FULL_DINE_IN_TABLE"}
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <select className="pnc-select" style={{ maxWidth: 150 }} value={paymentProvider} onChange={(e) => setPaymentProvider(e.target.value)}>
-              <option value="MANUAL_DYNAMIC_UPI">Dynamic UPI QR</option>
-              <option value="PINE_LABS">Pine Labs Plutus EDC</option>
-              <option value="RAZORPAY_POS">Razorpay POS EDC</option>
-              <option value="PAYTM_POS">Paytm EDC</option>
-              <option value="CASH">Cash Drawer</option>
-            </select>
-            <select className="pnc-select" style={{ maxWidth: 135 }} value={discountBps} onChange={(e) => setDiscountBps(Number(e.target.value))}>
-              <option value={0}>0% Discount</option>
-              <option value={500}>5% Discount</option>
-              <option value={1000}>10% (Cap Check)</option>
-              <option value={2500}>25% (Mgr Only)</option>
-            </select>
-            {!isQuickCounter && (
-              <select className="pnc-select" style={{ maxWidth: 145 }} value={tableLabel} onChange={(e) => setTableLabel(e.target.value)}>
-                {["Table T-01", "Table T-02", "Table T-03", "Table T-04", "PATIO-01"].map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            )}
-            <input className="pnc-input" style={{ maxWidth: 155 }} placeholder="B2B GSTIN (optional)" value={b2bGstin} onChange={(e) => setB2bGstin(e.target.value)} />
-            {b2bGstin && (
-              <input className="pnc-input" style={{ maxWidth: 155 }} placeholder="Company Name" value={b2bLegalName} onChange={(e) => setB2bLegalName(e.target.value)} />
-            )}
-          </div>
-        </div>
-
-        {isRevoked ? (
-          <div className="pnc-toast pnc-toast-danger">
-            POS Register Locked: {license?.revocationReason || "Admin revoked access. Restore access from SaaS Admin Console and click Sync Now."}
-          </div>
-        ) : !posEnabled ? (
-          <div className="pnc-toast pnc-toast-danger">
-            POS Core Billing (<code>pos_core</code>) is not enabled on this restaurant&apos;s license plan.
-          </div>
-        ) : (
-          <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 10, marginBottom: 14 }}>
-              {menuItems.map((item) => {
-                const qty = cart[item.itemId] ?? 0;
-                return (
-                  <div
-                    key={item.itemId}
-                    style={{
-                      padding: 13,
-                      borderRadius: 12,
-                      background: "var(--pnc-surface-muted)",
-                      border: `1px solid ${qty > 0 ? "var(--pnc-border-strong)" : "var(--pnc-border)"}`
-                    }}
-                  >
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
-                    <div style={{ fontSize: 12, color: "var(--pnc-text-muted)", margin: "4px 0" }}>
-                      {item.category} &bull; INR {formatMoneyMajor(item.unitPriceMinor)}
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-                      <button type="button" className="pnc-btn" onClick={() => setCart({ ...cart, [item.itemId]: Math.max(0, qty - 1) })}>-</button>
-                      <strong>{qty}</strong>
-                      <button type="button" className="pnc-btn pnc-btn-accent" disabled={!item.is86Available} onClick={() => setCart({ ...cart, [item.itemId]: qty + 1 })}>+</button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void handleRingUpOrder()}>
-              Fire Daily KOT &amp; Settle ({paymentProvider})
-            </button>
-
-            {activeIntent && (
-              <div className="pnc-card" style={{ marginTop: 14, background: "var(--pnc-surface-muted)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <strong>Terminal Payment Intent: {activeIntent.providerId}</strong>
-                  <span className={`pnc-badge ${activeIntent.status.startsWith("CAPTURED") ? "pnc-badge-active" : "pnc-badge-accent"}`}>
-                    {activeIntent.status}
-                  </span>
-                </div>
-                {activeIntent.dynamicQrPayload && (
-                  <div style={{ marginTop: 8, fontSize: 12.5, wordBreak: "break-all" }}>
-                    <strong>Exact Dynamic UPI URI:</strong> <code>{activeIntent.dynamicQrPayload}</code>
-                  </div>
-                )}
-                {activeIntent.status === "PENDING" && (
-                  <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-                    <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void handleSimulateWebhookCapture()}>
-                      Confirm Payment Webhook (Auto-Settle)
-                    </button>
-                    <form onSubmit={handleOfflineUtrSubmit} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      <input className="pnc-input" style={{ flex: 1, minWidth: 160 }} placeholder="Offline Fallback UTR (min 8 chars)" value={utrInput} onChange={(e) => setUtrInput(e.target.value)} required />
-                      <input className="pnc-input" style={{ flex: 1, minWidth: 160 }} placeholder="Audit reason (e.g. ISP down)" value={utrReason} onChange={(e) => setUtrReason(e.target.value)} required />
-                      <button type="submit" className="pnc-btn">Record Offline UTR</button>
-                    </form>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-              <small style={{ color: "var(--pnc-text-muted)" }}>
-                Daily KOT tickets today: {kotTickets.slice(0, 5).map((k) => `${k.kotDisplayNumber} (${k.stationId})`).join(", ") || "None fired yet"}
-              </small>
-              <label style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                Daily KOT Reset Hour:
-                <select className="pnc-select" style={{ maxWidth: 95 }} value={kotResetHour} onChange={(e) => void handleSaveKotResetHour(Number(e.target.value))}>
-                  {[0, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-                </select>
-              </label>
-            </div>
-          </>
-        )}
-      </section>
-      </>
+        <PosAdaptiveRegister
+          ownerPin={ownerPin}
+          operatorToken={operatorSession?.operatorToken}
+          license={license}
+          storeConfig={storeConfig}
+          menuItems={menuItems}
+          kotTickets={kotTickets}
+          kotResetHour={kotResetHour}
+          activeIntent={activeIntent}
+          onSaveKotResetHour={handleSaveKotResetHour}
+          onTableOrderCheckout={handleTableOrderCheckout}
+          onSimulateWebhookCapture={handleSimulateWebhookCapture}
+          onOfflineUtrSubmit={handleOfflineUtrSubmit}
+          onOpenTokenBoard={onOpenTokenBoard}
+          onRefreshAfterSale={async () => {
+            await loadPosMenu(ownerPin);
+            await onRefreshLicense();
+          }}
+          onFeedback={(s, e) => {
+            setStatusMsg(s);
+            setErrorMsg(e);
+          }}
+        />
       )}
 
       {/* Local Hot Outbox Inspection */}

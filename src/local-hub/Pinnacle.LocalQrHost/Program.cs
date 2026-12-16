@@ -432,12 +432,30 @@ public class Program
             var provider = new PhysicalFileProvider(wwwrootDir);
             app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = provider });
             app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/local-pos" });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/menu-studio" });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/direct-order" });
         }
 
         LocalQrHostAppBuilder.MapGuestQrEndpoints(app, ownerPin);
         LocalQrHostAppBuilder.MapPhase1Routes(app, ownerPin);
         LocalQrHostAppBuilder.MapPhase2And3Routes(app, ownerPin);
+        LocalPosVerticalEndpoints.MapVerticalEndpoints(app, ownerPin);
         app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.LocalQrHost", status = "healthy", menuCount = engine.GetPublicMenu().Count }));
+        var indexHtmlPath = Path.Combine(wwwrootDir, "index.html");
+        if (File.Exists(indexHtmlPath))
+        {
+            app.MapFallback(async ctx =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/health"))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+                ctx.Response.ContentType = "text/html; charset=utf-8";
+                await ctx.Response.SendFileAsync(indexHtmlPath, ctx.RequestAborted);
+            });
+        }
         app.Run();
     }
 }

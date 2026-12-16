@@ -1099,5 +1099,68 @@ public static class LocalPosPhase2And3Endpoints
                 return Results.BadRequest(new { code = "INVALID_TOKEN_STATUS", message = ex.Message });
             }
         });
+
+        app.MapGet("/api/local-pos/tokens/stream", async (
+            HttpContext ctx,
+            LocalLicenseAndSyncEngine licSync,
+            CancellationToken ct) =>
+        {
+            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, false, out var pg, out var lic, out _, out var deny))
+                return deny!;
+
+            ctx.Response.Headers.CacheControl = "no-cache";
+            ctx.Response.Headers.Connection = "keep-alive";
+            ctx.Response.ContentType = "text/event-stream; charset=utf-8";
+
+            var jsonOpts = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+            var bdate = await pg!.PayFirst.GetOutletBusinessDateAsync(lic!.OutletId, DateTimeOffset.UtcNow, ct);
+            var initialTokens = await pg.PayFirst.ListActiveTokenQueueAsync(lic.OutletId, DateTimeOffset.UtcNow, includeCollected: false, ct);
+            var snapshotPayload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                businessDate = bdate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                tokens = initialTokens
+            }, jsonOpts);
+
+            await ctx.Response.WriteAsync($"event: snapshot\ndata: {snapshotPayload}\n\n", ct);
+            await ctx.Response.Body.FlushAsync(ct);
+
+            var channel = System.Threading.Channels.Channel.CreateUnbounded<TokenQueueItem>();
+            void OnTokenUpdated(TokenQueueItem item)
+            {
+                if (item.OutletId == lic.OutletId)
+                {
+                    channel.Writer.TryWrite(item);
+                }
+            }
+
+            pg.PayFirst.TokenQueueUpdated += OnTokenUpdated;
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    using var keepAliveCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    keepAliveCts.CancelAfter(TimeSpan.FromSeconds(15));
+                    try
+                    {
+                        var item = await channel.Reader.ReadAsync(keepAliveCts.Token);
+                        var updateJson = System.Text.Json.JsonSerializer.Serialize(item, jsonOpts);
+                        await ctx.Response.WriteAsync($"event: token_update\ndata: {updateJson}\n\n", ct);
+                        await ctx.Response.Body.FlushAsync(ct);
+                    }
+                    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                    {
+                        await ctx.Response.WriteAsync(": keepalive\n\n", ct);
+                        await ctx.Response.Body.FlushAsync(ct);
+                    }
+                }
+            }
+            finally
+            {
+                pg.PayFirst.TokenQueueUpdated -= OnTokenUpdated;
+                channel.Writer.TryComplete();
+            }
+
+            return Results.Empty;
+        });
     }
 }

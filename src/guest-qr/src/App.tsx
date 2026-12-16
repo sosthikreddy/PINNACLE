@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { InstallAppsView } from "./InstallAppsView";
 import { MenuStudioView } from "./MenuStudioView";
 import { PosAndLicenseView } from "./PosAndLicenseView";
+import { TokenDisplayBoardView } from "./TokenDisplayBoardView";
 import {
   formatMoneyMajor,
   type LocalCompactOutboxStats,
@@ -25,7 +26,7 @@ import {
   type ThemeMode
 } from "./types";
 
-type HubViewMode = "guest" | "direct" | "studio" | "pos" | "apps";
+type HubViewMode = "guest" | "direct" | "studio" | "pos" | "token-display" | "apps";
 
 const THEME_STORAGE_KEY = "pinnacle_ui_theme";
 
@@ -52,6 +53,7 @@ function detectInitialView(): HubViewMode {
   if (typeof window === "undefined") return "guest";
   const path = window.location.pathname.toLowerCase();
   const qView = new URLSearchParams(window.location.search).get("view")?.toLowerCase();
+  if (qView === "token-display" || path.includes("token-display")) return "token-display";
   if (qView === "studio" || path.includes("menu-studio")) return "studio";
   if (qView === "pos" || path.includes("local-pos")) return "pos";
   if (qView === "apps" || path.includes("install-apps")) return "apps";
@@ -272,6 +274,9 @@ export function GuestQrApp() {
             <button type="button" className={`pnc-pill ${viewMode === "pos" ? "pnc-pill-active" : ""}`} onClick={() => setViewMode("pos")}>
               Local POS &amp; Sync
             </button>
+            <button type="button" className={`pnc-pill ${viewMode === "token-display" ? "pnc-pill-active" : ""}`} onClick={() => setViewMode("token-display")}>
+              Token Display
+            </button>
             <button type="button" className={`pnc-pill ${viewMode === "guest" ? "pnc-pill-active" : ""}`} onClick={() => setViewMode("guest")}>
               Guest QR Menu
             </button>
@@ -351,7 +356,30 @@ export function GuestQrApp() {
         )}
 
         {viewMode === "studio" && <MenuStudioView license={licenseStatus} />}
-        {viewMode === "pos" && <PosAndLicenseView license={licenseStatus} outbox={outboxStats} onRefreshLicense={refreshLicenseStatus} />}
+        {viewMode === "pos" && (
+          <PosAndLicenseView
+            license={licenseStatus}
+            outbox={outboxStats}
+            onRefreshLicense={refreshLicenseStatus}
+            onOpenTokenBoard={() => {
+              if (typeof window !== "undefined") {
+                window.history.pushState(null, "", "/local-pos/token-display");
+              }
+              setViewMode("token-display");
+            }}
+          />
+        )}
+        {viewMode === "token-display" && (
+          <TokenDisplayBoardView
+            license={licenseStatus}
+            onBackToPos={() => {
+              if (typeof window !== "undefined") {
+                window.history.pushState(null, "", "/local-pos/");
+              }
+              setViewMode("pos");
+            }}
+          />
+        )}
         {viewMode === "apps" && <InstallAppsView />}
 
         {viewMode === "guest" && (
