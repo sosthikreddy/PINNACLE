@@ -143,10 +143,21 @@ export function App() {
 
   return (
     <div style={{ minHeight: "100vh", background: "#0F172A", color: "#F8FAFC", fontFamily: "Segoe UI, Inter, sans-serif" }}>
-      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 28px", borderBottom: "1px solid rgba(212,175,55,0.28)", background: "#090E1A" }}>
+      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: "16px 28px", borderBottom: "1px solid rgba(212,175,55,0.28)", background: "#090E1A" }}>
         <img src="/pinnacle-wordmark-horizontal.svg" alt="PINNACLE" style={{ height: 48 }} />
-        <div style={{ fontSize: 13, color: "#D4AF37", fontWeight: 600 }}>
-          ZERO STANDING ACCESS TO RESTAURANT DATA (CONTROL PLANE ONLY)
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <a href="/menu-studio/" style={{ ...tabBtnStyle, background: "#D4AF37", color: "#090E1A", textDecoration: "none", fontSize: 13 }}>
+            Outlet Menu Studio (Bulk Upload / Edit)
+          </a>
+          <a href="/guest/" style={{ ...tabBtnStyle, background: "#1E293B", color: "#F8FAFC", textDecoration: "none", fontSize: 13 }}>
+            Guest QR Menu
+          </a>
+          <a href="/install-apps/" style={{ ...tabBtnStyle, background: "#1E293B", color: "#F8FAFC", textDecoration: "none", fontSize: 13 }}>
+            Phone &amp; New PC Setup
+          </a>
+          <span style={{ fontSize: 12, color: "#D4AF37", fontWeight: 600 }}>
+            CONTROL PLANE ONLY
+          </span>
         </div>
       </header>
 

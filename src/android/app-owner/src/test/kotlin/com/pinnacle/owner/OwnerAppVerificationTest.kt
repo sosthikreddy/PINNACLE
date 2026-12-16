@@ -75,5 +75,15 @@ class OwnerAppVerificationTest {
         }
         assertTrue(piiBlocked)
         assertEquals(SyncBoundaryMode.MODE_A_LOCAL_ONLY, controller.syncMode.value)
+
+        // Bulk Menu Upload, Download, Edit, Remove
+        val csv = "sku,name,price_minor,dietary_tag,category\nPAN-01,Paneer Tikka,34500,VEG,Starters\nBIR-02,Veg Biryani,38000,VEG,Mains"
+        assertEquals(200, controller.bulkUploadMenuCsv(csv).httpStatus)
+        assertEquals(2, controller.bulkMenu.value.size)
+        assertTrue(controller.bulkDownloadMenuCsv().contains("PAN-01,Paneer Tikka,34500"))
+        assertEquals(200, controller.bulkEditMenuItems(setOf("PAN-01"), pricePercentDelta = 10.0, setCategory = "Grill").httpStatus)
+        assertEquals(37950L, controller.bulkMenu.value.first { it.sku == "PAN-01" }.priceMinor)
+        assertEquals(200, controller.bulkRemoveMenuSkus(setOf("BIR-02")).httpStatus)
+        assertEquals(1, controller.bulkMenu.value.size)
     }
 }

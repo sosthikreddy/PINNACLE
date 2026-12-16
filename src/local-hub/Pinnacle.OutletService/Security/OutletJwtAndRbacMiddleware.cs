@@ -13,6 +13,7 @@
  * criminal law.
  */
 
+using System.Collections.Concurrent;
 using Grpc.Core;
 using Grpc.Core.Interceptors;
 using Pinnacle.Contracts.Grpc.V1;
@@ -93,13 +94,37 @@ public sealed class RbacAndIdempotencyInterceptor : Interceptor
 
 public sealed class CatalogGrpcServiceImpl : CatalogService.CatalogServiceBase
 {
+    private readonly ConcurrentDictionary<string, MenuItemDto> _items = new(StringComparer.Ordinal);
+
     public override Task<ListMenuItemsResponse> ListMenuItems(ListMenuItemsRequest request, ServerCallContext context)
     {
-        return Task.FromResult(new ListMenuItemsResponse());
+        var resp = new ListMenuItemsResponse();
+        var filtered = _items.Values
+            .Where(i => request.IncludeUnavailable || i.IsAvailable)
+            .OrderBy(i => i.CategoryId, StringComparer.Ordinal)
+            .ThenBy(i => i.NameGuestLang, StringComparer.Ordinal);
+        resp.Items.AddRange(filtered);
+        return Task.FromResult(resp);
+    }
+
+    public override Task<MenuItemDto> UpsertMenuItem(UpsertMenuItemRequest request, ServerCallContext context)
+    {
+        var item = request.Item?.Clone() ?? new MenuItemDto();
+        if (string.IsNullOrWhiteSpace(item.ItemId))
+        {
+            item.ItemId = UuidV7.NewIdempotencyKey();
+        }
+        _items[item.ItemId] = item;
+        return Task.FromResult(item);
     }
 
     public override Task<OperationAck> ToggleItemAvailability(ToggleItemAvailabilityRequest request, ServerCallContext context)
     {
+        if (!string.IsNullOrWhiteSpace(request.ItemId) && _items.TryGetValue(request.ItemId, out var existing))
+        {
+            existing.IsAvailable = request.IsAvailable;
+        }
+
         return Task.FromResult(new OperationAck
         {
             Accepted = true,

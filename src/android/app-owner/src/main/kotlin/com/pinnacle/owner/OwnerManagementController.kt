@@ -42,6 +42,15 @@ data class FeedbackRecoveryAlert(
     val summaryWithoutPii: String
 )
 
+data class BulkMenuItemDraft(
+    val sku: String,
+    val name: String,
+    val priceMinor: Long,
+    val category: String = "Mains",
+    val dietaryTag: String = "VEG",
+    val isAvailable: Boolean = true
+)
+
 class OwnerManagementController {
     val requiresFlagSecure: Boolean = true
     private var activeIdentity: StaffSessionIdentity? = null
@@ -55,6 +64,9 @@ class OwnerManagementController {
 
     private val _alerts = MutableStateFlow<List<FeedbackRecoveryAlert>>(emptyList())
     val alerts: StateFlow<List<FeedbackRecoveryAlert>> = _alerts.asStateFlow()
+
+    private val _bulkMenu = MutableStateFlow<List<BulkMenuItemDraft>>(emptyList())
+    val bulkMenu: StateFlow<List<BulkMenuItemDraft>> = _bulkMenu.asStateFlow()
 
     fun signIn(identity: StaffSessionIdentity, outletId: UUID): RoleCheckResult {
         val gate = RbacAppRoleGuard.authorizeAppEntry(AndroidAppProfile.OWNER_EXECUTIVE, identity, outletId)
@@ -105,5 +117,82 @@ class OwnerManagementController {
     fun pushServiceRecoveryAlert(alert: FeedbackRecoveryAlert) {
         OfflineCachePiiSanitizer.assertZeroTier1Pii(alert.summaryWithoutPii)
         _alerts.value = listOf(alert) + _alerts.value
+    }
+
+    fun bulkUploadMenuCsv(csvContent: String): RoleCheckResult {
+        val actor = activeIdentity ?: return RoleCheckResult.deny(401, "UNAUTHENTICATED", "Sign-in required.")
+        val permGate = RbacAppRoleGuard.authorizeOwnerRpc(actor, RbacAppRoleGuard.PERM_CATALOG_WRITE)
+        if (!permGate.allowed) return permGate
+
+        val lines = csvContent.replace("\r\n", "\n").split('\n').filter { it.isNotBlank() }
+        if (lines.size < 2) return RoleCheckResult.deny(422, "EMPTY_CSV", "Include header and menu rows.")
+
+        val bySku = _bulkMenu.value.associateBy { it.sku.uppercase() }.toMutableMap()
+        for (i in 1 until lines.size) {
+            val cols = lines[i].split(',')
+            if (cols.size < 4) return RoleCheckResult.deny(422, "TOO_FEW_COLUMNS", "Expected at least 4 columns.")
+            val sku = cols[0].trim()
+            val name = cols[1].trim()
+            val price = cols[2].trim().toLongOrNull() ?: -1L
+            if (sku.isEmpty() || name.isEmpty() || price < 0L) {
+                return RoleCheckResult.deny(422, "INVALID_MENU_ROW", "Invalid SKU/name/price on row ${i + 1}.")
+            }
+            val diet = cols[3].trim().uppercase()
+            val cat = if (cols.size > 4 && cols[4].isNotBlank()) cols[4].trim() else "Mains"
+            bySku[sku.uppercase()] = BulkMenuItemDraft(sku, name, price, cat, diet, true)
+        }
+        _bulkMenu.value = bySku.values.sortedWith(compareBy({ it.category }, { it.name }))
+        return RoleCheckResult.allow()
+    }
+
+    fun bulkDownloadMenuCsv(): String {
+        val header = "sku,name,price_minor,dietary_tag,category,is_available"
+        val body = _bulkMenu.value.joinToString("\n") {
+            "${it.sku},${it.name},${it.priceMinor},${it.dietaryTag},${it.category},${it.isAvailable}"
+        }
+        return if (body.isEmpty()) header else "$header\n$body"
+    }
+
+    fun bulkEditMenuItems(
+        skus: Set<String>,
+        pricePercentDelta: Double? = null,
+        setCategory: String? = null,
+        setAvailable: Boolean? = null
+    ): RoleCheckResult {
+        val actor = activeIdentity ?: return RoleCheckResult.deny(401, "UNAUTHENTICATED", "Sign-in required.")
+        val permGate = RbacAppRoleGuard.authorizeOwnerRpc(actor, RbacAppRoleGuard.PERM_CATALOG_WRITE)
+        if (!permGate.allowed) return permGate
+
+        val upperSkus = skus.map { it.trim().uppercase() }.toSet()
+        _bulkMenu.value = _bulkMenu.value.map { item ->
+            if (item.sku.uppercase() !in upperSkus) item
+            else {
+                val nextPrice = if (pricePercentDelta != null) {
+                    Math.max(0L, Math.round(item.priceMinor * (1.0 + pricePercentDelta / 100.0)))
+                } else {
+                    item.priceMinor
+                }
+                item.copy(
+                    priceMinor = nextPrice,
+                    category = setCategory?.takeIf { it.isNotBlank() } ?: item.category,
+                    isAvailable = setAvailable ?: item.isAvailable
+                )
+            }
+        }
+        return RoleCheckResult.allow()
+    }
+
+    fun bulkRemoveMenuSkus(skus: Set<String>, clearAll: Boolean = false): RoleCheckResult {
+        val actor = activeIdentity ?: return RoleCheckResult.deny(401, "UNAUTHENTICATED", "Sign-in required.")
+        val permGate = RbacAppRoleGuard.authorizeOwnerRpc(actor, RbacAppRoleGuard.PERM_CATALOG_WRITE)
+        if (!permGate.allowed) return permGate
+
+        if (clearAll) {
+            _bulkMenu.value = emptyList()
+            return RoleCheckResult.allow()
+        }
+        val upperSkus = skus.map { it.trim().uppercase() }.toSet()
+        _bulkMenu.value = _bulkMenu.value.filterNot { it.sku.uppercase() in upperSkus }
+        return RoleCheckResult.allow()
     }
 }

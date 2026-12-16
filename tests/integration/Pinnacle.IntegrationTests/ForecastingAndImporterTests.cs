@@ -134,6 +134,39 @@ public sealed class ForecastingAndImporterTests
             Assert.True(drySup.CanCommit);
             var comSup = await importer.CommitBatchAsync(owner, outletId, drySup.ImportBatchId!.Value, now);
             Assert.True(comSup.Committed);
+
+            // C) Owner Bulk Menu Upsert, Download CSV, Bulk Edit (+10% & category), and Bulk Remove against PG16
+            var richMenuCsv = "sku,name,category,price_major,tax_rate_percent,dietary_tag,allergens,kitchen_station,is_available\n"
+                + "PAN-01,Smoked Paneer Tikka,Starters,350.00,5,VEG,CONTAINS_DAIRY,Tandoor,true\n"
+                + "BIR-02,\"Hyderabadi Biryani, Special\",Mains,400.00,5,NON_VEG,,Handi,true";
+            var bulkUpsert = await importer.BulkUpsertMenuCsvAsync(owner, outletId, richMenuCsv, now);
+            Assert.True(bulkUpsert.Allowed);
+            Assert.Equal(2, bulkUpsert.AffectedRows);
+
+            var downloaded = await importer.ExportMenuCsvAsync(owner, outletId, now);
+            Assert.True(downloaded.Allowed);
+            Assert.Contains("PAN-01", downloaded.CsvContent);
+            Assert.Contains("\"Hyderabadi Biryani, Special\"", downloaded.CsvContent);
+
+            var edited = await importer.BulkEditImportedMenuAsync(
+                owner,
+                outletId,
+                [new BulkMenuRowPatch("PAN-01", Category: "Grill"), new BulkMenuRowPatch("BIR-02", IsAvailable: false)],
+                priceAdjustPercent: 10m,
+                priceAdjustMinor: null,
+                now);
+            Assert.True(edited.Allowed);
+            Assert.Equal(2, edited.AffectedRows);
+
+            var downloadedEdited = await importer.ExportMenuCsvAsync(owner, outletId, now);
+            Assert.Contains("PAN-01,Smoked Paneer Tikka,Grill,385.00,38500", downloadedEdited.CsvContent);
+
+            var removed = await importer.BulkRemoveImportedMenuAsync(owner, outletId, ["BIR-02"], removeAllForOutlet: false, now);
+            Assert.True(removed.Allowed);
+            Assert.Equal(1, removed.AffectedRows);
+            var afterRemove = await importer.ExportMenuCsvAsync(owner, outletId, now);
+            Assert.Contains("PAN-01", afterRemove.CsvContent);
+            Assert.DoesNotContain("BIR-02", afterRemove.CsvContent);
         }
         finally
         {

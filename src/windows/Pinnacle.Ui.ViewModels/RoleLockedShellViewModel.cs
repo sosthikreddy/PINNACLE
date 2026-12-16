@@ -77,7 +77,107 @@ public sealed class OwnerStudioViewModel : RoleLockedShellViewModel
 
     public bool CanCreateSupportGrant(DateTimeOffset nowUtc) =>
         CheckPermission(Permissions.SupportGrantManage, nowUtc).Allowed;
+
+    public bool CanBulkManageMenu(DateTimeOffset nowUtc) =>
+        CheckPermission(Permissions.CatalogWrite, nowUtc).Allowed;
+
+    private readonly Dictionary<string, OwnerMenuGridItem> _bulkMenu = new(StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyList<OwnerMenuGridItem> CurrentMenuItems =>
+        _bulkMenu.Values.OrderBy(i => i.Category, StringComparer.Ordinal).ThenBy(i => i.Name, StringComparer.Ordinal).ToList();
+
+    public AuthorizationDecision BulkUploadMenuCsv(string csvContent, DateTimeOffset nowUtc, out int upsertedCount)
+    {
+        upsertedCount = 0;
+        var gate = CheckPermission(Permissions.CatalogWrite, nowUtc);
+        if (!gate.Allowed) return gate;
+
+        var lines = csvContent.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 1; i < lines.Length; i++)
+        {
+            var cols = lines[i].Split(',');
+            if (cols.Length < 4 || string.IsNullOrWhiteSpace(cols[0]) || !long.TryParse(cols[2].Trim(), out long minor) || minor < 0)
+            {
+                return AuthorizationDecision.Deny("INVALID_MENU_CSV", $"Invalid row at line {i + 1}.");
+            }
+            var sku = cols[0].Trim();
+            var cat = cols.Length > 4 && !string.IsNullOrWhiteSpace(cols[4]) ? cols[4].Trim() : "Mains";
+            _bulkMenu[sku] = new OwnerMenuGridItem(sku, cols[1].Trim(), minor, cols[3].Trim().ToUpperInvariant(), cat, true);
+            upsertedCount++;
+        }
+
+        return AuthorizationDecision.Allow();
+    }
+
+    public string BulkDownloadMenuCsv()
+    {
+        var lines = new List<string> { "sku,name,price_minor,dietary_tag,category,is_available" };
+        foreach (var it in CurrentMenuItems)
+        {
+            lines.Add($"{it.Sku},{it.Name},{it.PriceMinor},{it.DietaryTag},{it.Category},{it.IsAvailable.ToString().ToLowerInvariant()}");
+        }
+        return string.Join("\n", lines);
+    }
+
+    public AuthorizationDecision BulkEditMenuItems(
+        IReadOnlyCollection<string> skus,
+        decimal? pricePercentDelta,
+        string? newCategory,
+        bool? setAvailable,
+        DateTimeOffset nowUtc,
+        out int editedCount)
+    {
+        editedCount = 0;
+        var gate = CheckPermission(Permissions.CatalogWrite, nowUtc);
+        if (!gate.Allowed) return gate;
+
+        foreach (var sku in skus)
+        {
+            if (!_bulkMenu.TryGetValue(sku.Trim(), out var existing)) continue;
+            long price = existing.PriceMinor;
+            if (pricePercentDelta.HasValue)
+            {
+                price = Math.Max(0, (long)Math.Round(price * (1m + (pricePercentDelta.Value / 100m)), MidpointRounding.AwayFromZero));
+            }
+            _bulkMenu[sku.Trim()] = existing with
+            {
+                PriceMinor = price,
+                Category = string.IsNullOrWhiteSpace(newCategory) ? existing.Category : newCategory.Trim(),
+                IsAvailable = setAvailable ?? existing.IsAvailable
+            };
+            editedCount++;
+        }
+        return AuthorizationDecision.Allow();
+    }
+
+    public AuthorizationDecision BulkRemoveMenuSkus(IReadOnlyCollection<string> skus, bool clearAll, DateTimeOffset nowUtc, out int removedCount)
+    {
+        removedCount = 0;
+        var gate = CheckPermission(Permissions.CatalogWrite, nowUtc);
+        if (!gate.Allowed) return gate;
+
+        if (clearAll)
+        {
+            removedCount = _bulkMenu.Count;
+            _bulkMenu.Clear();
+            return AuthorizationDecision.Allow();
+        }
+
+        foreach (var sku in skus)
+        {
+            if (_bulkMenu.Remove(sku.Trim())) removedCount++;
+        }
+        return AuthorizationDecision.Allow();
+    }
 }
+
+public sealed record OwnerMenuGridItem(
+    string Sku,
+    string Name,
+    long PriceMinor,
+    string DietaryTag,
+    string Category,
+    bool IsAvailable);
 
 public sealed class ManagerDeskViewModel : RoleLockedShellViewModel
 {

@@ -16,6 +16,8 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Pinnacle.Data.Importing;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 
@@ -30,7 +32,77 @@ public sealed record GuestMenuCatalogItem(
     string FssaiLicenseRef,
     string Card400Url,
     string Hero1080Url,
-    bool Is86Available);
+    bool Is86Available,
+    string Sku = "",
+    string Category = "Mains",
+    int TaxRateBps = 500,
+    string HsnSacCode = "996331",
+    string KitchenStation = "Main Kitchen",
+    Guid? ImportBatchId = null);
+
+public sealed record BulkMenuPreviewResult(
+    bool CanCommit,
+    int TotalRows,
+    int ToInsertCount,
+    int ToUpdateCount,
+    IReadOnlyList<MenuBulkRow> PreviewRows,
+    IReadOnlyList<ImportValidationError> Errors);
+
+public sealed record BulkMenuBatchSummary(
+    Guid ImportBatchId,
+    DateTimeOffset CommittedAtUtc,
+    string ActorLabel,
+    int InsertedCount,
+    int UpdatedCount,
+    bool CanUndo);
+
+public sealed record BulkMenuCommitResult(
+    bool Committed,
+    Guid ImportBatchId,
+    int InsertedCount,
+    int UpdatedCount,
+    int TotalMenuItems,
+    IReadOnlyList<ImportValidationError> Errors);
+
+public sealed record BulkMenuItemPatch(
+    Guid? ItemId = null,
+    string? Sku = null,
+    string? Name = null,
+    string? Category = null,
+    long? UnitPriceMinor = null,
+    int? TaxRateBps = null,
+    string? HsnSacCode = null,
+    string? DietaryTag = null,
+    IReadOnlyList<string>? Allergens = null,
+    string? KitchenStation = null,
+    bool? Is86Available = null);
+
+public sealed record BulkMenuEditCommand(
+    IReadOnlyList<BulkMenuItemPatch>? ItemPatches = null,
+    IReadOnlyList<Guid>? TargetItemIds = null,
+    IReadOnlyList<string>? TargetSkus = null,
+    decimal? PriceAdjustPercent = null,
+    long? PriceAdjustMinor = null,
+    string? SetCategory = null,
+    string? SetDietaryTag = null,
+    string? SetKitchenStation = null,
+    int? SetTaxRateBps = null,
+    bool? SetIsAvailable = null);
+
+public sealed record BulkMenuRemoveCommand(
+    IReadOnlyList<Guid>? ItemIds = null,
+    IReadOnlyList<string>? Skus = null,
+    string? SkuListText = null,
+    Guid? ImportBatchId = null,
+    bool ClearAll = false,
+    string? ConfirmPhrase = null);
+
+public sealed record BulkMenuMutationResult(
+    bool Success,
+    int HttpStatus,
+    string Code,
+    int AffectedCount,
+    int TotalMenuItems);
 
 public sealed record GuestTableQrSession(
     string TokenId,
@@ -77,11 +149,27 @@ public sealed class GuestQrHostEngine
     private readonly ConcurrentDictionary<string, string> _eBills = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _rateBuckets = new(StringComparer.Ordinal);
     private readonly object _rateLock = new();
+    private readonly object _catalogLock = new();
+    private readonly string? _persistDirectory;
+    private readonly Dictionary<Guid, (BulkMenuBatchSummary Summary, Dictionary<string, GuestMenuCatalogItem?> PreviousBySku)> _batchHistory = new();
 
-    public GuestQrHostEngine(GuestHostConfig? config = null)
+    public GuestQrHostEngine(GuestHostConfig? config = null, string? persistDirectory = null)
     {
         _config = config ?? new GuestHostConfig();
-        SeedDefaultDemoMenu();
+        _persistDirectory = string.IsNullOrWhiteSpace(persistDirectory) ? null : persistDirectory;
+        if (_persistDirectory is not null)
+        {
+            Directory.CreateDirectory(_persistDirectory);
+            if (!TryLoadPersistedCatalog())
+            {
+                SeedDefaultDemoMenu();
+                PersistCatalogLocked();
+            }
+        }
+        else
+        {
+            SeedDefaultDemoMenu();
+        }
     }
 
     public GuestTableQrSession IssueTableQrSession(Guid tenantId, Guid outletId, Guid tableId, string tableLabel)
@@ -103,7 +191,18 @@ public sealed class GuestQrHostEngine
         return true;
     }
 
-    public void RegisterMenuItem(GuestMenuCatalogItem item) => _catalog[item.ItemId] = item;
+    public void RegisterMenuItem(GuestMenuCatalogItem item)
+    {
+        lock (_catalogLock)
+        {
+            _catalog[item.ItemId] = item;
+            PersistCatalogLocked();
+        }
+    }
+
+    public string DemoQrTokenId { get; private set; } = string.Empty;
+
+    public void SetDemoQrTokenId(string tokenId) => DemoQrTokenId = tokenId;
 
     public void AttachEBill(string tokenId, string ebillSummary) => _eBills[tokenId] = ebillSummary;
 
@@ -133,7 +232,298 @@ public sealed class GuestQrHostEngine
     }
 
     public IReadOnlyList<GuestMenuCatalogItem> GetPublicMenu() =>
-        _catalog.Values.OrderBy(i => i.Name, StringComparer.Ordinal).ToList();
+        _catalog.Values.OrderBy(i => i.Category, StringComparer.Ordinal).ThenBy(i => i.Name, StringComparer.Ordinal).ToList();
+
+    public IReadOnlyList<BulkMenuBatchSummary> GetRecentUploadBatches()
+    {
+        lock (_catalogLock)
+        {
+            return _batchHistory.Values
+                .Select(b => b.Summary)
+                .OrderByDescending(b => b.CommittedAtUtc)
+                .Take(20)
+                .ToList();
+        }
+    }
+
+    public BulkMenuPreviewResult PreviewBulkMenuUpload(string csvOrTsvContent)
+    {
+        var parsed = MenuBulkCsvCodec.ParseMenuSpreadsheet(csvOrTsvContent);
+        lock (_catalogLock)
+        {
+            var existingSkus = new HashSet<string>(
+                _catalog.Values.Select(GetEffectiveSku),
+                StringComparer.OrdinalIgnoreCase);
+
+            int toUpdate = parsed.ValidRows.Count(r => existingSkus.Contains(r.Sku));
+            int toInsert = parsed.ValidRows.Count - toUpdate;
+            bool canCommit = parsed.Errors.Count == 0 && parsed.ValidRows.Count > 0;
+            return new BulkMenuPreviewResult(canCommit, parsed.ValidRows.Count, toInsert, toUpdate, parsed.ValidRows, parsed.Errors);
+        }
+    }
+
+    public BulkMenuCommitResult CommitBulkMenuUpload(string csvOrTsvContent, string actorLabel = "Owner")
+    {
+        var parsed = MenuBulkCsvCodec.ParseMenuSpreadsheet(csvOrTsvContent);
+        if (parsed.Errors.Count > 0 || parsed.ValidRows.Count == 0)
+        {
+            return new BulkMenuCommitResult(false, Guid.Empty, 0, 0, _catalog.Count, parsed.Errors);
+        }
+
+        lock (_catalogLock)
+        {
+            var batchId = UuidV7.NewGuid();
+            var bySku = _catalog.Values.ToDictionary(GetEffectiveSku, v => v, StringComparer.OrdinalIgnoreCase);
+            var previousSnapshot = new Dictionary<string, GuestMenuCatalogItem?>(StringComparer.OrdinalIgnoreCase);
+            int inserted = 0;
+            int updated = 0;
+
+            foreach (var row in parsed.ValidRows)
+            {
+                if (bySku.TryGetValue(row.Sku, out var existing))
+                {
+                    previousSnapshot[row.Sku] = existing;
+                    var merged = ToCatalogItem(row, existing.ItemId, existing, batchId);
+                    _catalog[merged.ItemId] = merged;
+                    updated++;
+                }
+                else
+                {
+                    previousSnapshot[row.Sku] = null;
+                    var itemId = row.ItemId ?? UuidV7.NewGuid();
+                    var created = ToCatalogItem(row, itemId, null, batchId);
+                    _catalog[created.ItemId] = created;
+                    bySku[row.Sku] = created;
+                    inserted++;
+                }
+            }
+
+            var summary = new BulkMenuBatchSummary(batchId, DateTimeOffset.UtcNow, actorLabel, inserted, updated, true);
+            _batchHistory[batchId] = (summary, previousSnapshot);
+            PersistCatalogLocked();
+            return new BulkMenuCommitResult(true, batchId, inserted, updated, _catalog.Count, []);
+        }
+    }
+
+    public BulkMenuMutationResult UndoUploadBatch(Guid batchId)
+    {
+        lock (_catalogLock)
+        {
+            if (!_batchHistory.TryGetValue(batchId, out var batch) || !batch.Summary.CanUndo)
+            {
+                return new BulkMenuMutationResult(false, 404, "BATCH_NOT_FOUND_OR_ALREADY_UNDONE", 0, _catalog.Count);
+            }
+
+            int affected = 0;
+            foreach (var (sku, prev) in batch.PreviousBySku)
+            {
+                var current = _catalog.Values.FirstOrDefault(x => string.Equals(GetEffectiveSku(x), sku, StringComparison.OrdinalIgnoreCase));
+                if (prev is null)
+                {
+                    if (current is not null && _catalog.TryRemove(current.ItemId, out _))
+                    {
+                        affected++;
+                    }
+                }
+                else
+                {
+                    if (current is not null && current.ItemId != prev.ItemId)
+                    {
+                        _catalog.TryRemove(current.ItemId, out _);
+                    }
+                    _catalog[prev.ItemId] = prev;
+                    affected++;
+                }
+            }
+
+            _batchHistory[batchId] = (batch.Summary with { CanUndo = false }, batch.PreviousBySku);
+            PersistCatalogLocked();
+            return new BulkMenuMutationResult(true, 200, "BATCH_UNDONE", affected, _catalog.Count);
+        }
+    }
+
+    public string ExportCatalogCsv(IReadOnlyCollection<string>? filterSkus = null, bool includeUtf8Bom = true)
+    {
+        HashSet<string>? skuFilter = filterSkus is { Count: > 0 }
+            ? new HashSet<string>(filterSkus, StringComparer.OrdinalIgnoreCase)
+            : null;
+
+        lock (_catalogLock)
+        {
+            var rows = _catalog.Values
+                .Where(item => skuFilter is null || skuFilter.Contains(GetEffectiveSku(item)))
+                .OrderBy(i => i.Category, StringComparer.Ordinal)
+                .ThenBy(i => i.Name, StringComparer.Ordinal)
+                .Select(i => new MenuBulkRow(
+                    Sku: GetEffectiveSku(i),
+                    Name: i.Name,
+                    Category: i.Category,
+                    PriceMinor: i.UnitPriceMinor,
+                    TaxRateBps: i.TaxRateBps,
+                    HsnSacCode: i.HsnSacCode,
+                    DietaryTag: i.DietaryTag,
+                    Allergens: i.Allergens,
+                    KitchenStation: i.KitchenStation,
+                    IsAvailable: i.Is86Available,
+                    ItemId: i.ItemId))
+                .ToList();
+
+            return MenuBulkCsvCodec.FormatMenuCsv(rows, includeUtf8Bom);
+        }
+    }
+
+    public BulkMenuMutationResult BulkEditMenu(BulkMenuEditCommand cmd)
+    {
+        lock (_catalogLock)
+        {
+            int edited = 0;
+
+            if (cmd.ItemPatches is { Count: > 0 })
+            {
+                foreach (var patch in cmd.ItemPatches)
+                {
+                    if (patch.UnitPriceMinor is < 0)
+                    {
+                        return new BulkMenuMutationResult(false, 422, "NEGATIVE_PRICE_REJECTED", 0, _catalog.Count);
+                    }
+
+                    GuestMenuCatalogItem? existing = null;
+                    if (patch.ItemId.HasValue && _catalog.TryGetValue(patch.ItemId.Value, out var byId))
+                    {
+                        existing = byId;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(patch.Sku))
+                    {
+                        existing = _catalog.Values.FirstOrDefault(x =>
+                            string.Equals(GetEffectiveSku(x), patch.Sku.Trim(), StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    if (existing is null) continue;
+
+                    var updated = existing with
+                    {
+                        Sku = string.IsNullOrWhiteSpace(patch.Sku) ? GetEffectiveSku(existing) : patch.Sku.Trim(),
+                        Name = string.IsNullOrWhiteSpace(patch.Name) ? existing.Name : patch.Name.Trim(),
+                        Category = string.IsNullOrWhiteSpace(patch.Category) ? existing.Category : patch.Category.Trim(),
+                        UnitPriceMinor = patch.UnitPriceMinor ?? existing.UnitPriceMinor,
+                        TaxRateBps = patch.TaxRateBps ?? existing.TaxRateBps,
+                        HsnSacCode = string.IsNullOrWhiteSpace(patch.HsnSacCode) ? existing.HsnSacCode : patch.HsnSacCode.Trim(),
+                        DietaryTag = string.IsNullOrWhiteSpace(patch.DietaryTag) ? existing.DietaryTag : patch.DietaryTag.Trim().ToUpperInvariant(),
+                        Allergens = patch.Allergens ?? existing.Allergens,
+                        KitchenStation = string.IsNullOrWhiteSpace(patch.KitchenStation) ? existing.KitchenStation : patch.KitchenStation.Trim(),
+                        Is86Available = patch.Is86Available ?? existing.Is86Available
+                    };
+
+                    _catalog[updated.ItemId] = updated;
+                    edited++;
+                }
+            }
+
+            var targetIdSet = new HashSet<Guid>(cmd.TargetItemIds ?? []);
+            var targetSkuSet = new HashSet<string>(cmd.TargetSkus ?? [], StringComparer.OrdinalIgnoreCase);
+
+            if (targetIdSet.Count > 0 || targetSkuSet.Count > 0)
+            {
+                foreach (var item in _catalog.Values.ToList())
+                {
+                    if (!targetIdSet.Contains(item.ItemId) && !targetSkuSet.Contains(GetEffectiveSku(item)))
+                    {
+                        continue;
+                    }
+
+                    long newPrice = item.UnitPriceMinor;
+                    if (cmd.PriceAdjustPercent.HasValue)
+                    {
+                        newPrice = (long)Math.Round(newPrice * (1m + (cmd.PriceAdjustPercent.Value / 100m)), MidpointRounding.AwayFromZero);
+                    }
+                    if (cmd.PriceAdjustMinor.HasValue)
+                    {
+                        newPrice += cmd.PriceAdjustMinor.Value;
+                    }
+                    newPrice = Math.Max(0, newPrice);
+
+                    var updated = item with
+                    {
+                        UnitPriceMinor = newPrice,
+                        Category = string.IsNullOrWhiteSpace(cmd.SetCategory) ? item.Category : cmd.SetCategory.Trim(),
+                        DietaryTag = string.IsNullOrWhiteSpace(cmd.SetDietaryTag) ? item.DietaryTag : cmd.SetDietaryTag.Trim().ToUpperInvariant(),
+                        KitchenStation = string.IsNullOrWhiteSpace(cmd.SetKitchenStation) ? item.KitchenStation : cmd.SetKitchenStation.Trim(),
+                        TaxRateBps = cmd.SetTaxRateBps ?? item.TaxRateBps,
+                        Is86Available = cmd.SetIsAvailable ?? item.Is86Available
+                    };
+
+                    _catalog[updated.ItemId] = updated;
+                    edited++;
+                }
+            }
+
+            PersistCatalogLocked();
+            return new BulkMenuMutationResult(true, 200, "BULK_EDITED", edited, _catalog.Count);
+        }
+    }
+
+    public BulkMenuMutationResult BulkRemoveMenu(BulkMenuRemoveCommand cmd)
+    {
+        lock (_catalogLock)
+        {
+            if (cmd.ClearAll)
+            {
+                if (!string.Equals(cmd.ConfirmPhrase, "DELETE_ALL_MENU", StringComparison.Ordinal))
+                {
+                    return new BulkMenuMutationResult(false, 400, "CONFIRMATION_REQUIRED_DELETE_ALL_MENU", 0, _catalog.Count);
+                }
+
+                int total = _catalog.Count;
+                _catalog.Clear();
+                PersistCatalogLocked();
+                return new BulkMenuMutationResult(true, 200, "CLEARED_ALL_MENU", total, 0);
+            }
+
+            int removed = 0;
+            if (cmd.ImportBatchId.HasValue)
+            {
+                foreach (var kv in _catalog.Where(k => k.Value.ImportBatchId == cmd.ImportBatchId.Value).ToList())
+                {
+                    if (_catalog.TryRemove(kv.Key, out _)) removed++;
+                }
+            }
+
+            if (cmd.ItemIds is { Count: > 0 })
+            {
+                foreach (var id in cmd.ItemIds)
+                {
+                    if (_catalog.TryRemove(id, out _)) removed++;
+                }
+            }
+
+            var targetSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (cmd.Skus is { Count: > 0 })
+            {
+                foreach (var s in cmd.Skus)
+                {
+                    if (!string.IsNullOrWhiteSpace(s)) targetSkus.Add(s.Trim());
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(cmd.SkuListText))
+            {
+                foreach (var s in MenuBulkCsvCodec.ParseSkuRemovalList(cmd.SkuListText))
+                {
+                    targetSkus.Add(s);
+                }
+            }
+
+            if (targetSkus.Count > 0)
+            {
+                foreach (var kv in _catalog.Where(k => targetSkus.Contains(GetEffectiveSku(k.Value))).ToList())
+                {
+                    if (_catalog.TryRemove(kv.Key, out _)) removed++;
+                }
+            }
+
+            PersistCatalogLocked();
+            return new BulkMenuMutationResult(true, 200, "BULK_REMOVED", removed, _catalog.Count);
+        }
+    }
 
     public GuestCartSubmission SubmitPendingCart(GuestTableQrSession session, IReadOnlyList<GuestCartLineInput> lines)
     {
@@ -220,6 +610,72 @@ public sealed class GuestQrHostEngine
             $"FSSAI {_config.FssaiNumber}",
             "/media/paneer-tikka/card_400.webp",
             "/media/paneer-tikka/hero_1080.webp",
-            true);
+            true,
+            Sku: "PAN-01",
+            Category: "Starters",
+            TaxRateBps: 500,
+            HsnSacCode: "996331",
+            KitchenStation: "Tandoor");
+    }
+
+    private GuestMenuCatalogItem ToCatalogItem(MenuBulkRow row, Guid itemId, GuestMenuCatalogItem? existing, Guid batchId)
+    {
+        var slug = row.Sku.ToLowerInvariant().Replace(' ', '-');
+        return new GuestMenuCatalogItem(
+            ItemId: itemId,
+            Name: row.Name,
+            UnitPriceMinor: row.PriceMinor,
+            DietaryTag: row.DietaryTag,
+            Allergens: row.Allergens,
+            FssaiLicenseRef: existing?.FssaiLicenseRef ?? $"FSSAI {_config.FssaiNumber}",
+            Card400Url: existing?.Card400Url ?? $"/media/{slug}/card_400.webp",
+            Hero1080Url: existing?.Hero1080Url ?? $"/media/{slug}/hero_1080.webp",
+            Is86Available: row.IsAvailable,
+            Sku: row.Sku,
+            Category: row.Category,
+            TaxRateBps: row.TaxRateBps,
+            HsnSacCode: row.HsnSacCode,
+            KitchenStation: row.KitchenStation,
+            ImportBatchId: batchId);
+    }
+
+    private static string GetEffectiveSku(GuestMenuCatalogItem item) =>
+        string.IsNullOrWhiteSpace(item.Sku) ? $"SKU-{item.ItemId.ToString("N")[..6].ToUpperInvariant()}" : item.Sku.Trim();
+
+    private bool TryLoadPersistedCatalog()
+    {
+        if (_persistDirectory is null) return false;
+        var file = Path.Combine(_persistDirectory, "outlet-menu.json");
+        if (!File.Exists(file)) return false;
+
+        try
+        {
+            var json = File.ReadAllText(file);
+            var items = JsonSerializer.Deserialize<List<GuestMenuCatalogItem>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (items is null) return false;
+
+            _catalog.Clear();
+            foreach (var item in items)
+            {
+                _catalog[item.ItemId] = item;
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void PersistCatalogLocked()
+    {
+        if (_persistDirectory is null) return;
+        Directory.CreateDirectory(_persistDirectory);
+        var file = Path.Combine(_persistDirectory, "outlet-menu.json");
+        var tempFile = Path.Combine(_persistDirectory, $"outlet-menu.{Guid.NewGuid():N}.tmp");
+        var snapshot = _catalog.Values.OrderBy(i => i.Category, StringComparer.Ordinal).ThenBy(i => i.Name, StringComparer.Ordinal).ToList();
+        var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
+        File.WriteAllText(tempFile, json, Encoding.UTF8);
+        File.Move(tempFile, file, overwrite: true);
     }
 }

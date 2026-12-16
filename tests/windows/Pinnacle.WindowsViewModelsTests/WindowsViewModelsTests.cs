@@ -60,6 +60,19 @@ public sealed class WindowsViewModelsTests
         Assert.True(ownerVm.CanConfigureDataBoundaryConsent(now));
         Assert.True(ownerVm.CanRevokeDevice(now));
         Assert.True(ownerVm.CanCreateSupportGrant(now));
+        Assert.True(ownerVm.CanBulkManageMenu(now));
+
+        // 1b. OwnerStudio Bulk Menu Upload / Download / Edit / Remove
+        var sampleCsv = "sku,name,price_minor,dietary_tag,category\nSKU-01,Paneer Tikka,34000,VEG,Starters\nSKU-02,Veg Biryani,38000,VEG,Mains";
+        Assert.True(ownerVm.BulkUploadMenuCsv(sampleCsv, now, out int uploaded).Allowed);
+        Assert.Equal(2, uploaded);
+        Assert.Contains("SKU-01,Paneer Tikka,34000", ownerVm.BulkDownloadMenuCsv());
+        Assert.True(ownerVm.BulkEditMenuItems(["SKU-01"], 10m, "Grill", false, now, out int edited).Allowed);
+        Assert.Equal(1, edited);
+        Assert.Equal(37400, ownerVm.CurrentMenuItems.First(i => i.Sku == "SKU-01").PriceMinor);
+        Assert.True(ownerVm.BulkRemoveMenuSkus(["SKU-02"], false, now, out int removed).Allowed);
+        Assert.Equal(1, removed);
+        Assert.Single(ownerVm.CurrentMenuItems);
 
         // 2. ManagerDesk accepts Manager (assigned outlet only) and blocks Cashier/unassigned outlet
         var managerVm = new ManagerDeskViewModel();

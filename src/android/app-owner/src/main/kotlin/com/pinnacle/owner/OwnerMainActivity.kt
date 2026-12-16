@@ -66,9 +66,11 @@ class OwnerMainActivity : FragmentActivity() {
                 }
             }
             val syncMode by controller.syncMode.collectAsState()
-            val devices by controller.devices.collectAsState()
-            val alerts by controller.alerts.collectAsState()
-            var biometricStatus by remember { mutableStateOf("Biometric Step-Up: Locked") }
+                    val devices by controller.devices.collectAsState()
+                    val alerts by controller.alerts.collectAsState()
+                    val bulkMenu by controller.bulkMenu.collectAsState()
+                    var biometricStatus by remember { mutableStateOf("Biometric Step-Up: Locked") }
+                    var menuStatus by remember { mutableStateOf("Bulk Menu: ${bulkMenu.size} item(s) loaded") }
 
             PinnacleTheme {
                 Column(
@@ -114,6 +116,10 @@ class OwnerMainActivity : FragmentActivity() {
                     }
 
                     Text(text = biometricStatus, color = PinnacleColors.ChampagneGold)
+                    Text(
+                        text = "$menuStatus | Live Menu Count: ${bulkMenu.size} (Use Web Menu Studio for Excel CSV)",
+                        color = PinnacleColors.CrispIvory
+                    )
 
                     alerts.forEach { alert ->
                         Surface(

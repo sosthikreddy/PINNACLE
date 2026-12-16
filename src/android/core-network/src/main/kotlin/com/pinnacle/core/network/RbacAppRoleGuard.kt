@@ -75,6 +75,7 @@ object RbacAppRoleGuard {
     const val PERM_SYNC_CONSENT_MANAGE = "sync.consent.manage"
     const val PERM_SUPPORT_GRANT_MANAGE = "support.grant.manage"
     const val PERM_CUSTOMER_PII_REVEAL = "customer.pii.reveal"
+    const val PERM_CATALOG_WRITE = "catalog.write"
 
     private val ownerSensitivePermissions = setOf(
         PERM_DEVICE_REVOKE,

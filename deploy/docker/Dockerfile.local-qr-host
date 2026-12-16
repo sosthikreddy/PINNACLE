@@ -21,7 +21,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 COPY --from=dotnet-build /app/publish ./
 COPY --from=web-build /web/dist ./wwwroot
+RUN mkdir -p /app/data && chown -R app:app /app/data
 ENV ASPNETCORE_URLS=http://+:8080
+ENV PINNACLE_MENU_DATA_DIR=/app/data
 EXPOSE 8080
 USER app
 ENTRYPOINT ["dotnet", "Pinnacle.LocalQrHost.dll"]

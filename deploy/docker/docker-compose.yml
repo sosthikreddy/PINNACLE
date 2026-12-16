@@ -8,6 +8,7 @@ networks:
 
 volumes:
   pinnacle_pgdata:
+  pinnacle_outlet_data:
 
 services:
   postgres:
@@ -86,8 +87,12 @@ services:
       ASPNETCORE_URLS: http://+:8080
       PINNACLE_OUTLET_TENANT_ID: ${PINNACLE_OUTLET_TENANT_ID}
       PINNACLE_OUTLET_ID: ${PINNACLE_OUTLET_ID}
+      PINNACLE_MENU_DATA_DIR: /app/data
+      PINNACLE_OWNER_PIN: ${PINNACLE_OWNER_PIN:-}
     ports:
       - "0.0.0.0:5080:8080"
+    volumes:
+      - pinnacle_outlet_data:/app/data
     networks:
       - pinnacle_edge
     healthcheck:
@@ -122,6 +127,8 @@ services:
         condition: service_healthy
     environment:
       PINNACLE_TLS_SAN: ${PINNACLE_TLS_SAN:-DNS:localhost,IP:127.0.0.1}
+    volumes:
+      - "${PINNACLE_APKS_HOST_DIR:-../android-apks/release-signed}:/usr/share/nginx/html/apks:ro"
     ports:
       - "0.0.0.0:5000:80"
       - "0.0.0.0:8443:443"
