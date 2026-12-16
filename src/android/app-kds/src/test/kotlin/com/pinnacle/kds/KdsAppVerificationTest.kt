@@ -66,5 +66,11 @@ class KdsAppVerificationTest {
         assertEquals(2, board.computeAllDayPrepCounts("HOT_GRILL")["Tikka"])
         assertTrue(board.recallLastBumped())
         assertEquals(5, board.computeAllDayPrepCounts("HOT_GRILL")["Tikka"])
+
+        // Station overload & Expo course pacing release
+        assertTrue(board.isStationOverloaded("HOT_GRILL", maxPendingKots = 2))
+        assertFalse(board.isStationOverloaded("HOT_GRILL", maxPendingKots = 5))
+        board.markTrayReadyForWaiter("k1")
+        assertEquals("READY_FOR_PICKUP", board.tickets.value.first { it.kotId == "k1" }.expoPacingStatus)
     }
 }

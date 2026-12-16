@@ -83,5 +83,12 @@ class CaptainAppVerificationTest {
         assertEquals(0, controller.conflictPrompts.value.size)
         assertEquals(0, controller.bannerState.value.pendingKotCount)
         assertEquals(listOf(1L), deliveredOrder)
+
+        // Expo tray-ready waiter alert flow
+        controller.receiveExpoTrayReadyAlert(orderId.toString(), "T-05", 2, 1700000000000L)
+        assertEquals(1, controller.readyTrays.value.size)
+        assertEquals("T-05", controller.readyTrays.value.first().tableLabel)
+        controller.acknowledgeTrayServed(orderId.toString())
+        assertEquals(0, controller.readyTrays.value.size)
     }
 }

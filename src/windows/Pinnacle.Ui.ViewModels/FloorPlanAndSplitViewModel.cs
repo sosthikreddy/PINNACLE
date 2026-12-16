@@ -42,4 +42,7 @@ public sealed class FloorPlanAndSplitViewModel
         BillSplitAllocator.SplitByLongWeights(grandTotalMinor, weights);
 
     public string CounterDisplayProfileKey => "hero_1080";
+
+    public int ComputeFastItemHoldSeconds(int longestItemPrepSeconds, int fastItemHoldWindowSeconds) =>
+        Math.Max(0, longestItemPrepSeconds - fastItemHoldWindowSeconds);
 }

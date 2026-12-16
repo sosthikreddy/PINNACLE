@@ -85,5 +85,13 @@ class OwnerAppVerificationTest {
         assertEquals(37950L, controller.bulkMenu.value.first { it.sku == "PAN-01" }.priceMinor)
         assertEquals(200, controller.bulkRemoveMenuSkus(setOf("BIR-02")).httpStatus)
         assertEquals(1, controller.bulkMenu.value.size)
+
+        // Owner Mobile Pulse & One-Tap Remote Approvals
+        controller.updateLivePulseSummary(OwnerPulseSummary(250_000L, 0L, 1, 2))
+        assertEquals(250_000L, controller.pulseSummary.value?.todayGrossSalesMinor)
+        controller.enqueuePendingRemoteApproval(PendingRemoteApproval("apr-01", "POST_KOT_VOID", "Cashier", 45_000L, "Dropped dessert"))
+        assertEquals(403, controller.resolveRemoteOverrideOneTap("apr-01", true, stepUpVerified = false).httpStatus)
+        assertEquals(200, controller.resolveRemoteOverrideOneTap("apr-01", true, stepUpVerified = true).httpStatus)
+        assertEquals("APPROVED", controller.remoteApprovals.value.first().status)
     }
 }

@@ -172,7 +172,12 @@ public sealed class GrowthEngagementService
                 var rate = lr.GetInt32(3);
                 var hsn = lr.GetString(4);
                 lines.Add(new GuestBillLineSummary(name, qty, price, rate, hsn));
-                taxInputs.Add(new TaxCalculationLineInput(name, qty, price, rate, false, 0, hsn));
+                var taxRule = new TaxRuleGroup("GST", false, new[]
+                {
+                    new TaxComponentRule("CGST", "CGST", rate / 2),
+                    new TaxComponentRule("SGST", "SGST", rate - (rate / 2))
+                });
+                taxInputs.Add(new TaxCalculationLineInput(name, hsn, qty, price, 0, false, taxRule));
             }
         }
 
@@ -234,7 +239,18 @@ public sealed class GrowthEngagementService
         }
 
         var taxInputs = running.Lines
-            .Select(l => new TaxCalculationLineInput(l.ItemName, l.Quantity, l.UnitPriceMinor, l.TaxRateBps, false, 0, l.HsnSacCode))
+            .Select(l => new TaxCalculationLineInput(
+                l.ItemName,
+                l.HsnSacCode,
+                l.Quantity,
+                l.UnitPriceMinor,
+                0,
+                false,
+                new TaxRuleGroup("GST", false, new[]
+                {
+                    new TaxComponentRule("CGST", "CGST", l.TaxRateBps / 2),
+                    new TaxComponentRule("SGST", "SGST", l.TaxRateBps - (l.TaxRateBps / 2))
+                })))
             .ToList();
 
         var invoice = await invoiceLedger.IssueClosedInvoiceAsync(
@@ -333,17 +349,19 @@ public sealed class GrowthEngagementService
         }
 
         var ebillDoc = new CanonicalEBillDocument(
-            invoice.InvoiceNumber,
+            invoice.InvoiceId,
             req.OutletLegalName,
             req.TaxRegistrationLabel,
             req.FoodSafetyLicenseLabel,
+            invoice.InvoiceNumber,
+            utcNow,
             req.CurrencyCode,
-            running.Lines.Select(l => new EBillLineItem(l.ItemName, l.Quantity, l.UnitPriceMinor * l.Quantity, l.HsnSacCode)).ToList(),
             invoice.SubtotalMinor,
+            invoice.DiscountMinor,
             invoice.TaxTotalMinor,
             invoice.GrandTotalMinor,
-            invoice.InvoiceHash,
-            utcNow);
+            string.Join(",", running.Lines.Select(l => l.HsnSacCode).Distinct()),
+            invoice.InvoiceHash);
 
         var ebill = await ebillService.GenerateOfflineLocalQrEBillAsync(
             req.TenantId, req.OutletId, invoice.InvoiceId, Guid.Empty, Guid.Empty, ebillDoc, utcNow, false, ct);
@@ -385,7 +403,7 @@ public sealed class GrowthEngagementService
         string? maskedPhone = null;
         bool isAnon = false;
         await using (var cCmd = new NpgsqlCommand(
-            "SELECT phone_masked, is_anonymized FROM public.customers WHERE customer_id = @cid AND outlet_id = @oid;",
+            "SELECT masked_phone, is_anonymized FROM public.customers WHERE customer_id = @cid AND outlet_id = @oid;",
             conn))
         {
             cCmd.Parameters.AddWithValue("cid", customerId);

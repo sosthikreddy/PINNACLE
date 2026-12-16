@@ -56,6 +56,15 @@ public sealed record PayrollEmployeeWorkSummary(
     int EarlyOutCount,
     int PunchCount);
 
+public sealed record AttendancePunchDashboardRow(
+    Guid PunchId,
+    Guid EmployeeUserId,
+    string PunchType,
+    DateTimeOffset HubTimestampUtc,
+    int LateMinutes,
+    int EarlyOutMinutes,
+    string? OverrideReason);
+
 public sealed record PayrollExportReport(
     Guid OutletId,
     DateOnly PeriodStart,
@@ -710,6 +719,40 @@ public sealed class AttendanceShiftService
 
         await tx.CommitAsync(ct);
         return new AttendancePunchResult(true, 200, "PUNCH_RECORDED", punchId, hubUtcNow, lateMin, earlyOutMin, "Attendance recorded with authoritative Local Hub UTC timestamp.");
+    }
+
+    public async Task<IReadOnlyList<AttendancePunchDashboardRow>> ListRecentPunchesAsync(
+        Guid outletId,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        var rows = new List<AttendancePunchDashboardRow>();
+        await using var cmd = new NpgsqlCommand(
+            """
+            SELECT punch_id, employee_user_id, punch_type, hub_timestamp_utc, late_minutes, early_out_minutes, override_reason
+            FROM public.attendance_punches
+            WHERE outlet_id = @oid
+            ORDER BY hub_timestamp_utc DESC
+            LIMIT @lim;
+            """,
+            conn);
+        cmd.Parameters.AddWithValue("oid", outletId);
+        cmd.Parameters.AddWithValue("lim", Math.Clamp(limit, 1, 200));
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            rows.Add(new AttendancePunchDashboardRow(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetString(2),
+                r.GetFieldValue<DateTimeOffset>(3),
+                r.GetInt32(4),
+                r.GetInt32(5),
+                r.IsDBNull(6) ? null : r.GetString(6)));
+        }
+        return rows;
     }
 
     private async Task<AttendanceQrDelegationGrant?> LoadActiveDelegationAsync(

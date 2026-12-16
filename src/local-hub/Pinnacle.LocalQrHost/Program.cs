@@ -374,6 +374,9 @@ public static class LocalQrHostAppBuilder
 
     public static void MapPhase1Routes(WebApplication app, string? ownerMenuPin = null) =>
         LocalPosPhase1Endpoints.MapLocalPosPhase1Endpoints(app, ownerMenuPin);
+
+    public static void MapPhase2And3Routes(WebApplication app, string? ownerMenuPin = null) =>
+        LocalPosPhase2And3Endpoints.MapLocalPosPhase2And3Endpoints(app, ownerMenuPin);
 }
 
 public class Program
@@ -433,6 +436,7 @@ public class Program
 
         LocalQrHostAppBuilder.MapGuestQrEndpoints(app, ownerPin);
         LocalQrHostAppBuilder.MapPhase1Routes(app, ownerPin);
+        LocalQrHostAppBuilder.MapPhase2And3Routes(app, ownerPin);
         app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.LocalQrHost", status = "healthy", menuCount = engine.GetPublicMenu().Count }));
         app.Run();
     }

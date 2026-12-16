@@ -17,17 +17,30 @@ import { useState } from "react";
 import {
   formatMoney,
   type OwnerCloudDashboardPayload,
+  type OwnerCloudPulsePayload,
   type SoftwareDownloadsPayload
 } from "../types";
 
 interface Props {
   downloads: SoftwareDownloadsPayload | null;
   cloudDashboard: OwnerCloudDashboardPayload | null;
+  cloudPulse?: OwnerCloudPulsePayload | null;
+  accessToken?: string;
   onRefresh: () => Promise<void>;
 }
 
-export function SoftwareDownloadsView({ downloads, cloudDashboard, onRefresh }: Props) {
+export function SoftwareDownloadsView({ downloads, cloudDashboard, cloudPulse, accessToken, onRefresh }: Props) {
   const [copied, setCopied] = useState(false);
+
+  async function resolveCloudApproval(approvalId: string, approve: boolean) {
+    if (!accessToken) return;
+    await fetch(`/api/v1/owner/cloud/remote-approvals/${approvalId}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ approve })
+    });
+    await onRefresh();
+  }
 
   async function copyLicenseKey(key: string) {
     await navigator.clipboard.writeText(key);
@@ -179,6 +192,37 @@ export function SoftwareDownloadsView({ downloads, cloudDashboard, onRefresh }: 
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {cloudPulse && (cloudPulse.metrics.length > 0 || cloudPulse.approvals.length > 0) && (
+        <div className="glass-card">
+          <span className="eyebrow">Owner Mobile Pulse &amp; One-Tap Remote Approvals</span>
+          <h2 className="section-title">Live Floor Alerts &amp; Override Requests</h2>
+          {cloudPulse.metrics.map((m) => (
+            <div key={m.outletId} className="glass-card" style={{ padding: 12, marginBottom: 10 }}>
+              <strong>{m.outletName}</strong> &bull; Cash Variance:{" "}
+              <code>{formatMoney(m.cashVarianceMinor, cloudDashboard?.tenant.jurisdictionPackId)}</code> &bull; Voids:{" "}
+              <strong>{m.voidCountToday}</strong> &bull; Refunds: <strong>{m.refundCountToday}</strong> &bull; Margin Alerts:{" "}
+              <strong>{m.unacknowledgedMarginAlerts}</strong>
+            </div>
+          ))}
+          {cloudPulse.approvals.map((a) => (
+            <div key={a.approvalId} className="glass-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, padding: 12, marginTop: 8 }}>
+              <div>
+                <strong>{a.requestType}</strong> by {a.requestedByName} ({a.outletName}) &mdash; {a.reason}
+                {a.signedOverrideToken && <div style={{ fontSize: 12 }}>Ticket: <code>{a.signedOverrideToken}</code></div>}
+              </div>
+              {a.status === "PENDING" ? (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className="btn btn-primary" onClick={() => void resolveCloudApproval(a.approvalId, true)}>One-Tap Approve</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void resolveCloudApproval(a.approvalId, false)}>Reject</button>
+                </div>
+              ) : (
+                <span className="pill muted">{a.status}</span>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

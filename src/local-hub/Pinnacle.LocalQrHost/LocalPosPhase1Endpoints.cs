@@ -18,13 +18,17 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
+using Pinnacle.Data.Attendance;
 using Pinnacle.Data.Customers;
+using Pinnacle.Data.EBills;
 using Pinnacle.Data.Hardware;
 using Pinnacle.Data.Inventory;
 using Pinnacle.Data.Khata;
 using Pinnacle.Data.Ledger;
+using Pinnacle.Data.Orders;
 using Pinnacle.Data.Payments;
 using Pinnacle.Data.Pos;
+using Pinnacle.Data.Reporting;
 using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
@@ -41,7 +45,7 @@ public sealed record KotPolicyHttpRequest(int KotResetHourLocal, string? OutletT
 public sealed record InitiatePaymentIntentHttpRequest(Guid InvoiceId, Guid? ShiftId, string ProviderId, long AmountMinor, string? CurrencyCode, bool AwaitWebhook = true);
 public sealed record OfflineUtrFallbackHttpRequest(Guid TerminalTxnId, Guid? ShiftId, string UtrReference, string Reason);
 public sealed record SimulateWebhookHttpRequest(Guid OutletId, Guid TerminalTxnId, string ProviderId, string? MaskedLast4);
-public sealed record LocalOrderCreateKotHttpRequest(Guid? OrderId, string? TableLabel, string Channel, IReadOnlyList<LocalOrderLineSimpleInput> Lines, int DiscountBps = 0);
+public sealed record LocalOrderCreateKotHttpRequest(Guid? OrderId, string? TableLabel, string Channel, IReadOnlyList<LocalOrderLineSimpleInput> Lines, int DiscountBps = 0, string? B2bGstin = null, string? B2bLegalName = null);
 public sealed record LocalOrderLineSimpleInput(string ItemName, long UnitPriceMinor, int Quantity, string KitchenStation, int TaxRateBps = 500, string HsnSacCode = "996331");
 public sealed record UpsertPrinterHttpRequest(Guid? PrinterId, string FriendlyName, string ConnectionType, string IpAddress, int Port, int PaperWidthMm, string PrinterProfile, bool IsEnabled);
 public sealed record UpsertPrinterRouteHttpRequest(string RouteType, string StationOrCounterKey, Guid PrimaryPrinterId, Guid? FallbackPrinterId, int Copies, bool AutoCut);
@@ -67,6 +71,17 @@ public static class LocalPosPhase1Endpoints
         public PrinterStationService Printers { get; }
         public StaffOperatorService Operators { get; }
         public TerminalBlockLeaseService TerminalBlocks { get; }
+        public MenuPricingDepthService MenuPricing { get; }
+        public ProcurementAndPrepService Procurement { get; }
+        public GstAccountingBridgeService GstBridge { get; }
+        public OwnerPulseAndRemoteApprovalService OwnerPulse { get; }
+        public KitchenExpoAndThrottleService ExpoThrottle { get; }
+        public GrowthEngagementService Growth { get; }
+        public DirectOrderingAndPrepaidService DirectAndPrepaid { get; }
+        public AdvancedPosService AdvancedPos { get; }
+        public AttendanceShiftService Attendance { get; }
+        public EBillService EBills { get; }
+        public InMemoryWhatsAppBusinessAdapter WhatsAppProvider { get; }
 
         public OutletPgRegistry(string connectionString, string dataDir)
         {
@@ -89,6 +104,17 @@ public static class LocalPosPhase1Endpoints
             Printers = new PrinterStationService(connectionString);
             Operators = new StaffOperatorService(connectionString, hmacKey);
             TerminalBlocks = new TerminalBlockLeaseService(connectionString);
+            MenuPricing = new MenuPricingDepthService(connectionString);
+            Procurement = new ProcurementAndPrepService(connectionString);
+            GstBridge = new GstAccountingBridgeService(connectionString);
+            OwnerPulse = new OwnerPulseAndRemoteApprovalService(connectionString, hmacKey);
+            ExpoThrottle = new KitchenExpoAndThrottleService(connectionString);
+            Growth = new GrowthEngagementService(connectionString);
+            DirectAndPrepaid = new DirectOrderingAndPrepaidService(connectionString);
+            AdvancedPos = new AdvancedPosService(connectionString, Ledger);
+            Attendance = new AttendanceShiftService(connectionString, hmacKey);
+            EBills = new EBillService(connectionString, hmacKey);
+            WhatsAppProvider = new InMemoryWhatsAppBusinessAdapter();
         }
 
         private static byte[] LoadOrCreateSecret(string path, int bytes)
@@ -457,9 +483,12 @@ public static class LocalPosPhase1Endpoints
 
             var kot = await pg.Pos.FireOrderKotIdempotentAsync(UuidV7.NewGuid(), lic.OutletId, orderId, ct);
 
+            var b2b = string.IsNullOrWhiteSpace(req.B2bGstin)
+                ? null
+                : new B2bGstinDetails(req.B2bGstin.Trim().ToUpperInvariant(), req.B2bLegalName ?? "Corporate Buyer");
             var inv = await pg.Ledger.IssueClosedInvoiceAsync(new IssueInvoiceRequest(
                 lic.TenantId, lic.OutletId, orderId, shiftId, actor!.UserId, actor.TerminalId ?? lic.OutletId,
-                "INV", "IN-GST-DPDP", "INR", taxLines), ct);
+                "INV", "IN-GST-DPDP", "INR", taxLines, b2b), ct);
 
             return Results.Ok(new { orderId, orderNumber = ordNum, shiftId, kot, invoice = inv });
         });
@@ -727,7 +756,7 @@ public static class LocalPosPhase1Endpoints
         });
     }
 
-    private static bool TryPrepare(
+    internal static bool TryPrepare(
         HttpContext ctx,
         LocalLicenseAndSyncEngine licSync,
         string? ownerMenuPin,
@@ -807,7 +836,7 @@ public static class LocalPosPhase1Endpoints
         return false;
     }
 
-    private static async Task<Guid?> ResolveOpenShiftIdAsync(string connStr, Guid outletId, CancellationToken ct)
+    internal static async Task<Guid?> ResolveOpenShiftIdAsync(string connStr, Guid outletId, CancellationToken ct)
     {
         await using var conn = new NpgsqlConnection(connStr);
         await conn.OpenAsync(ct);

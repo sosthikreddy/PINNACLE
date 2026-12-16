@@ -51,6 +51,23 @@ data class BulkMenuItemDraft(
     val isAvailable: Boolean = true
 )
 
+data class OwnerPulseSummary(
+    val todayGrossSalesMinor: Long,
+    val cashVarianceMinor: Long,
+    val postKotVoidCount: Int,
+    val unacknowledgedMarginAlerts: Int
+)
+
+data class PendingRemoteApproval(
+    val approvalId: String,
+    val requestType: String,
+    val requestedByName: String,
+    val requestedAmountMinor: Long,
+    val reason: String,
+    val status: String = "PENDING",
+    val signedOverrideToken: String? = null
+)
+
 class OwnerManagementController {
     val requiresFlagSecure: Boolean = true
     private var activeIdentity: StaffSessionIdentity? = null
@@ -193,6 +210,38 @@ class OwnerManagementController {
         }
         val upperSkus = skus.map { it.trim().uppercase() }.toSet()
         _bulkMenu.value = _bulkMenu.value.filterNot { it.sku.uppercase() in upperSkus }
+        return RoleCheckResult.allow()
+    }
+
+    private val _pulseSummary = MutableStateFlow<OwnerPulseSummary?>(null)
+    val pulseSummary: StateFlow<OwnerPulseSummary?> = _pulseSummary.asStateFlow()
+
+    private val _remoteApprovals = MutableStateFlow<List<PendingRemoteApproval>>(emptyList())
+    val remoteApprovals: StateFlow<List<PendingRemoteApproval>> = _remoteApprovals.asStateFlow()
+
+    fun updateLivePulseSummary(summary: OwnerPulseSummary) {
+        _pulseSummary.value = summary
+    }
+
+    fun enqueuePendingRemoteApproval(item: PendingRemoteApproval) {
+        _remoteApprovals.value = listOf(item) + _remoteApprovals.value
+    }
+
+    fun resolveRemoteOverrideOneTap(
+        approvalId: String,
+        approve: Boolean,
+        stepUpVerified: Boolean
+    ): RoleCheckResult {
+        val actor = activeIdentity ?: return RoleCheckResult.deny(401, "UNAUTHENTICATED", "Sign-in required.")
+        val permGate = RbacAppRoleGuard.authorizeOwnerRpc(actor, RbacAppRoleGuard.PERM_APPROVAL_OVERRIDE)
+        if (!permGate.allowed) return permGate
+        if (!stepUpVerified) return RoleCheckResult.deny(403, "BIOMETRIC_STEP_UP_REQUIRED", "Biometric confirmation required for remote override.")
+
+        _remoteApprovals.value = _remoteApprovals.value.map { req ->
+            if (req.approvalId != approvalId) req
+            else if (approve) req.copy(status = "APPROVED", signedOverrideToken = "APROV-${approvalId.take(10).uppercase()}")
+            else req.copy(status = "REJECTED", signedOverrideToken = null)
+        }
         return RoleCheckResult.allow()
     }
 }

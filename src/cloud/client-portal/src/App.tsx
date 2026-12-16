@@ -22,6 +22,7 @@ import type {
   ClientAuthSession,
   LicenseRequestRecord,
   OwnerCloudDashboardPayload,
+  OwnerCloudPulsePayload,
   PublicPlansCatalog,
   SoftwareDownloadsPayload
 } from "./types";
@@ -49,6 +50,7 @@ export function App() {
   const [licenseReq, setLicenseReq] = useState<LicenseRequestRecord | null>(null);
   const [downloads, setDownloads] = useState<SoftwareDownloadsPayload | null>(null);
   const [cloudDash, setCloudDash] = useState<OwnerCloudDashboardPayload | null>(null);
+  const [cloudPulse, setCloudPulse] = useState<OwnerCloudPulsePayload | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -65,10 +67,11 @@ export function App() {
   async function refreshOwnerWorkspace(active = session) {
     if (!active) return;
     const h = { Authorization: `Bearer ${active.accessToken}` };
-    const [reqResp, dlResp, dashResp] = await Promise.all([
+    const [reqResp, dlResp, dashResp, pulseResp] = await Promise.all([
       fetch("/api/v1/client/license-request", { headers: h }),
       fetch("/api/v1/client/software-downloads", { headers: h }),
-      fetch("/api/v1/owner/cloud/dashboard", { headers: h })
+      fetch("/api/v1/owner/cloud/dashboard", { headers: h }),
+      fetch("/api/v1/owner/cloud/pulse", { headers: h })
     ]);
 
     if (reqResp.status === 401) {
@@ -88,6 +91,9 @@ export function App() {
     }
     if (dashResp.ok) {
       setCloudDash((await dashResp.json()) as OwnerCloudDashboardPayload);
+    }
+    if (pulseResp.ok) {
+      setCloudPulse((await pulseResp.json()) as OwnerCloudPulsePayload);
     }
   }
 
@@ -203,6 +209,8 @@ export function App() {
           <SoftwareDownloadsView
             downloads={downloads}
             cloudDashboard={cloudDash}
+            cloudPulse={cloudPulse}
+            accessToken={session.accessToken}
             onRefresh={() => refreshOwnerWorkspace(session)}
           />
         )}

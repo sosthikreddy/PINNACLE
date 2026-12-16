@@ -23,8 +23,17 @@ import com.pinnacle.core.network.AndroidAppProfile
 import com.pinnacle.core.network.RbacAppRoleGuard
 import com.pinnacle.core.network.RoleCheckResult
 import com.pinnacle.core.network.StaffSessionIdentity
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
+
+data class WaiterTrayReadyNotification(
+    val orderId: String,
+    val tableLabel: String,
+    val courseNumber: Int,
+    val notifiedAtEpochMs: Long
+)
 
 class CaptainOrderController(
     private val outbox: OutboxSyncCoordinator
@@ -43,6 +52,19 @@ class CaptainOrderController(
         private set
     var activeOperatorDisplayName: String = "Captain"
         private set
+
+    private val _readyTrays = MutableStateFlow<List<WaiterTrayReadyNotification>>(emptyList())
+    val readyTrays: StateFlow<List<WaiterTrayReadyNotification>> = _readyTrays.asStateFlow()
+
+    fun receiveExpoTrayReadyAlert(orderId: String, tableLabel: String, courseNumber: Int, nowEpochMs: Long) {
+        if (_readyTrays.value.none { it.orderId == orderId }) {
+            _readyTrays.value = listOf(WaiterTrayReadyNotification(orderId, tableLabel, courseNumber, nowEpochMs)) + _readyTrays.value
+        }
+    }
+
+    fun acknowledgeTrayServed(orderId: String) {
+        _readyTrays.value = _readyTrays.value.filterNot { it.orderId == orderId }
+    }
 
     fun switchOperatorDisplay(fullName: String) {
         if (fullName.isNotBlank()) activeOperatorDisplayName = fullName.trim()

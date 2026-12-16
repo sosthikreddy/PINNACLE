@@ -216,6 +216,19 @@ public sealed class WindowsViewModelsTests
             Guid.NewGuid(), "ORD-101", "T-04", "Tandoor",
             [("Paneer Tikka", 2, ["Spicy"])], TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(10), false, "KOT-014");
         Assert.Equal("KOT-014", kdsCard.KotDisplayNumber);
+
+        // Phase 3 Training Sandbox Banner + Expo Pacing Hold + KDS Overload Threshold
+        posVm.SetTrainingSandboxMode(true);
+        Assert.True(posVm.IsTrainingSandboxActive);
+        Assert.Equal("TRAINING - NOT A TAX INVOICE", posVm.TrainingReceiptWatermark);
+        posVm.SetTrainingSandboxMode(false);
+        Assert.Equal(string.Empty, posVm.TrainingReceiptWatermark);
+
+        var floorVm = new FloorPlanAndSplitViewModel();
+        Assert.Equal(420, floorVm.ComputeFastItemHoldSeconds(600, 180));
+        var wKds = new WindowsKdsViewModel();
+        Assert.True(wKds.IsStationOverloaded(7, 6));
+        Assert.False(wKds.IsStationOverloaded(5, 6));
     }
 
     private static string LocateRepoRoot()

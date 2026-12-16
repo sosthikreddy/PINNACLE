@@ -25,7 +25,7 @@ import {
   type ThemeMode
 } from "./types";
 
-type HubViewMode = "guest" | "studio" | "pos" | "apps";
+type HubViewMode = "guest" | "direct" | "studio" | "pos" | "apps";
 
 const THEME_STORAGE_KEY = "pinnacle_ui_theme";
 
@@ -55,6 +55,7 @@ function detectInitialView(): HubViewMode {
   if (qView === "studio" || path.includes("menu-studio")) return "studio";
   if (qView === "pos" || path.includes("local-pos")) return "pos";
   if (qView === "apps" || path.includes("install-apps")) return "apps";
+  if (qView === "direct" || path.includes("direct-order")) return "direct";
   return "guest";
 }
 
@@ -82,6 +83,13 @@ export function GuestQrApp() {
   const [cartError, setCartError] = useState<string>("");
   const [rating, setRating] = useState<number>(5);
   const [reviewSubmitted, setReviewSubmitted] = useState<boolean>(false);
+  const [runningBill, setRunningBill] = useState<{ orderId: string; orderNumber: string; netPayableMinor: number } | null>(null);
+  const [payAtTableReceipt, setPayAtTableReceipt] = useState<string>("");
+  const [directFulfillment, setDirectFulfillment] = useState<"DELIVERY" | "TAKEAWAY">("DELIVERY");
+  const [directPhone, setDirectPhone] = useState<string>("");
+  const [directAddress, setDirectAddress] = useState<string>("");
+  const [directRider, setDirectRider] = useState<string>("PORTER");
+  const [directMsg, setDirectMsg] = useState<string>("");
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -121,6 +129,13 @@ export function GuestQrApp() {
         if (mJson.table) setTableLabel(mJson.table);
         if (Array.isArray(mJson.items)) setMenuItems(mJson.items);
       }
+      const bResp = await fetch(`/api/guest/${encodeURIComponent(activeToken)}/running-bill`);
+      if (bResp.ok) {
+        const bj = await bResp.json();
+        if (bj.hasActiveBill && bj.bill) {
+          setRunningBill(bj.bill);
+        }
+      }
     } catch {
       // Keep fallback
     }
@@ -130,6 +145,32 @@ export function GuestQrApp() {
     void refreshLicenseStatus();
     if (viewMode === "guest") {
       void refreshLiveGuestMenu();
+    } else if (viewMode === "direct") {
+      void fetch("/api/direct-order/menu")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((items) => {
+          if (Array.isArray(items) && items.length > 0) {
+            setMenuItems(
+              items.map((x: { itemId: string; sku: string; name: string; category: string; effectivePriceMinor: number; taxRateBps: number; hsnSacCode: string; kitchenStation: string }) => ({
+                itemId: x.itemId,
+                sku: x.sku,
+                name: x.name,
+                category: x.category,
+                unitPriceMinor: x.effectivePriceMinor,
+                taxRateBps: x.taxRateBps,
+                hsnSacCode: x.hsnSacCode,
+                dietaryTag: "VEG",
+                allergens: [],
+                kitchenStation: x.kitchenStation,
+                fssaiLicenseRef: "",
+                card400Url: "",
+                hero1080Url: "",
+                is86Available: true
+              }))
+            );
+          }
+        })
+        .catch(() => null);
     }
   }, [viewMode]);
 
@@ -162,6 +203,50 @@ export function GuestQrApp() {
     }
   }
 
+  async function submitDirectCheckout() {
+    setDirectMsg("");
+    const lines = Object.entries(cartQtyByItem)
+      .filter(([, q]) => q > 0)
+      .map(([itemId, quantity]) => ({ itemId, quantity }));
+    if (lines.length === 0) { setCartError("Select at least 1 item to order."); return; }
+    const r = await fetch("/api/direct-order/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fulfillmentMode: directFulfillment,
+        customerPhone: directPhone,
+        deliveryAddress: directFulfillment === "DELIVERY" ? directAddress : null,
+        riderProvider: directRider,
+        lines
+      })
+    });
+    const d = await r.json();
+    if (!r.ok) { setCartError(d.message || d.code || "Checkout failed."); return; }
+    setDirectMsg(`Order ${d.orderNumber} confirmed! Rider (${d.riderProvider}): ${d.externalRiderTaskId ?? d.riderStatus}`);
+    setCartQtyByItem({});
+  }
+
+  async function handlePayAtTable(split5050: boolean) {
+    if (!qrTokenId || !runningBill) return;
+    const total = runningBill.netPayableMinor;
+    const half = Math.floor(total / 2);
+    const tenders = split5050
+      ? [
+          { tenderMode: "UPI_QR_SELF", amountMinor: half, gatewayRef: `UPI-${Date.now()}-A`, maskedLast4: null },
+          { tenderMode: "CARD_SELF", amountMinor: total - half, gatewayRef: `CARD-${Date.now()}-B`, maskedLast4: "4242" }
+        ]
+      : [{ tenderMode: "UPI_QR_SELF", amountMinor: total, gatewayRef: `UPI-${Date.now()}`, maskedLast4: null }];
+    const r = await fetch(`/api/guest/${encodeURIComponent(qrTokenId)}/pay-at-table`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: runningBill.orderId, tenders })
+    });
+    const d = await r.json();
+    if (!r.ok) { setCartError(d.message || d.code || "Pay-at-table failed."); return; }
+    setPayAtTableReceipt(`Settled ${d.invoiceNumber}! Verified E-Bill: ${d.ebillUrl}`);
+    setRunningBill(null);
+  }
+
   const isRevoked = licenseStatus?.licenseStatus === "REVOKED";
   const guestCategories = Array.from(new Set(menuItems.map((m) => m.category || "Mains")));
   const displayedGuestItems = menuItems.filter(
@@ -190,11 +275,13 @@ export function GuestQrApp() {
             <button type="button" className={`pnc-pill ${viewMode === "guest" ? "pnc-pill-active" : ""}`} onClick={() => setViewMode("guest")}>
               Guest QR Menu
             </button>
+            <button type="button" className={`pnc-pill ${viewMode === "direct" ? "pnc-pill-active" : ""}`} onClick={() => setViewMode("direct")}>
+              Direct Web Order
+            </button>
             <button type="button" className={`pnc-pill ${viewMode === "apps" ? "pnc-pill-active" : ""}`} onClick={() => setViewMode("apps")}>
               Apps &amp; Downloads
             </button>
             <a href="/owner-dashboard/" className="pnc-pill">Cloud Owner Portal</a>
-            <a href="/" className="pnc-pill">SaaS Admin</a>
           </nav>
         </div>
 
@@ -216,6 +303,50 @@ export function GuestQrApp() {
           <div className="pnc-toast pnc-toast-danger">
             <strong>LOCAL SYSTEM LOCKED BY PINNACLE ADMIN:</strong>{" "}
             {licenseStatus?.revocationReason || "Your software license has been suspended."}
+          </div>
+        )}
+
+        {viewMode === "direct" && (
+          <div className="pnc-animate-in">
+            <section className="pnc-card">
+              <h2 style={{ marginTop: 0 }}>Commission-Free Direct Ordering &amp; Hyperlocal Rider Delivery</h2>
+              {directMsg && <div className="pnc-toast">{directMsg}</div>}
+              {cartError && <div className="pnc-toast pnc-toast-danger">{cartError}</div>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                <select className="pnc-select" style={{ maxWidth: 160 }} value={directFulfillment} onChange={(e) => setDirectFulfillment(e.target.value as "DELIVERY" | "TAKEAWAY")}>
+                  <option value="DELIVERY">Home Delivery</option>
+                  <option value="TAKEAWAY">Self Pickup</option>
+                </select>
+                <input className="pnc-input" style={{ maxWidth: 180 }} value={directPhone} onChange={(e) => setDirectPhone(e.target.value)} placeholder="Mobile number" />
+                {directFulfillment === "DELIVERY" && (
+                  <>
+                    <input className="pnc-input" style={{ flex: 1, minWidth: 180 }} value={directAddress} onChange={(e) => setDirectAddress(e.target.value)} placeholder="Delivery Address" />
+                    <select className="pnc-select" style={{ maxWidth: 170 }} value={directRider} onChange={(e) => setDirectRider(e.target.value)}>
+                      <option value="PORTER">Porter Rider</option>
+                      <option value="SHADOWFAX">Shadowfax</option>
+                      <option value="ONDC_LOGISTICS">ONDC Logistics</option>
+                      <option value="SELF">Self Delivery</option>
+                    </select>
+                  </>
+                )}
+              </div>
+              {menuItems.filter((i) => i.is86Available).map((item) => {
+                const qty = cartQtyByItem[item.itemId] ?? 0;
+                return (
+                  <div key={item.itemId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--pnc-border)" }}>
+                    <div><strong>{item.name}</strong> &bull; INR {formatMoneyMajor(item.unitPriceMinor)}</div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <button type="button" className="pnc-btn" onClick={() => setCartQtyByItem({ ...cartQtyByItem, [item.itemId]: Math.max(0, qty - 1) })}>-</button>
+                      <strong>{qty}</strong>
+                      <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => setCartQtyByItem({ ...cartQtyByItem, [item.itemId]: qty + 1 })}>+</button>
+                    </div>
+                  </div>
+                );
+              })}
+              <button type="button" className="pnc-btn pnc-btn-accent" style={{ marginTop: 12 }} onClick={() => void submitDirectCheckout()}>
+                Place Zero-Commission Order
+              </button>
+            </section>
           </div>
         )}
 
@@ -286,7 +417,21 @@ export function GuestQrApp() {
             )}
 
             <section className="pnc-card">
-              <h3 style={{ marginTop: 0 }}>E-Bill &amp; Zero-Gated Google Feedback</h3>
+              <h3 style={{ marginTop: 0 }}>QR Pay-at-Table Self-Checkout &amp; Zero-Gated Feedback</h3>
+              {payAtTableReceipt && <div className="pnc-toast" style={{ marginBottom: 10 }}>{payAtTableReceipt}</div>}
+              {runningBill && (
+                <div className="pnc-kpi" style={{ padding: 12, marginBottom: 12 }}>
+                  <div><strong>Running Table Bill ({runningBill.orderNumber})</strong> &bull; INR {formatMoneyMajor(runningBill.netPayableMinor)}</div>
+                  <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                    <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void handlePayAtTable(false)}>
+                      Pay Full via UPI
+                    </button>
+                    <button type="button" className="pnc-btn" onClick={() => void handlePayAtTable(true)}>
+                      Split 50/50 (UPI + Card)
+                    </button>
+                  </div>
+                </div>
+              )}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button key={star} type="button" className={`pnc-btn ${rating === star ? "pnc-btn-accent" : ""}`} onClick={() => setRating(star)}>

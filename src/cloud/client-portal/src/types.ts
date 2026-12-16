@@ -148,6 +148,29 @@ export interface OwnerCloudDashboardPayload {
   }>;
 }
 
+export interface OwnerCloudPulsePayload {
+  metrics: Array<{
+    outletId: string;
+    outletName: string;
+    cashVarianceMinor: number;
+    voidCountToday: number;
+    refundCountToday: number;
+    unacknowledgedMarginAlerts: number;
+    overloadedKitchenStations: number;
+  }>;
+  approvals: Array<{
+    approvalId: string;
+    outletId: string;
+    outletName: string;
+    requestType: string;
+    requestedByName: string;
+    requestedAmountMinor: number;
+    reason: string;
+    status: string;
+    signedOverrideToken?: string | null;
+  }>;
+}
+
 export function formatMoney(minor: number, pack = "IN-GST-DPDP"): string {
   const major = (minor / 100).toFixed(2);
   if (pack.startsWith("US")) return `$${major}`;

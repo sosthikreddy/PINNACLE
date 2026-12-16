@@ -76,12 +76,14 @@ object RbacAppRoleGuard {
     const val PERM_SUPPORT_GRANT_MANAGE = "support.grant.manage"
     const val PERM_CUSTOMER_PII_REVEAL = "customer.pii.reveal"
     const val PERM_CATALOG_WRITE = "catalog.write"
+    const val PERM_APPROVAL_OVERRIDE = "approval.override.issue"
 
     private val ownerSensitivePermissions = setOf(
         PERM_DEVICE_REVOKE,
         PERM_SYNC_CONSENT_MANAGE,
         PERM_SUPPORT_GRANT_MANAGE,
-        PERM_CUSTOMER_PII_REVEAL
+        PERM_CUSTOMER_PII_REVEAL,
+        PERM_APPROVAL_OVERRIDE
     )
 
     fun authorizeAppEntry(

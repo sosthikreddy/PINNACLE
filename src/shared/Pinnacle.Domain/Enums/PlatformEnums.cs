@@ -81,6 +81,9 @@ public static class PlatformModuleFlags
     {
         PosCore, Kds, MenuMedia, InventoryBom, Khata, LoyaltyCrm, EBill,
         FeedbackGoogle, QrOrdering, StaffAttendance, AdvancedAnalytics,
-        AggregatorGateway, MultiOutletSync, Commissary, LocalAi
+        AggregatorGateway, MultiOutletSync, Commissary, LocalAi,
+        PaymentsDynamicQrEdc, PettyCashVouchers, LanMultiTerminalFailover, StaffPinNfcSwitch,
+        MenuPricingDepth, VendorsPoGrn, PrepSubRecipes, InterOutletTransfers, GstAccountingExports, OwnerRemoteApprovals,
+        KdsExpoThrottling, QrPayAtTable, WhatsappAutomation, DirectOrderingLogistics, WaitlistDepositReservations, GiftCardsMealPacks, StaffTrainingSandbox
     };
 }

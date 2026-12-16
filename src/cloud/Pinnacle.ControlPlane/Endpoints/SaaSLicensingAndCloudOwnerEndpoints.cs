@@ -41,6 +41,9 @@ public sealed record RevokeLicenseRequest(string? Reason);
 public sealed record CreateOwnerAccountRequest(string Username, string Password, string? DisplayName);
 public sealed record OwnerCloudLoginRequest(string Username, string Password);
 public sealed record LicenseLeaseCheckRequest(Guid OutletId, string? AppVersion);
+public sealed record CloudPulseMetricPushRequest(Guid OutletId, long CashVarianceMinor, int VoidCountToday, int RefundCountToday, int UnacknowledgedMarginAlerts, int OverloadedKitchenStations, IReadOnlyList<CloudRemoteApprovalPushItem>? PendingApprovals);
+public sealed record CloudRemoteApprovalPushItem(Guid ApprovalId, Guid OutletId, string RequestType, string PermissionCode, string RequestedByName, long RequestedAmountMinor, int RequestedDiscountBps, string Reason, DateTimeOffset ExpiresAtUtc);
+public sealed record CloudResolveRemoteApprovalRequest(bool Approve);
 
 public sealed record SyncedOrderItemInput(
     string LocalOrderRef,
@@ -647,6 +650,206 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 outlets,
                 recentSyncedOrders = recentOrders
             });
+        }).RequireAuthorization("TenantOwner");
+
+        // Phase 2 (#12) Cloud Owner Live Pulse Sync & One-Tap Remote Approvals (Strict Tenant RLS)
+        app.MapPost("/api/v1/owner/cloud/pulse-sync", async (
+            CloudPulseMetricPushRequest req,
+            ClaimsPrincipal user,
+            TenantDbSessionFactory db,
+            CancellationToken ct) =>
+        {
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+
+            await using (var up = new NpgsqlCommand(
+                """
+                INSERT INTO public.cloud_owner_pulse_metrics (
+                    outlet_id, tenant_id, cash_variance_minor, void_count_today, refund_count_today,
+                    unacknowledged_margin_alerts, overloaded_kitchen_stations, updated_at_utc)
+                VALUES (@oid, @tid, @cv, @vc, @rc, @ma, @ks, NOW())
+                ON CONFLICT (outlet_id) DO UPDATE SET
+                    cash_variance_minor = EXCLUDED.cash_variance_minor,
+                    void_count_today = EXCLUDED.void_count_today,
+                    refund_count_today = EXCLUDED.refund_count_today,
+                    unacknowledged_margin_alerts = EXCLUDED.unacknowledged_margin_alerts,
+                    overloaded_kitchen_stations = EXCLUDED.overloaded_kitchen_stations,
+                    updated_at_utc = NOW();
+                """,
+                session.Connection, session.Transaction))
+            {
+                up.Parameters.AddWithValue("oid", req.OutletId);
+                up.Parameters.AddWithValue("tid", tenantId);
+                up.Parameters.AddWithValue("cv", req.CashVarianceMinor);
+                up.Parameters.AddWithValue("vc", req.VoidCountToday);
+                up.Parameters.AddWithValue("rc", req.RefundCountToday);
+                up.Parameters.AddWithValue("ma", req.UnacknowledgedMarginAlerts);
+                up.Parameters.AddWithValue("ks", req.OverloadedKitchenStations);
+                await up.ExecuteNonQueryAsync(ct);
+            }
+
+            if (req.PendingApprovals is { Count: > 0 })
+            {
+                foreach (var a in req.PendingApprovals)
+                {
+                    await using var ins = new NpgsqlCommand(
+                        """
+                        INSERT INTO public.cloud_remote_approval_queue (
+                            approval_id, tenant_id, outlet_id, request_type, permission_code,
+                            requested_by_name, requested_amount_minor, requested_discount_bps, reason, status, expires_at_utc)
+                        VALUES (@aid, @tid, @oid, @rt, @pc, @rbn, @amt, @disc, @rsn, 'PENDING', @exp)
+                        ON CONFLICT (approval_id) DO NOTHING;
+                        """,
+                        session.Connection, session.Transaction);
+                    ins.Parameters.AddWithValue("aid", a.ApprovalId);
+                    ins.Parameters.AddWithValue("tid", tenantId);
+                    ins.Parameters.AddWithValue("oid", a.OutletId);
+                    ins.Parameters.AddWithValue("rt", a.RequestType);
+                    ins.Parameters.AddWithValue("pc", a.PermissionCode);
+                    ins.Parameters.AddWithValue("rbn", a.RequestedByName);
+                    ins.Parameters.AddWithValue("amt", a.RequestedAmountMinor);
+                    ins.Parameters.AddWithValue("disc", a.RequestedDiscountBps);
+                    ins.Parameters.AddWithValue("rsn", a.Reason);
+                    ins.Parameters.AddWithValue("exp", a.ExpiresAtUtc.UtcDateTime);
+                    await ins.ExecuteNonQueryAsync(ct);
+                }
+            }
+
+            await session.CommitAsync(ct);
+            return Results.Ok(new { synced = true });
+        }).RequireAuthorization("TenantOwner");
+
+        app.MapGet("/api/v1/owner/cloud/pulse", async (
+            ClaimsPrincipal user,
+            TenantDbSessionFactory db,
+            CancellationToken ct) =>
+        {
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+
+            var metrics = new List<object>();
+            await using (var mCmd = new NpgsqlCommand(
+                """
+                SELECT m.outlet_id, COALESCE(o.display_name, 'Outlet'), m.cash_variance_minor,
+                       m.void_count_today, m.refund_count_today, m.unacknowledged_margin_alerts,
+                       m.overloaded_kitchen_stations, m.updated_at_utc
+                FROM public.cloud_owner_pulse_metrics m
+                LEFT JOIN public.outlets o ON o.outlet_id = m.outlet_id
+                WHERE m.tenant_id = @tid
+                ORDER BY m.updated_at_utc DESC;
+                """,
+                session.Connection, session.Transaction))
+            {
+                mCmd.Parameters.AddWithValue("tid", tenantId);
+                await using var r = await mCmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    metrics.Add(new
+                    {
+                        outletId = r.GetGuid(0),
+                        outletName = r.GetString(1),
+                        cashVarianceMinor = r.GetInt64(2),
+                        voidCountToday = r.GetInt32(3),
+                        refundCountToday = r.GetInt32(4),
+                        unacknowledgedMarginAlerts = r.GetInt32(5),
+                        overloadedKitchenStations = r.GetInt32(6),
+                        updatedAtUtc = r.GetDateTime(7)
+                    });
+                }
+            }
+
+            var approvals = new List<object>();
+            await using (var aCmd = new NpgsqlCommand(
+                """
+                SELECT a.approval_id, a.outlet_id, COALESCE(o.display_name, 'Outlet'), a.request_type,
+                       a.permission_code, a.requested_by_name, a.requested_amount_minor, a.requested_discount_bps,
+                       a.reason, a.status, a.signed_override_token, a.expires_at_utc, a.created_at_utc
+                FROM public.cloud_remote_approval_queue a
+                LEFT JOIN public.outlets o ON o.outlet_id = a.outlet_id
+                WHERE a.tenant_id = @tid
+                ORDER BY a.created_at_utc DESC LIMIT 40;
+                """,
+                session.Connection, session.Transaction))
+            {
+                aCmd.Parameters.AddWithValue("tid", tenantId);
+                await using var r = await aCmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    approvals.Add(new
+                    {
+                        approvalId = r.GetGuid(0),
+                        outletId = r.GetGuid(1),
+                        outletName = r.GetString(2),
+                        requestType = r.GetString(3),
+                        permissionCode = r.GetString(4),
+                        requestedByName = r.GetString(5),
+                        requestedAmountMinor = r.GetInt64(6),
+                        requestedDiscountBps = r.GetInt32(7),
+                        reason = r.GetString(8),
+                        status = r.GetString(9),
+                        signedOverrideToken = r.IsDBNull(10) ? null : r.GetString(10),
+                        expiresAtUtc = r.GetDateTime(11),
+                        createdAtUtc = r.GetDateTime(12)
+                    });
+                }
+            }
+
+            return Results.Ok(new { metrics, approvals });
+        }).RequireAuthorization("TenantOwner");
+
+        app.MapPost("/api/v1/owner/cloud/remote-approvals/{approvalId:guid}/resolve", async (
+            Guid approvalId,
+            CloudResolveRemoteApprovalRequest req,
+            ClaimsPrincipal user,
+            TenantDbSessionFactory db,
+            Ed25519KeyPair keys,
+            CancellationToken ct) =>
+        {
+            var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+
+            Guid outletId;
+            string permCode, curStatus;
+            await using (var sel = new NpgsqlCommand(
+                "SELECT outlet_id, permission_code, status FROM public.cloud_remote_approval_queue WHERE tenant_id = @tid AND approval_id = @aid FOR UPDATE;",
+                session.Connection, session.Transaction))
+            {
+                sel.Parameters.AddWithValue("tid", tenantId);
+                sel.Parameters.AddWithValue("aid", approvalId);
+                await using var r = await sel.ExecuteReaderAsync(ct);
+                if (!await r.ReadAsync(ct)) return Results.NotFound(new { error = "APPROVAL_NOT_FOUND" });
+                outletId = r.GetGuid(0);
+                permCode = r.GetString(1);
+                curStatus = r.GetString(2);
+            }
+
+            if (!string.Equals(curStatus, "PENDING", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Conflict(new { error = "ALREADY_RESOLVED", status = curStatus });
+            }
+
+            var nextStatus = req.Approve ? "APPROVED" : "REJECTED";
+            string? signedToken = null;
+            if (req.Approve)
+            {
+                var tokenId = $"CLDOV-{approvalId:N}"[..20];
+                var msg = Encoding.UTF8.GetBytes($"{tokenId}|{tenantId:D}|{outletId:D}|{permCode}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
+                var sig = Ed25519LicenseAuthority.SignBytes(msg, keys.PrivateKey32);
+                signedToken = $"{tokenId}.{Convert.ToHexString(sig)[..24]}";
+            }
+
+            await using (var upd = new NpgsqlCommand(
+                "UPDATE public.cloud_remote_approval_queue SET status = @st, signed_override_token = @tok, resolved_at_utc = NOW() WHERE approval_id = @aid;",
+                session.Connection, session.Transaction))
+            {
+                upd.Parameters.AddWithValue("st", nextStatus);
+                upd.Parameters.AddWithValue("tok", (object?)signedToken ?? DBNull.Value);
+                upd.Parameters.AddWithValue("aid", approvalId);
+                await upd.ExecuteNonQueryAsync(ct);
+            }
+
+            await session.CommitAsync(ct);
+            return Results.Ok(new { approvalId, status = nextStatus, signedOverrideToken = signedToken });
         }).RequireAuthorization("TenantOwner");
     }
 

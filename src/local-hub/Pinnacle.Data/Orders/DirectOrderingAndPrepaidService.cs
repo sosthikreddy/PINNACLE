@@ -148,27 +148,34 @@ public sealed class DirectOrderingAndPrepaidService
         var list = new List<DirectStorefrontItem>();
         await using var cmd = new NpgsqlCommand(
             """
-            SELECT m.item_id, m.sku, m.name, m.category,
-                   COALESCE(cp.channel_price_minor, m.base_price_minor) AS effective_price,
-                   m.tax_rate_bps, m.hsn_sac_code, m.kitchen_station_id
+            SELECT m.item_id, m.sku, m.name_guest_lang, COALESCE(c.name_guest_lang, 'Mains'),
+                   COALESCE(cp.price_minor, m.base_price_minor) AS effective_price,
+                   m.tax_group_id, m.hsn_sac_code, m.kitchen_station_id
             FROM public.menu_items m
+            LEFT JOIN public.menu_categories c ON c.category_id = m.category_id
             LEFT JOIN public.menu_channel_prices cp
-                   ON cp.item_id = m.item_id AND cp.outlet_id = m.outlet_id AND cp.channel_id = 'DIRECT_WEB'
-            WHERE m.outlet_id = @oid AND m.is_available = TRUE
-            ORDER BY m.category, m.name;
+                   ON cp.item_id = m.item_id AND cp.outlet_id = m.outlet_id AND cp.channel_code = 'DIRECT_WEB'
+            WHERE m.outlet_id = @oid
+              AND m.is_available = TRUE
+              AND COALESCE(cp.is_available, TRUE) = TRUE
+            ORDER BY 4, m.name_guest_lang;
             """,
             conn);
         cmd.Parameters.AddWithValue("oid", outletId);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
+            var taxGroup = r.GetString(5);
+            var taxBps = taxGroup.Contains("18", StringComparison.Ordinal) ? 1800
+                : taxGroup.Contains("12", StringComparison.Ordinal) ? 1200
+                : 500;
             list.Add(new DirectStorefrontItem(
                 r.GetGuid(0),
                 r.GetString(1),
                 r.GetString(2),
                 r.GetString(3),
                 r.GetInt64(4),
-                r.GetInt32(5),
+                taxBps,
                 r.GetString(6),
                 r.GetString(7)));
         }
@@ -216,7 +223,12 @@ public sealed class DirectOrderingAndPrepaidService
             {
                 throw new InvalidOperationException($"ITEM_AUTO_86_UNAVAILABLE: Item {l.ItemId} is unavailable or out of stock.");
             }
-            var calc = JurisdictionTaxEngine.ComputeLine(new TaxCalculationLineInput(item.Name, l.Quantity, item.EffectivePriceMinor, item.TaxRateBps, false, 0, item.HsnSacCode));
+            var taxRule = new TaxRuleGroup("GST", false, new[]
+            {
+                new TaxComponentRule("CGST", "CGST", item.TaxRateBps / 2),
+                new TaxComponentRule("SGST", "SGST", item.TaxRateBps - (item.TaxRateBps / 2))
+            });
+            var calc = JurisdictionTaxEngine.ComputeLine(new TaxCalculationLineInput(item.Name, item.HsnSacCode, l.Quantity, item.EffectivePriceMinor, 0, false, taxRule));
             computed.Add((item, l.Quantity, calc.TaxableMinor, calc.TaxTotalMinor, calc.LineGrossTotalMinor));
         }
 
@@ -228,7 +240,9 @@ public sealed class DirectOrderingAndPrepaidService
         var orderNumber = $"DIR-{DateTimeOffset.UtcNow:yyyyMMdd}-{posOrderId.ToString("N")[..6].ToUpperInvariant()}";
 
         var maskedPhone = PiiMasker.MaskPhone(req.CustomerPhone);
-        var maskedAddr = string.IsNullOrWhiteSpace(req.DeliveryAddress) ? null : PiiMasker.ScrubSensitiveText(req.DeliveryAddress);
+        var maskedAddr = string.IsNullOrWhiteSpace(req.DeliveryAddress)
+            ? null
+            : PiiMasker.MaskName(req.DeliveryAddress);
         var providerKey = string.IsNullOrWhiteSpace(req.RiderProvider) ? "SELF" : req.RiderProvider.ToUpperInvariant();
         string? riderTaskId = null;
         var riderStatus = "PENDING_ASSIGNMENT";
@@ -629,13 +643,18 @@ public sealed class DirectOrderingAndPrepaidService
 
         long sub = 0;
         long tax = 0;
-        var escLines = new List<ReceiptPrintLine>();
+        var escLines = new List<PrintLineItem>();
         foreach (var l in lines)
         {
-            var calc = JurisdictionTaxEngine.ComputeLine(new TaxCalculationLineInput(l.ItemName, l.Quantity, l.UnitPriceMinor, l.TaxRateBps, false, 0, "996331"));
+            var taxRule = new TaxRuleGroup("GST", false, new[]
+            {
+                new TaxComponentRule("CGST", "CGST", l.TaxRateBps / 2),
+                new TaxComponentRule("SGST", "SGST", l.TaxRateBps - (l.TaxRateBps / 2))
+            });
+            var calc = JurisdictionTaxEngine.ComputeLine(new TaxCalculationLineInput(l.ItemName, "996331", l.Quantity, l.UnitPriceMinor, 0, false, taxRule));
             sub += calc.TaxableMinor;
             tax += calc.TaxTotalMinor;
-            escLines.Add(new ReceiptPrintLine(l.Quantity, l.ItemName, l.ItemName, $"{calc.LineGrossTotalMinor / 100m:F2}", Array.Empty<string>()));
+            escLines.Add(new PrintLineItem(l.ItemName, l.ItemName, l.Quantity, $"{calc.LineGrossTotalMinor / 100m:F2}", Array.Empty<string>()));
         }
 
         var grand = sub + tax;
@@ -674,11 +693,12 @@ public sealed class DirectOrderingAndPrepaidService
         }
 
         var escBytes = EscPosCommandBuilder.BuildReceipt(new ReceiptPrintDocument(
+            sbId,
             banner,
-            "EN",
             "TRAINING SANDBOX",
             "NON-FISCAL TRAINING DRILL",
             $"TRAIN-{nextKot:D4}",
+            "EN",
             escLines,
             $"{sub / 100m:F2}",
             $"{tax / 100m:F2}",

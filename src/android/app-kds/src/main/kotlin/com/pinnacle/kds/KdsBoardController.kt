@@ -45,7 +45,9 @@ data class KdsTicketUiCard(
     val slaTargetSeconds: Int,
     val isRush: Boolean,
     val isBumped: Boolean = false,
-    val kotDisplayNumber: String = ""
+    val kotDisplayNumber: String = "",
+    val expoPacingStatus: String = "RELEASED_TO_FIRE",
+    val holdSecondsRemaining: Int = 0
 ) {
     fun slaBadge(): AccessibleSlaStatus = AccessibleSlaFormatter.format(elapsedSeconds, slaTargetSeconds)
 }
@@ -91,5 +93,20 @@ class KdsBoardController {
                 totals[line.kitchenItemName] = (totals[line.kitchenItemName] ?: 0) + line.quantity
             }
         return totals
+    }
+
+    fun isStationOverloaded(stationId: String, maxPendingKots: Int = 6): Boolean =
+        _tickets.value.count { !it.isBumped && it.stationId.equals(stationId, ignoreCase = true) } > maxPendingKots
+
+    fun releaseHeldCourseOnExpo(kotId: String) {
+        _tickets.value = _tickets.value.map {
+            if (it.kotId == kotId) it.copy(expoPacingStatus = "RELEASED_TO_FIRE", holdSecondsRemaining = 0) else it
+        }
+    }
+
+    fun markTrayReadyForWaiter(kotId: String) {
+        _tickets.value = _tickets.value.map {
+            if (it.kotId == kotId) it.copy(expoPacingStatus = "READY_FOR_PICKUP", holdSecondsRemaining = 0) else it
+        }
     }
 }

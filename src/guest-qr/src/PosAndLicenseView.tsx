@@ -14,7 +14,9 @@
  */
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { PosBackOfficePanel } from "./PosBackOfficePanel";
 import { PosDayEndKhataPanel } from "./PosDayEndKhataPanel";
+import { PosFloorWaitlistSandboxPanel } from "./PosFloorWaitlistSandboxPanel";
 import { PosPrintersPanel } from "./PosPrintersPanel";
 import { PosStockCountPanel } from "./PosStockCountPanel";
 import {
@@ -29,7 +31,7 @@ import {
 } from "./types";
 
 const PIN_STORAGE_KEY = "pinnacle_owner_menu_pin";
-type PosSubTab = "register" | "printers" | "dayend" | "stock" | "license";
+type PosSubTab = "register" | "printers" | "dayend" | "stock" | "backoffice" | "operations" | "license";
 
 interface Props {
   license: LocalLicenseStatus | null;
@@ -71,6 +73,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
   const [utrInput, setUtrInput] = useState("");
   const [utrReason, setUtrReason] = useState("");
   const [terminalBlockInfo, setTerminalBlockInfo] = useState<string>("");
+  const [b2bGstin, setB2bGstin] = useState("");
+  const [b2bLegalName, setB2bLegalName] = useState("");
 
   async function loadPosMenu(activePin = ownerPin) {
     try {
@@ -246,6 +250,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
             tableLabel: isQuickCounter ? "Counter-Token" : tableLabel,
             channel: isQuickCounter ? "QSR" : "DINE_IN",
             discountBps,
+            b2bGstin: b2bGstin.trim() || null,
+            b2bLegalName: b2bLegalName.trim() || null,
             lines: selectedItems.map(({ line, item }) => ({
               itemName: item!.name,
               unitPriceMinor: item!.unitPriceMinor,
@@ -483,6 +489,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
           <button type="button" className={`pnc-pill ${subTab === "printers" ? "pnc-pill-active" : ""}`} onClick={() => setSubTab("printers")}>Printers &amp; KOT Stations</button>
           <button type="button" className={`pnc-pill ${subTab === "dayend" ? "pnc-pill-active" : ""}`} onClick={() => setSubTab("dayend")}>Day-End, Petty Cash &amp; Khata</button>
           <button type="button" className={`pnc-pill ${subTab === "stock" ? "pnc-pill-active" : ""}`} onClick={() => setSubTab("stock")}>Physical Stock &amp; AvT</button>
+          <button type="button" className={`pnc-pill ${subTab === "backoffice" ? "pnc-pill-active" : ""}`} onClick={() => setSubTab("backoffice")}>BOH, GST &amp; Pricing</button>
+          <button type="button" className={`pnc-pill ${subTab === "operations" ? "pnc-pill-active" : ""}`} onClick={() => setSubTab("operations")}>Floor, Attendance &amp; Growth</button>
           <button type="button" className={`pnc-pill ${subTab === "license" ? "pnc-pill-active" : ""}`} onClick={() => setSubTab("license")}>License, LAN &amp; Outbox</button>
         </div>
       </section>
@@ -490,6 +498,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
       {subTab === "printers" && <PosPrintersPanel ownerPin={ownerPin} operatorToken={operatorSession?.operatorToken} />}
       {subTab === "dayend" && <PosDayEndKhataPanel ownerPin={ownerPin} operatorToken={operatorSession?.operatorToken} />}
       {subTab === "stock" && <PosStockCountPanel ownerPin={ownerPin} operatorToken={operatorSession?.operatorToken} />}
+      {subTab === "backoffice" && <PosBackOfficePanel ownerPin={ownerPin} operatorToken={operatorSession?.operatorToken} menuItems={menuItems} />}
+      {subTab === "operations" && <PosFloorWaitlistSandboxPanel ownerPin={ownerPin} operatorToken={operatorSession?.operatorToken} menuItems={menuItems} />}
 
       {subTab === "license" && (
         <>
@@ -615,6 +625,10 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
+            )}
+            <input className="pnc-input" style={{ maxWidth: 155 }} placeholder="B2B GSTIN (optional)" value={b2bGstin} onChange={(e) => setB2bGstin(e.target.value)} />
+            {b2bGstin && (
+              <input className="pnc-input" style={{ maxWidth: 155 }} placeholder="Company Name" value={b2bLegalName} onChange={(e) => setB2bLegalName(e.target.value)} />
             )}
           </div>
         </div>

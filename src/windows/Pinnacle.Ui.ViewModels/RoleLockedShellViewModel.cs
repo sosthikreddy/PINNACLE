@@ -206,6 +206,11 @@ public sealed class PosTerminalViewModel : RoleLockedShellViewModel
 
     public bool HasAdminAccess => false; // Cashier POS Terminal strictly omits Admin screens
 
+    public bool IsTrainingSandboxActive { get; private set; }
+    public string TrainingReceiptWatermark => IsTrainingSandboxActive ? "TRAINING - NOT A TAX INVOICE" : string.Empty;
+
+    public void SetTrainingSandboxMode(bool enabled) => IsTrainingSandboxActive = enabled;
+
     public bool CanDisplayDelegatedAttendanceQr(DateTimeOffset nowUtc) =>
         CheckPermission(Permissions.AttendanceQrGenerateDelegated, nowUtc).Allowed;
 
@@ -241,7 +246,9 @@ public sealed record KdsTicketCard(
     TimeSpan Elapsed,
     TimeSpan SlaTarget,
     bool IsRush,
-    string? KotDisplayNumber = null)
+    string? KotDisplayNumber = null,
+    string ExpoPacingStatus = "RELEASED_TO_FIRE",
+    int HoldSecondsRemaining = 0)
 {
     public AccessibleStatusBadge SlaBadge => AccessibleSlaFormatter.FormatPrepSla(Elapsed, SlaTarget);
 }
@@ -259,4 +266,7 @@ public sealed class WindowsKdsViewModel : RoleLockedShellViewModel
 
     public bool CanToggle86Availability(DateTimeOffset nowUtc) =>
         CheckPermission(Permissions.CatalogToggle86, nowUtc).Allowed;
+
+    public bool IsStationOverloaded(int activePendingKots, int maxPendingThreshold) =>
+        activePendingKots > maxPendingThreshold;
 }
