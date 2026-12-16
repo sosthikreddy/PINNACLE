@@ -13,7 +13,7 @@
  * criminal law.
  */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { SoftwareReleaseCatalogItem, TenantMetadata } from "./types";
 
 interface Props {
@@ -23,8 +23,26 @@ interface Props {
   onRefresh: () => Promise<void>;
 }
 
+const CONTROLLABLE_MODULES: Array<{ id: string; label: string }> = [
+  { id: "pos_core", label: "Core POS Billing" },
+  { id: "kds", label: "Kitchen Display (KDS)" },
+  { id: "menu_media", label: "Menu Studio" },
+  { id: "qr_ordering", label: "Table QR Ordering" },
+  { id: "ebill", label: "E-Bill Engine" },
+  { id: "inventory_bom", label: "Stock & BOM" },
+  { id: "khata", label: "Khata Credit" },
+  { id: "payments_dynamic_qr_edc", label: "Dynamic UPI & EDC" },
+  { id: "petty_cash_vouchers", label: "Petty Cash Payouts" },
+  { id: "lan_multi_terminal_failover", label: "LAN Multi-Terminal" },
+  { id: "staff_pin_nfc_switch", label: "PIN/NFC Staff Switch" },
+  { id: "staff_attendance", label: "Attendance" },
+  { id: "aggregator_gateway", label: "Aggregators" }
+];
+
 export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefresh }: Props) {
   const [editing, setEditing] = useState<Record<string, SoftwareReleaseCatalogItem>>({});
+  const [editingModsFor, setEditingModsFor] = useState<string | null>(null);
+  const [draftModules, setDraftModules] = useState<Record<string, string[]>>({});
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
@@ -65,6 +83,25 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
       });
       if (!resp.ok) throw new Error("Tenant update failed.");
       setMsg(`${tenant.brandName} status updated.`);
+      await onRefresh();
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : String(ex));
+    }
+  }
+
+  async function saveTenantModules(tenant: TenantMetadata) {
+    setErr("");
+    setMsg("");
+    const selected = draftModules[tenant.tenantId] ?? tenant.enabledModules ?? ["pos_core"];
+    try {
+      const resp = await fetch(`/api/v1/admin/tenants/${tenant.tenantId}/modules`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ enabledModules: selected })
+      });
+      if (!resp.ok) throw new Error("Failed updating tenant feature toggles.");
+      setMsg(`Updated ${selected.length} feature toggles for ${tenant.brandName}.`);
+      setEditingModsFor(null);
       await onRefresh();
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : String(ex));
@@ -154,25 +191,77 @@ export function ReleasesAndTenantsView({ adminToken, releases, tenants, onRefres
             </thead>
             <tbody>
               {tenants.map((t) => (
-                <tr key={t.tenantId}>
-                  <td><strong>{t.brandName}</strong><br /><span className="subtitle" style={{ fontSize: 12 }}>{t.tenantId}</span></td>
-                  <td><code>{t.posProfile || "FULL_DINE_IN_TABLE"}</code></td>
-                  <td>{t.jurisdictionPackId} ({t.countryCode})</td>
-                  <td>
-                    <span className={`pill ${t.licenseStatus === "REVOKED" ? "error" : "ok"}`}>
-                      {t.licenseStatus || "ACTIVE"}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className={`btn ${t.licenseStatus === "REVOKED" ? "btn-primary" : "btn-danger"}`}
-                      onClick={() => void toggleTenantRevoke(t)}
-                    >
-                      {t.licenseStatus === "REVOKED" ? "Restore" : "Revoke"}
-                    </button>
-                  </td>
-                </tr>
+                <Fragment key={t.tenantId}>
+                  <tr>
+                    <td><strong>{t.brandName}</strong><br /><span className="subtitle" style={{ fontSize: 12 }}>{t.tenantId}</span></td>
+                    <td><code>{t.posProfile || "FULL_DINE_IN_TABLE"}</code></td>
+                    <td>{t.jurisdictionPackId} ({t.countryCode})</td>
+                    <td>
+                      <span className={`pill ${t.licenseStatus === "REVOKED" ? "error" : "ok"}`}>
+                        {t.licenseStatus || "ACTIVE"}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => {
+                            if (editingModsFor === t.tenantId) {
+                              setEditingModsFor(null);
+                            } else {
+                              setDraftModules((prev) => ({
+                                ...prev,
+                                [t.tenantId]: t.enabledModules ?? ["pos_core"]
+                              }));
+                              setEditingModsFor(t.tenantId);
+                            }
+                          }}
+                        >
+                          {editingModsFor === t.tenantId ? "Hide Features" : `Features (${(t.enabledModules ?? []).length})`}
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn ${t.licenseStatus === "REVOKED" ? "btn-primary" : "btn-danger"}`}
+                          onClick={() => void toggleTenantRevoke(t)}
+                        >
+                          {t.licenseStatus === "REVOKED" ? "Restore" : "Revoke"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  {editingModsFor === t.tenantId && (
+                    <tr key={`${t.tenantId}-mods`}>
+                      <td colSpan={5} style={{ padding: 12, background: "rgba(128,128,128,0.08)" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                          {CONTROLLABLE_MODULES.map((m) => {
+                            const current = draftModules[t.tenantId] ?? t.enabledModules ?? ["pos_core"];
+                            const checked = current.includes(m.id) || m.id === "pos_core";
+                            return (
+                              <label key={m.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, padding: "4px 8px", borderRadius: 8, border: "1px solid rgba(128,128,128,0.3)" }}>
+                                <input
+                                  type="checkbox"
+                                  disabled={m.id === "pos_core"}
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    const next = e.target.checked
+                                      ? Array.from(new Set([...current, m.id]))
+                                      : current.filter((x) => x !== m.id);
+                                    setDraftModules((prev) => ({ ...prev, [t.tenantId]: next }));
+                                  }}
+                                />
+                                {m.label}
+                              </label>
+                            );
+                          })}
+                        </div>
+                        <button type="button" className="btn btn-primary" onClick={() => void saveTenantModules(t)}>
+                          Save Feature Toggles &amp; Re-sign Bundle
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

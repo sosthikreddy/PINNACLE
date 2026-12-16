@@ -192,6 +192,32 @@ public sealed class WindowsViewModelsTests
         Assert.Equal("127.0.0.1:5051", channel.Target);
     }
 
+    [Fact]
+    public void Phase1_PosTerminalViewModel_Enforces_RoleCaps_And_KdsDisplayNumber()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var posVm = new PosTerminalViewModel(new ETagFoodPhotoCache(new MockPhotoTransport()));
+        var cashierSub = Subject(StaffRole.Cashier, [OutletA], terminalId: TerminalId);
+        Assert.True(posVm.SignIn(cashierSub, OutletA).Allowed);
+
+        // Cashier can void Pre-KOT, blocked Post-KOT unless Manager override token supplied
+        Assert.True(posVm.CanVoidOrderLine(isPostKot: false, now).Allowed);
+        Assert.False(posVm.CanVoidOrderLine(isPostKot: true, now).Allowed);
+
+        // Cashier discount cap 5% allowed, 10% denied
+        Assert.True(posVm.CanApplyDiscountBps(500, now).Allowed);
+        Assert.Equal("DISCOUNT_CAP_EXCEEDED", posVm.CanApplyDiscountBps(1000, now).DenialCode);
+
+        // Cashier refund denied without override
+        Assert.False(posVm.CanRefundAmountMinor(5_000, now).Allowed);
+
+        // KDS Card supports Daily Reset KotDisplayNumber without pricing/PII
+        var kdsCard = new KdsTicketCard(
+            Guid.NewGuid(), "ORD-101", "T-04", "Tandoor",
+            [("Paneer Tikka", 2, ["Spicy"])], TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(10), false, "KOT-014");
+        Assert.Equal("KOT-014", kdsCard.KotDisplayNumber);
+    }
+
     private static string LocateRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

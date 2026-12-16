@@ -153,7 +153,8 @@ public sealed class ManualDynamicUpiDriver : IPaymentTerminalDriver
             Approved: true,
             GatewayReference: link,
             MaskedLast4: null,
-            StatusCode: "DYNAMIC_UPI_READY"));
+            StatusCode: "DYNAMIC_UPI_READY",
+            DynamicQrPayload: link));
     }
 }
 
@@ -170,7 +171,7 @@ public abstract class DelegatedP2peTerminalDriver : IPaymentTerminalDriver
         var res = await _transport.SendSaleCommandAsync(ProviderId, request.TransactionId, request.AmountMinor, request.CurrencyCode, ct);
         var safeLast4 = PciDataGuard.SanitizeMaskedLast4(res.MaskedLast4);
         PciDataGuard.AssertNoUnmaskedPan(res.GatewayReference);
-        return new TerminalSaleResult(res.Approved, res.GatewayReference, safeLast4, res.StatusCode);
+        return new TerminalSaleResult(res.Approved, res.GatewayReference, safeLast4, res.StatusCode, res.DynamicQrPayload);
     }
 }
 

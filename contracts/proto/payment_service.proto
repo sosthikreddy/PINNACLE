@@ -25,7 +25,23 @@ option java_multiple_files = true;
 service PaymentService {
   rpc RecordTenderPayment(RecordTenderPaymentRequest) returns (OperationAck);
   rpc InitiateTerminalSale(InitiateTerminalSaleRequest) returns (TerminalSaleResponse);
+  rpc GetTerminalIntentStatus(GetTerminalIntentStatusRequest) returns (TerminalSaleResponse);
+  rpc RecordOfflineUtrFallback(RecordOfflineUtrFallbackRequest) returns (OperationAck);
   rpc RefundPayment(RefundPaymentRequest) returns (OperationAck);
+}
+
+message GetTerminalIntentStatusRequest {
+  string outlet_id = 1;
+  string terminal_txn_id = 2;
+}
+
+message RecordOfflineUtrFallbackRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string terminal_txn_id = 3;
+  string shift_id = 4;
+  string utr_reference = 5;
+  string reason = 6;
 }
 
 message RecordTenderPaymentRequest {

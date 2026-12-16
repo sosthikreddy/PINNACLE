@@ -18,6 +18,7 @@ using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Pinnacle.Data.Importing;
+using Pinnacle.Data.Migrations;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 
@@ -370,6 +371,9 @@ public static class LocalQrHostAppBuilder
         denyResult = Results.Json(new { code = "OWNER_PIN_OR_STAFF_TOKEN_REQUIRED" }, statusCode: 401);
         return false;
     }
+
+    public static void MapPhase1Routes(WebApplication app, string? ownerMenuPin = null) =>
+        LocalPosPhase1Endpoints.MapLocalPosPhase1Endpoints(app, ownerMenuPin);
 }
 
 public class Program
@@ -402,12 +406,22 @@ public class Program
         var demoTenant = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID"), out var tid) ? tid : Guid.NewGuid();
         var demoSession = engine.IssueTableQrSession(demoTenant, demoOutlet, Guid.NewGuid(), "Table-T01");
         engine.SetDemoQrTokenId(demoSession.TokenId);
+        var outletPgConn = Environment.GetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN");
+        if (!string.IsNullOrWhiteSpace(outletPgConn))
+        {
+            builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir));
+        }
+
         builder.Services.AddSingleton(engine);
         builder.Services.AddSingleton(sp => new LocalLicenseAndSyncEngine(sp.GetRequiredService<GuestQrHostEngine>(), dataDir));
         builder.Services.AddHostedService<LicenseAndCloudSyncBackgroundService>();
         builder.Services.AddResponseCompression();
 
         var app = builder.Build();
+        if (!string.IsNullOrWhiteSpace(outletPgConn))
+        {
+            OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(outletPgConn).GetAwaiter().GetResult();
+        }
         app.UseResponseCompression();
         var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
         if (Directory.Exists(wwwrootDir))
@@ -418,6 +432,7 @@ public class Program
         }
 
         LocalQrHostAppBuilder.MapGuestQrEndpoints(app, ownerPin);
+        LocalQrHostAppBuilder.MapPhase1Routes(app, ownerPin);
         app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.LocalQrHost", status = "healthy", menuCount = engine.GetPublicMenu().Count }));
         app.Run();
     }

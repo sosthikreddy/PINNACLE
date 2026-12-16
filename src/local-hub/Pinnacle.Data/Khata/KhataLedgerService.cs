@@ -45,6 +45,19 @@ public sealed record KhataAgingSummary(
         Bucket0To15DaysMinor + Bucket16To30DaysMinor + Bucket31To60DaysMinor + Bucket60PlusDaysMinor;
 }
 
+public sealed record KhataCustomerAgingRow(
+    Guid KhataAccountId,
+    Guid CustomerId,
+    string MaskedName,
+    string MaskedPhone,
+    long CreditLimitMinor,
+    long CurrentBalanceMinor,
+    long Bucket0To15DaysMinor,
+    long Bucket16To30DaysMinor,
+    long Bucket31To60DaysMinor,
+    long Bucket60PlusDaysMinor,
+    string Status);
+
 public sealed record ShiftRevenueAndDrawerReconciliation(
     Guid ShiftId,
     long OpeningFloatMinor,
@@ -55,7 +68,8 @@ public sealed record ShiftRevenueAndDrawerReconciliation(
     long CashRefundsTodayMinor,
     long ExpectedCashDrawerMinor,
     long CountedCashDrawerMinor,
-    long DrawerVarianceMinor);
+    long DrawerVarianceMinor,
+    long PettyCashPayoutsMinor = 0);
 
 /// <summary>
 /// Section 10.4 Serializable double-entry Khata credit ledger separating Today Sales Revenue from Prior-Day Khata Collections.
@@ -435,25 +449,65 @@ public sealed class KhataLedgerService
 
     public async Task<KhataAgingSummary> GetAgingSummaryAsync(Guid outletId, DateTimeOffset asOfUtc, CancellationToken ct = default)
     {
-        long b0 = 0, b16 = 0, b31 = 0, b61 = 0;
+        var accounts = await GetMaskedKhataAgingAccountsAsync(outletId, asOfUtc, ct);
+        return new KhataAgingSummary(
+            accounts.Sum(a => a.Bucket0To15DaysMinor),
+            accounts.Sum(a => a.Bucket16To30DaysMinor),
+            accounts.Sum(a => a.Bucket31To60DaysMinor),
+            accounts.Sum(a => a.Bucket60PlusDaysMinor));
+    }
+
+    public async Task<IReadOnlyList<KhataCustomerAgingRow>> GetMaskedKhataAgingAccountsAsync(
+        Guid outletId,
+        DateTimeOffset asOfUtc,
+        CancellationToken ct = default)
+    {
+        var map = new Dictionary<Guid, (Guid CustId, string MName, string MPhone, long Limit, long Bal, string Status, long B0, long B16, long B31, long B61)>();
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
-        await using var cmd = new NpgsqlCommand(
-            "SELECT (original_debit_minor - settled_minor - reversed_minor), invoiced_at_utc FROM public.khata_invoice_allocations WHERE outlet_id = @oid AND (original_debit_minor - settled_minor - reversed_minor) > 0;",
-            conn);
-        cmd.Parameters.AddWithValue("oid", outletId);
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct))
+
+        await using (var accCmd = new NpgsqlCommand(
+            @"SELECT k.khata_account_id, k.customer_id, c.masked_name, c.masked_phone, k.credit_limit_minor, k.current_balance_minor, k.status
+              FROM public.khata_accounts k
+              JOIN public.customers c ON c.customer_id = k.customer_id
+              WHERE k.outlet_id = @oid
+              ORDER BY k.current_balance_minor DESC;",
+            conn))
         {
-            var unpaid = r.GetInt64(0);
-            var invUtc = r.GetFieldValue<DateTimeOffset>(1);
-            var days = Math.Max(0, (int)Math.Floor((asOfUtc - invUtc).TotalDays));
-            if (days <= 15) b0 += unpaid;
-            else if (days <= 30) b16 += unpaid;
-            else if (days <= 60) b31 += unpaid;
-            else b61 += unpaid;
+            accCmd.Parameters.AddWithValue("oid", outletId);
+            await using var r = await accCmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                map[r.GetGuid(0)] = (r.GetGuid(1), r.GetString(2), r.GetString(3), r.GetInt64(4), r.GetInt64(5), r.GetString(6), 0, 0, 0, 0);
+            }
         }
-        return new KhataAgingSummary(b0, b16, b31, b61);
+
+        await using (var cmd = new NpgsqlCommand(
+            @"SELECT khata_account_id, (original_debit_minor - settled_minor - reversed_minor), invoiced_at_utc
+              FROM public.khata_invoice_allocations
+              WHERE outlet_id = @oid AND (original_debit_minor - settled_minor - reversed_minor) > 0;",
+            conn))
+        {
+            cmd.Parameters.AddWithValue("oid", outletId);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                var aid = r.GetGuid(0);
+                var unpaid = r.GetInt64(1);
+                var invUtc = r.GetFieldValue<DateTimeOffset>(2);
+                var days = Math.Max(0, (int)Math.Floor((asOfUtc - invUtc).TotalDays));
+                if (!map.TryGetValue(aid, out var cur)) continue;
+                if (days <= 15) cur.B0 += unpaid;
+                else if (days <= 30) cur.B16 += unpaid;
+                else if (days <= 60) cur.B31 += unpaid;
+                else cur.B61 += unpaid;
+                map[aid] = cur;
+            }
+        }
+
+        return map.Select(kv => new KhataCustomerAgingRow(
+            kv.Key, kv.Value.CustId, kv.Value.MName, kv.Value.MPhone, kv.Value.Limit, kv.Value.Bal,
+            kv.Value.B0, kv.Value.B16, kv.Value.B31, kv.Value.B61, kv.Value.Status)).ToArray();
     }
 
     public async Task<ShiftRevenueAndDrawerReconciliation> ReconcileShiftAsync(
@@ -464,31 +518,64 @@ public sealed class KhataLedgerService
     {
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
+        return await ComputeShiftReconciliationAsync(conn, outletId, shiftId, countedCashDrawerMinor, ct);
+    }
+
+    internal static async Task<ShiftRevenueAndDrawerReconciliation> ComputeShiftReconciliationAsync(
+        NpgsqlConnection conn,
+        Guid? outletId,
+        Guid shiftId,
+        long countedCashDrawerMinor,
+        CancellationToken ct = default)
+    {
+        var resolvedOutletId = outletId;
+        if (!resolvedOutletId.HasValue)
+        {
+            await using var findOid = new NpgsqlCommand("SELECT outlet_id FROM public.register_shifts WHERE shift_id = @sid;", conn);
+            findOid.Parameters.AddWithValue("sid", shiftId);
+            var oidObj = await findOid.ExecuteScalarAsync(ct);
+            if (oidObj is not Guid foundOid) throw new InvalidOperationException("Shift not found.");
+            resolvedOutletId = foundOid;
+        }
 
         async Task<long> Query(string sql)
         {
             await using var c = new NpgsqlCommand(sql, conn);
-            c.Parameters.AddWithValue("oid", outletId);
+            c.Parameters.AddWithValue("oid", resolvedOutletId.Value);
             c.Parameters.AddWithValue("sid", shiftId);
             return (long)(await c.ExecuteScalarAsync(ct) ?? 0L);
         }
 
-        var openingFloat = await Query("SELECT opening_float_minor FROM public.register_shifts WHERE outlet_id = @oid AND shift_id = @sid;");
-        // Today Sales Revenue is strictly shift invoices minus credit notes in this shift (excludes Prior-Day Khata Collections!)
-        var grossSales = await Query("SELECT COALESCE(SUM(grand_total_minor), 0)::bigint FROM public.invoices WHERE outlet_id = @oid AND shift_id = @sid;");
-        var cnRefundsTotal = await Query("SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.credit_note_refunds WHERE outlet_id = @oid AND shift_id = @sid;");
+        async Task<long> QueryIfTableExists(string tableName, string sql)
+        {
+            await using var chk = new NpgsqlCommand("SELECT to_regclass(@t) IS NOT NULL;", conn);
+            chk.Parameters.AddWithValue("t", $"public.{tableName}");
+            if (!Convert.ToBoolean(await chk.ExecuteScalarAsync(ct))) return 0L;
+            return await Query(sql);
+        }
+
+        await using var floatCmd = new NpgsqlCommand("SELECT opening_float_minor FROM public.register_shifts WHERE outlet_id = @oid AND shift_id = @sid;", conn);
+        floatCmd.Parameters.AddWithValue("oid", resolvedOutletId.Value);
+        floatCmd.Parameters.AddWithValue("sid", shiftId);
+        var floatObj = await floatCmd.ExecuteScalarAsync(ct) ?? throw new InvalidOperationException("Shift not found.");
+        var openingFloat = (long)floatObj;
+
+        // Today Sales Revenue is strictly shift invoices minus credit notes in this shift (excludes Prior-Day Khata Collections & Petty Cash)
+        var grossSales = await QueryIfTableExists("invoices", "SELECT COALESCE(SUM(grand_total_minor), 0)::bigint FROM public.invoices WHERE outlet_id = @oid AND shift_id = @sid;");
+        var cnRefundsTotal = await QueryIfTableExists("credit_note_refunds", "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.credit_note_refunds WHERE outlet_id = @oid AND shift_id = @sid;");
         var todaySalesRevenue = grossSales - cnRefundsTotal;
 
-        var cashSales = await Query("SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.payments WHERE outlet_id = @oid AND shift_id = @sid AND tender_mode = 'CASH';");
-        var khataCashCollected = await Query("SELECT COALESCE(SUM(-delta_minor), 0)::bigint FROM public.khata_ledger_entries WHERE outlet_id = @oid AND shift_id = @sid AND entry_type = 'CREDIT_PAYMENT' AND tender_mode = 'CASH';");
-        var khataNonCashCollected = await Query("SELECT COALESCE(SUM(-delta_minor), 0)::bigint FROM public.khata_ledger_entries WHERE outlet_id = @oid AND shift_id = @sid AND entry_type = 'CREDIT_PAYMENT' AND tender_mode <> 'CASH';");
-        var cashRefunds = await Query("SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.credit_note_refunds WHERE outlet_id = @oid AND shift_id = @sid AND tender_mode = 'CASH';");
+        var cashSales = await QueryIfTableExists("payments", "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.payments WHERE outlet_id = @oid AND shift_id = @sid AND tender_mode = 'CASH';");
+        var khataCashCollected = await QueryIfTableExists("khata_ledger_entries", "SELECT COALESCE(SUM(-delta_minor), 0)::bigint FROM public.khata_ledger_entries WHERE outlet_id = @oid AND shift_id = @sid AND entry_type = 'CREDIT_PAYMENT' AND tender_mode = 'CASH';");
+        var khataNonCashCollected = await QueryIfTableExists("khata_ledger_entries", "SELECT COALESCE(SUM(-delta_minor), 0)::bigint FROM public.khata_ledger_entries WHERE outlet_id = @oid AND shift_id = @sid AND entry_type = 'CREDIT_PAYMENT' AND tender_mode <> 'CASH';");
+        var cashRefunds = await QueryIfTableExists("credit_note_refunds", "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.credit_note_refunds WHERE outlet_id = @oid AND shift_id = @sid AND tender_mode = 'CASH';");
+        var pettyCashPayouts = await QueryIfTableExists("petty_cash_vouchers", "SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.petty_cash_vouchers WHERE outlet_id = @oid AND shift_id = @sid;");
 
-        var expectedDrawer = openingFloat + cashSales + khataCashCollected - cashRefunds;
+        var expectedDrawer = openingFloat + cashSales + khataCashCollected - cashRefunds - pettyCashPayouts;
         var variance = countedCashDrawerMinor - expectedDrawer;
         return new ShiftRevenueAndDrawerReconciliation(
             shiftId, openingFloat, todaySalesRevenue, cashSales, khataCashCollected,
-            khataNonCashCollected, cashRefunds, expectedDrawer, countedCashDrawerMinor, variance);
+            khataNonCashCollected, cashRefunds, expectedDrawer, countedCashDrawerMinor, variance, pettyCashPayouts);
     }
 
     public async Task<bool> CanSendKhataReminderAsync(Guid customerId, bool ownerMessagingOptIn, CancellationToken ct = default)

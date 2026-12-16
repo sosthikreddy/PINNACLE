@@ -97,7 +97,9 @@ public sealed record AuthorizationSubject(
     IReadOnlySet<string> DelegatedManagerPermissions,
     Guid? TerminalId = null,
     AttendanceQrDelegationGrant? ActiveAttendanceDelegation = null,
-    OverrideApprovalTicket? OverrideTicket = null);
+    OverrideApprovalTicket? OverrideTicket = null,
+    int? MaxDiscountBps = null,
+    long? MaxRefundMinor = null);
 
 public sealed record AuthorizationDecision(bool Allowed, string? DenialCode, string? Message)
 {
@@ -332,5 +334,76 @@ public static class RbacPolicyEngine
         }
 
         return AuthorizationDecision.Allow();
+    }
+
+    public static int GetDefaultMaxDiscountBps(StaffRole role) => role switch
+    {
+        StaffRole.Owner => 10_000,
+        StaffRole.Manager => 2_500,
+        StaffRole.Cashier => 500,
+        _ => 0
+    };
+
+    public static long GetDefaultMaxRefundMinor(StaffRole role) => role switch
+    {
+        StaffRole.Owner => -1,
+        StaffRole.Manager => 200_000,
+        _ => 0
+    };
+
+    public static AuthorizationDecision EvaluateDiscountCap(
+        AuthorizationSubject subject,
+        Guid targetOutletId,
+        int requestedDiscountBps,
+        DateTimeOffset utcNow)
+    {
+        if (requestedDiscountBps < 0 || requestedDiscountBps > 10_000)
+            return AuthorizationDecision.Deny("INVALID_DISCOUNT_BPS", "Discount basis points must be between 0 and 10000.");
+
+        var baseCheck = Evaluate(subject, targetOutletId, Permissions.OrderSettleInvoice, utcNow);
+        if (!baseCheck.Allowed) return baseCheck;
+
+        var cap = subject.MaxDiscountBps ?? GetDefaultMaxDiscountBps(subject.Role!.Value);
+        if (requestedDiscountBps <= cap)
+        {
+            return AuthorizationDecision.Allow();
+        }
+
+        if (subject.OverrideTicket is not null)
+        {
+            return ValidateOverrideTicket(subject, targetOutletId, Permissions.OrderApplyHighDiscount, utcNow);
+        }
+
+        return AuthorizationDecision.Deny(
+            "DISCOUNT_CAP_EXCEEDED",
+            $"Requested discount {requestedDiscountBps / 100.0:0.##}% exceeds role cap {cap / 100.0:0.##}%. Manager override required.");
+    }
+
+    public static AuthorizationDecision EvaluateRefundCap(
+        AuthorizationSubject subject,
+        Guid targetOutletId,
+        long requestedRefundMinor,
+        DateTimeOffset utcNow)
+    {
+        if (requestedRefundMinor < 0)
+            return AuthorizationDecision.Deny("INVALID_REFUND_AMOUNT", "Refund amount cannot be negative.");
+
+        var baseCheck = Evaluate(subject, targetOutletId, Permissions.OrderRefundCreditNote, utcNow);
+        if (!baseCheck.Allowed) return baseCheck;
+
+        var cap = subject.MaxRefundMinor ?? GetDefaultMaxRefundMinor(subject.Role!.Value);
+        if (cap < 0 || requestedRefundMinor <= cap)
+        {
+            return AuthorizationDecision.Allow();
+        }
+
+        if (subject.OverrideTicket is not null)
+        {
+            return ValidateOverrideTicket(subject, targetOutletId, Permissions.OrderRefundCreditNote, utcNow);
+        }
+
+        return AuthorizationDecision.Deny(
+            "REFUND_CAP_EXCEEDED",
+            $"Requested refund {requestedRefundMinor} minor units exceeds role cap {cap}. Owner/Manager override required.");
     }
 }

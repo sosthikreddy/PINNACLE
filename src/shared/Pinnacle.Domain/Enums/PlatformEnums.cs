@@ -59,6 +59,10 @@ public static class PlatformModuleFlags
     public const string MultiOutletSync = "multi_outlet_sync";
     public const string Commissary = "commissary";
     public const string LocalAi = "local_ai";
+    public const string PaymentsDynamicQrEdc = "payments_dynamic_qr_edc";
+    public const string PettyCashVouchers = "petty_cash_vouchers";
+    public const string LanMultiTerminalFailover = "lan_multi_terminal_failover";
+    public const string StaffPinNfcSwitch = "staff_pin_nfc_switch";
 
     public static readonly IReadOnlyList<string> All = new[]
     {

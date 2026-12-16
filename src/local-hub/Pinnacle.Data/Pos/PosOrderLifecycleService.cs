@@ -13,8 +13,10 @@
  * criminal law.
  */
 
+using System.Data;
 using System.Text.Json;
 using Npgsql;
+using Pinnacle.Data.Khata;
 using Pinnacle.Data.Ledger;
 using Pinnacle.Domain.Security;
 using Pinnacle.Domain.Tax;
@@ -34,9 +36,31 @@ public sealed record OrderLineAddInput(
 
 public sealed record OrderMutationResult(Guid OrderId, string OrderNumber, long SubtotalMinor, long TaxTotalMinor, long GrandTotalMinor, bool ReplayedFromIdempotency);
 
-public sealed record KotFireResult(IReadOnlyList<Guid> KotIds, bool ReplayedFromIdempotency);
+public sealed record FiredKotTicket(Guid KotId, string StationId, int KotNumber, string KotDisplayNumber, DateOnly BusinessDate);
 
-public sealed record ShiftCloseReport(Guid ShiftId, long OpeningFloatMinor, long CashSalesMinor, long ExpectedCashMinor, long CountedCashMinor, long VarianceMinor);
+public sealed record KdsTicketSummary(
+    Guid KotId,
+    Guid OrderId,
+    string StationId,
+    int KotNumber,
+    string KotDisplayNumber,
+    DateOnly BusinessDate,
+    string Status,
+    string LinesSnapshotJson,
+    DateTimeOffset FiredAtUtc);
+
+public sealed record KotFireResult(IReadOnlyList<Guid> KotIds, bool ReplayedFromIdempotency, IReadOnlyList<FiredKotTicket>? Tickets = null);
+
+public sealed record ShiftCloseReport(
+    Guid ShiftId,
+    long OpeningFloatMinor,
+    long CashSalesMinor,
+    long ExpectedCashMinor,
+    long CountedCashMinor,
+    long VarianceMinor,
+    long KhataCashCollectedMinor = 0,
+    long CashRefundsMinor = 0,
+    long PettyCashPayoutsMinor = 0);
 
 /// <summary>
 /// Authoritative local POS menu, modifier validation, 86 broadcast, order/KOT lifecycle, and blind shift close engine.
@@ -56,12 +80,25 @@ public sealed class PosOrderLifecycleService
 
     public async Task ApplyCoreAndPosMigrationsAsync(string migrationsDir, CancellationToken ct = default)
     {
-        var files = new[] { "001_OutletCoreSchema.sql", "002_MenuAndOrdersSchema.sql" };
+        var files = new[]
+        {
+            "001_OutletCoreSchema.sql",
+            "002_MenuAndOrdersSchema.sql",
+            "003_AdvancedPosAndCreditNotes.sql",
+            "004_PaymentTerminalsAndWebhooks.sql",
+            "005_CrmLoyaltyAndCustomerAuth.sql",
+            "006_KhataLedgerAndShiftReconciliation.sql",
+            "008_InventoryBomAndAvt.sql",
+            "012_SupportGrantsAndAudit.sql",
+            "017_Phase1FloorPaymentsAndFailover.sql"
+        };
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
         foreach (var file in files)
         {
-            var sql = await File.ReadAllTextAsync(Path.Combine(migrationsDir, file), ct);
+            var path = Path.Combine(migrationsDir, file);
+            if (!File.Exists(path)) continue;
+            var sql = await File.ReadAllTextAsync(path, ct);
             await using var cmd = new NpgsqlCommand(sql, conn);
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -385,67 +422,189 @@ public sealed class PosOrderLifecycleService
         return result;
     }
 
-    public async Task<KotFireResult> FireOrderKotIdempotentAsync(Guid idempotencyKey, Guid outletId, Guid orderId, CancellationToken ct = default)
+    public async Task UpdateOutletKotResetPolicyAsync(
+        Guid outletId,
+        int kotResetHourLocal,
+        string outletTimezone = "Asia/Kolkata",
+        CancellationToken ct = default)
     {
+        if (kotResetHourLocal is < 0 or > 23)
+            throw new ArgumentOutOfRangeException(nameof(kotResetHourLocal), "KOT reset hour must be between 0 and 23.");
+
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            @"INSERT INTO public.outlet_shift_policies (outlet_id, kot_reset_hour_local, outlet_timezone)
+              VALUES (@oid, @hr, @tz)
+              ON CONFLICT (outlet_id) DO UPDATE SET
+                kot_reset_hour_local = EXCLUDED.kot_reset_hour_local,
+                outlet_timezone = EXCLUDED.outlet_timezone,
+                updated_at_utc = NOW();",
+            conn);
+        cmd.Parameters.AddWithValue("oid", outletId);
+        cmd.Parameters.AddWithValue("hr", kotResetHourLocal);
+        cmd.Parameters.AddWithValue("tz", string.IsNullOrWhiteSpace(outletTimezone) ? "Asia/Kolkata" : outletTimezone.Trim());
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 
-        await using (var checkIdemp = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn, tx))
+    public static DateOnly ComputeOutletBusinessDate(DateTimeOffset utcNow, int resetHourLocal, string? timezoneId)
+    {
+        TimeZoneInfo tz = TimeZoneInfo.Utc;
+        if (!string.IsNullOrWhiteSpace(timezoneId))
         {
-            checkIdemp.Parameters.AddWithValue("k", idempotencyKey);
-            if (await checkIdemp.ExecuteScalarAsync(ct) is string cachedJson)
+            try
             {
-                var cached = JsonSerializer.Deserialize<KotFireResult>(cachedJson)!;
-                return cached with { ReplayedFromIdempotency = true };
+                tz = TimeZoneInfo.FindSystemTimeZoneById(timezoneId);
+            }
+            catch
+            {
+                // Fallback safely for common IANA <-> Windows timezone name differences
+                tz = string.Equals(timezoneId, "Asia/Kolkata", StringComparison.OrdinalIgnoreCase)
+                    ? TimeZoneInfo.CreateCustomTimeZone("IST", TimeSpan.FromMinutes(330), "India Standard Time", "IST")
+                    : TimeZoneInfo.Utc;
             }
         }
 
-        var unfired = new List<(Guid LineId, string ItemName, int Qty, string Station)>();
-        await using (var selCmd = new NpgsqlCommand(
-            "SELECT order_line_id, item_name_snapshot, quantity, kitchen_station_id FROM public.pos_order_lines WHERE order_id = @oid AND kot_fired = FALSE;",
-            conn,
-            tx))
+        var local = TimeZoneInfo.ConvertTime(utcNow, tz);
+        var date = DateOnly.FromDateTime(local.DateTime);
+        return local.Hour < resetHourLocal ? date.AddDays(-1) : date;
+    }
+
+    public Task<KotFireResult> FireOrderKotIdempotentAsync(Guid idempotencyKey, Guid outletId, Guid orderId, CancellationToken ct = default) =>
+        FireOrderKotIdempotentAsync(idempotencyKey, outletId, orderId, businessTimestampUtc: null, ct);
+
+    public async Task<KotFireResult> FireOrderKotIdempotentAsync(
+        Guid idempotencyKey,
+        Guid outletId,
+        Guid orderId,
+        DateTimeOffset? businessTimestampUtc,
+        CancellationToken ct = default)
+    {
+        const int maxRetries = 40;
+        for (var attempt = 0; attempt < maxRetries; attempt++)
         {
-            selCmd.Parameters.AddWithValue("oid", orderId);
-            await using var r = await selCmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct))
+            try
             {
-                unfired.Add((r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetString(3)));
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync(ct);
+                await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+
+                await using (var checkIdemp = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn, tx))
+                {
+                    checkIdemp.Parameters.AddWithValue("k", idempotencyKey);
+                    if (await checkIdemp.ExecuteScalarAsync(ct) is string cachedJson)
+                    {
+                        var cached = JsonSerializer.Deserialize<KotFireResult>(cachedJson)!;
+                        return cached with { ReplayedFromIdempotency = true };
+                    }
+                }
+
+                var unfired = new List<(Guid LineId, string ItemName, int Qty, string Station)>();
+                await using (var selCmd = new NpgsqlCommand(
+                    "SELECT order_line_id, item_name_snapshot, quantity, kitchen_station_id FROM public.pos_order_lines WHERE order_id = @oid AND kot_fired = FALSE;",
+                    conn,
+                    tx))
+                {
+                    selCmd.Parameters.AddWithValue("oid", orderId);
+                    await using var r = await selCmd.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct))
+                    {
+                        unfired.Add((r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetString(3)));
+                    }
+                }
+
+                var resetHour = 4;
+                var tzId = "Asia/Kolkata";
+                await using (var polCmd = new NpgsqlCommand(
+                    @"SELECT CASE WHEN to_regclass('public.outlet_shift_policies') IS NOT NULL
+                             THEN (SELECT kot_reset_hour_local FROM public.outlet_shift_policies WHERE outlet_id = @oid)
+                             ELSE NULL END,
+                             CASE WHEN to_regclass('public.outlet_shift_policies') IS NOT NULL
+                             THEN (SELECT outlet_timezone FROM public.outlet_shift_policies WHERE outlet_id = @oid)
+                             ELSE NULL END;",
+                    conn,
+                    tx))
+                {
+                    polCmd.Parameters.AddWithValue("oid", outletId);
+                    await using var pr = await polCmd.ExecuteReaderAsync(ct);
+                    if (await pr.ReadAsync(ct))
+                    {
+                        if (!pr.IsDBNull(0)) resetHour = pr.GetInt32(0);
+                        if (!pr.IsDBNull(1)) tzId = pr.GetString(1);
+                    }
+                }
+
+                var fireAtUtc = businessTimestampUtc ?? DateTimeOffset.UtcNow;
+                var businessDate = ComputeOutletBusinessDate(fireAtUtc, resetHour, tzId);
+
+                await using (var initSeq = new NpgsqlCommand(
+                    "INSERT INTO public.kot_daily_sequences (outlet_id, business_date, last_sequence_no) VALUES (@oid, @bd, 0) ON CONFLICT DO NOTHING;",
+                    conn,
+                    tx))
+                {
+                    initSeq.Parameters.AddWithValue("oid", outletId);
+                    initSeq.Parameters.AddWithValue("bd", businessDate);
+                    await initSeq.ExecuteNonQueryAsync(ct);
+                }
+
+                var kotIds = new List<Guid>();
+                var firedTickets = new List<FiredKotTicket>();
+                foreach (var grp in unfired.GroupBy(l => l.Station))
+                {
+                    int nextKotNo;
+                    await using (var incKot = new NpgsqlCommand(
+                        "UPDATE public.kot_daily_sequences SET last_sequence_no = last_sequence_no + 1, updated_at_utc = NOW() WHERE outlet_id = @oid AND business_date = @bd RETURNING last_sequence_no;",
+                        conn,
+                        tx))
+                    {
+                        incKot.Parameters.AddWithValue("oid", outletId);
+                        incKot.Parameters.AddWithValue("bd", businessDate);
+                        nextKotNo = Convert.ToInt32(await incKot.ExecuteScalarAsync(ct));
+                    }
+
+                    var kotDisplay = $"KOT-{nextKotNo:D3}";
+                    var kotId = UuidV7.NewGuid();
+                    kotIds.Add(kotId);
+                    firedTickets.Add(new FiredKotTicket(kotId, grp.Key, nextKotNo, kotDisplay, businessDate));
+                    var snapshot = JsonSerializer.Serialize(grp.Select(x => new { x.LineId, x.ItemName, x.Qty }));
+
+                    await using var insKot = new NpgsqlCommand(
+                        @"INSERT INTO public.kitchen_tickets
+                          (kot_id, outlet_id, order_id, station_id, kot_number, business_date, kot_display_number, lines_snapshot_json, fired_at_utc)
+                          VALUES (@kid, @out, @oid, @st, @num, @bd, @disp, @json::jsonb, @fired);",
+                        conn,
+                        tx);
+                    insKot.Parameters.AddWithValue("kid", kotId);
+                    insKot.Parameters.AddWithValue("out", outletId);
+                    insKot.Parameters.AddWithValue("oid", orderId);
+                    insKot.Parameters.AddWithValue("st", grp.Key);
+                    insKot.Parameters.AddWithValue("num", nextKotNo);
+                    insKot.Parameters.AddWithValue("bd", businessDate);
+                    insKot.Parameters.AddWithValue("disp", kotDisplay);
+                    insKot.Parameters.AddWithValue("json", snapshot);
+                    insKot.Parameters.AddWithValue("fired", fireAtUtc.UtcDateTime);
+                    await insKot.ExecuteNonQueryAsync(ct);
+                }
+
+                await using (var markFired = new NpgsqlCommand("UPDATE public.pos_order_lines SET kot_fired = TRUE WHERE order_id = @oid AND kot_fired = FALSE;", conn, tx))
+                {
+                    markFired.Parameters.AddWithValue("oid", orderId);
+                    await markFired.ExecuteNonQueryAsync(ct);
+                }
+
+                var res = new KotFireResult(kotIds, ReplayedFromIdempotency: false, firedTickets);
+                await RecordIdempotencyAsync(conn, tx, idempotencyKey, "FIRE_KOT", orderId, res, ct);
+                await tx.CommitAsync(ct);
+                return res;
+            }
+            catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01")
+            {
+                if (attempt == maxRetries - 1) throw;
+                await Task.Delay(Random.Shared.Next(4, 25), ct);
             }
         }
 
-        var kotIds = new List<Guid>();
-        var kotCounter = 1;
-        foreach (var grp in unfired.GroupBy(l => l.Station))
-        {
-            var kotId = UuidV7.NewGuid();
-            kotIds.Add(kotId);
-            var snapshot = JsonSerializer.Serialize(grp.Select(x => new { x.LineId, x.ItemName, x.Qty }));
-
-            await using var insKot = new NpgsqlCommand(
-                "INSERT INTO public.kitchen_tickets (kot_id, outlet_id, order_id, station_id, kot_number, lines_snapshot_json) VALUES (@kid, @out, @oid, @st, @num, @json::jsonb);",
-                conn,
-                tx);
-            insKot.Parameters.AddWithValue("kid", kotId);
-            insKot.Parameters.AddWithValue("out", outletId);
-            insKot.Parameters.AddWithValue("oid", orderId);
-            insKot.Parameters.AddWithValue("st", grp.Key);
-            insKot.Parameters.AddWithValue("num", kotCounter++);
-            insKot.Parameters.AddWithValue("json", snapshot);
-            await insKot.ExecuteNonQueryAsync(ct);
-        }
-
-        await using (var markFired = new NpgsqlCommand("UPDATE public.pos_order_lines SET kot_fired = TRUE WHERE order_id = @oid AND kot_fired = FALSE;", conn, tx))
-        {
-            markFired.Parameters.AddWithValue("oid", orderId);
-            await markFired.ExecuteNonQueryAsync(ct);
-        }
-
-        var res = new KotFireResult(kotIds, ReplayedFromIdempotency: false);
-        await RecordIdempotencyAsync(conn, tx, idempotencyKey, "FIRE_KOT", orderId, res, ct);
-        await tx.CommitAsync(ct);
-        return res;
+        throw new InvalidOperationException("KOT_FIRE_RETRY_EXHAUSTED");
     }
 
     public async Task<IssuedInvoiceRecord> CloseOrderAndRecordPaymentsAsync(
@@ -540,37 +699,88 @@ public sealed class PosOrderLifecycleService
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
 
-        long openingFloat;
-        await using (var shfCmd = new NpgsqlCommand("SELECT opening_float_minor FROM public.register_shifts WHERE shift_id = @sid;", conn))
-        {
-            shfCmd.Parameters.AddWithValue("sid", shiftId);
-            openingFloat = (long)(await shfCmd.ExecuteScalarAsync(ct) ?? throw new InvalidOperationException("Shift not found."));
-        }
+        var recon = await KhataLedgerService.ComputeShiftReconciliationAsync(conn, null, shiftId, countedCashMinor, ct);
 
-        long cashSales;
-        await using (var payCmd = new NpgsqlCommand("SELECT COALESCE(SUM(amount_minor), 0)::bigint FROM public.payments WHERE shift_id = @sid AND tender_mode = 'CASH';", conn))
-        {
-            payCmd.Parameters.AddWithValue("sid", shiftId);
-            cashSales = (long)(await payCmd.ExecuteScalarAsync(ct) ?? 0L);
-        }
-
-        var expectedCash = openingFloat + cashSales;
-        var variance = countedCashMinor - expectedCash;
-
-        await using (var upd = new NpgsqlCommand(
-            @"UPDATE public.register_shifts
-              SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var, status = 'CLOSED', closed_at_utc = NOW()
-              WHERE shift_id = @sid;",
+        await using (var chkCols = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'petty_cash_payouts_minor');",
             conn))
         {
+            var hasSnapCols = Convert.ToBoolean(await chkCols.ExecuteScalarAsync(ct));
+            var sql = hasSnapCols
+                ? @"UPDATE public.register_shifts
+                    SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
+                        cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr, petty_cash_payouts_minor = @pc,
+                        status = 'CLOSED', closed_at_utc = NOW()
+                    WHERE shift_id = @sid;"
+                : @"UPDATE public.register_shifts
+                    SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var, status = 'CLOSED', closed_at_utc = NOW()
+                    WHERE shift_id = @sid;";
+
+            await using var upd = new NpgsqlCommand(sql, conn);
             upd.Parameters.AddWithValue("cnt", countedCashMinor);
-            upd.Parameters.AddWithValue("exp", expectedCash);
-            upd.Parameters.AddWithValue("var", variance);
+            upd.Parameters.AddWithValue("exp", recon.ExpectedCashDrawerMinor);
+            upd.Parameters.AddWithValue("var", recon.DrawerVarianceMinor);
+            if (hasSnapCols)
+            {
+                upd.Parameters.AddWithValue("cs", recon.TodayCashSalesMinor);
+                upd.Parameters.AddWithValue("kc", recon.KhataCashCollectionsMinor);
+                upd.Parameters.AddWithValue("cr", recon.CashRefundsTodayMinor);
+                upd.Parameters.AddWithValue("pc", recon.PettyCashPayoutsMinor);
+            }
             upd.Parameters.AddWithValue("sid", shiftId);
             await upd.ExecuteNonQueryAsync(ct);
         }
 
-        return new ShiftCloseReport(shiftId, openingFloat, cashSales, expectedCash, countedCashMinor, variance);
+        return new ShiftCloseReport(
+            shiftId,
+            recon.OpeningFloatMinor,
+            recon.TodayCashSalesMinor,
+            recon.ExpectedCashDrawerMinor,
+            countedCashMinor,
+            recon.DrawerVarianceMinor,
+            recon.KhataCashCollectionsMinor,
+            recon.CashRefundsTodayMinor,
+            recon.PettyCashPayoutsMinor);
+    }
+
+    public async Task<IReadOnlyList<KdsTicketSummary>> ListKitchenTicketsForOutletAsync(
+        Guid outletId,
+        string? stationId = null,
+        DateOnly? businessDate = null,
+        CancellationToken ct = default)
+    {
+        var list = new List<KdsTicketSummary>();
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+
+        var sql = @"SELECT kot_id, order_id, station_id, kot_number,
+                           COALESCE(NULLIF(kot_display_number, ''), 'KOT-' || LPAD(kot_number::text, 3, '0')),
+                           COALESCE(business_date, CURRENT_DATE), status, lines_snapshot_json::text, fired_at_utc
+                    FROM public.kitchen_tickets
+                    WHERE outlet_id = @oid
+                      AND (@st IS NULL OR station_id = @st)
+                      AND (@bd IS NULL OR business_date = @bd)
+                    ORDER BY fired_at_utc DESC, kot_number DESC
+                    LIMIT 200;";
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("oid", outletId);
+        cmd.Parameters.AddWithValue("st", (object?)stationId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("bd", businessDate.HasValue ? businessDate.Value : DBNull.Value);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new KdsTicketSummary(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetString(2),
+                r.GetInt32(3),
+                r.GetString(4),
+                DateOnly.FromDateTime(r.GetDateTime(5)),
+                r.GetString(6),
+                r.GetString(7),
+                r.GetFieldValue<DateTimeOffset>(8)));
+        }
+        return list;
     }
 
     private static async Task RecordIdempotencyAsync<T>(NpgsqlConnection conn, NpgsqlTransaction tx, Guid key, string opType, Guid resId, T payload, CancellationToken ct)

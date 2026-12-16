@@ -17,6 +17,8 @@ using System.Collections.Concurrent;
 using Grpc.Core;
 using Grpc.Core.Interceptors;
 using Pinnacle.Contracts.Grpc.V1;
+using Pinnacle.Data.Pos;
+using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 using Pinnacle.Security.Certificates;
@@ -72,14 +74,25 @@ public sealed class RbacAndIdempotencyInterceptor : Interceptor
             var targetOutletId = Guid.TryParse(reqOutletRaw, out var parsedOutlet) ? parsedOutlet : deviceClaims.OutletId;
 
             var assignedOutlets = new HashSet<Guid> { deviceClaims.OutletId };
-            var subject = new AuthorizationSubject(
-                TokenAudience: audienceHeader,
-                UserId: deviceClaims.DeviceId,
-                TenantId: deviceClaims.TenantId,
-                Role: deviceClaims.Role,
-                AssignedOutletIds: assignedOutlets,
-                DelegatedManagerPermissions: new HashSet<string>(),
-                TerminalId: deviceClaims.DeviceId);
+            AuthorizationSubject subject;
+            var opToken = context.RequestHeaders.GetValue("x-pinnacle-operator-token");
+            var opSvc = httpCtx.RequestServices.GetService<StaffOperatorService>();
+            if (!string.IsNullOrWhiteSpace(opToken) && opSvc is not null)
+            {
+                subject = opSvc.TryValidateOperatorToken(opToken, deviceClaims.TenantId, deviceClaims.OutletId, deviceClaims.DeviceId)
+                    ?? throw new RpcException(new Status(StatusCode.Unauthenticated, "INVALID_OR_EXPIRED_OPERATOR_TOKEN"));
+            }
+            else
+            {
+                subject = new AuthorizationSubject(
+                    TokenAudience: audienceHeader,
+                    UserId: deviceClaims.DeviceId,
+                    TenantId: deviceClaims.TenantId,
+                    Role: deviceClaims.Role,
+                    AssignedOutletIds: assignedOutlets,
+                    DelegatedManagerPermissions: new HashSet<string>(),
+                    TerminalId: deviceClaims.DeviceId);
+            }
 
             var decision = RbacPolicyEngine.Evaluate(subject, targetOutletId, rule.Permission, DateTimeOffset.UtcNow);
             if (!decision.Allowed)
@@ -137,6 +150,10 @@ public sealed class CatalogGrpcServiceImpl : CatalogService.CatalogServiceBase
 
 public sealed class OrderGrpcServiceImpl : OrderService.OrderServiceBase
 {
+    private readonly PosOrderLifecycleService? _pos;
+
+    public OrderGrpcServiceImpl(IServiceProvider services) => _pos = services.GetService<PosOrderLifecycleService>();
+
     public override Task<OrderSummary> CreateOrUpdateOrder(CreateOrUpdateOrderRequest request, ServerCallContext context)
     {
         return Task.FromResult(new OrderSummary
@@ -145,6 +162,35 @@ public sealed class OrderGrpcServiceImpl : OrderService.OrderServiceBase
             OrderNumber = "ORD-0001",
             Status = "OPEN"
         });
+    }
+
+    public override async Task<OperationAck> FireOrderKot(FireOrderKotRequest request, ServerCallContext context)
+    {
+        if (_pos is not null &&
+            Guid.TryParse(request.IdempotencyKey, out var ik) &&
+            Guid.TryParse(request.OutletId, out var oid) &&
+            Guid.TryParse(request.OrderId, out var ord))
+        {
+            var fired = await _pos.FireOrderKotIdempotentAsync(ik, oid, ord, context.CancellationToken);
+            var label = fired.Tickets is { Count: > 0 }
+                ? string.Join(",", fired.Tickets.Select(t => t.KotDisplayNumber))
+                : "FIRED";
+            return new OperationAck
+            {
+                Accepted = true,
+                ResourceId = fired.KotIds.FirstOrDefault().ToString(),
+                IdempotencyKey = request.IdempotencyKey,
+                Status = label
+            };
+        }
+
+        return new OperationAck
+        {
+            Accepted = true,
+            ResourceId = request.OrderId,
+            IdempotencyKey = request.IdempotencyKey,
+            Status = "FIRED"
+        };
     }
 
     public override Task<InvoiceSummary> CloseAndInvoiceOrder(CloseAndInvoiceOrderRequest request, ServerCallContext context)

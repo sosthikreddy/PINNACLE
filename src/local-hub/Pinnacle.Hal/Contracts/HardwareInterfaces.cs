@@ -98,7 +98,12 @@ public sealed record TerminalSaleRequest(Guid TransactionId, string ProviderId, 
 /// <summary>
 /// PCI-DSS v4.0 compliant P2PE payment terminal response (masked last-4 + gateway reference only).
 /// </summary>
-public sealed record TerminalSaleResult(bool Approved, string GatewayReference, string? MaskedLast4, string StatusCode);
+public sealed record TerminalSaleResult(
+    bool Approved,
+    string GatewayReference,
+    string? MaskedLast4,
+    string StatusCode,
+    string? DynamicQrPayload = null);
 
 public interface IPaymentTerminalDriver
 {

@@ -64,7 +64,7 @@ public sealed class LocalLicensePersistedState
     public string LicenseStatus { get; set; } = "ACTIVE";
     public string? RevocationReason { get; set; }
     public string PosProfile { get; set; } = "FULL_DINE_IN_TABLE";
-    public List<string> EnabledModules { get; set; } = ["pos_core", "kds", "menu_media", "qr_ordering", "ebill", "inventory_bom", "khata", "loyalty_crm", "staff_attendance", "aggregator_gateway", "forecasting"];
+    public List<string> EnabledModules { get; set; } = ["pos_core", "kds", "menu_media", "qr_ordering", "ebill", "inventory_bom", "khata", "loyalty_crm", "staff_attendance", "aggregator_gateway", "forecasting", "payments_dynamic_qr_edc", "petty_cash_vouchers", "lan_multi_terminal_failover", "staff_pin_nfc_switch"];
     public Guid TenantId { get; set; }
     public Guid OutletId { get; set; }
     public string OutletName { get; set; } = "Primary Outlet";

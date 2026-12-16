@@ -118,3 +118,156 @@ export interface LocalCompactOutboxStats {
 export function formatMoneyMajor(minor: number): string {
   return (minor / 100).toFixed(2);
 }
+
+export interface OperatorSwitchSession {
+  userId: string;
+  outletId: string;
+  fullName: string;
+  role: string;
+  maxDiscountBps: number;
+  maxRefundMinor: number;
+  switchMethod: string;
+  operatorToken: string;
+  expiresAtUtc: string;
+}
+
+export interface StaffOperatorSummary {
+  userId: string;
+  outletId: string;
+  fullName: string;
+  role: string;
+  maxDiscountBps: number;
+  maxRefundMinor: number;
+  hasNfcBadge: boolean;
+  isActive: boolean;
+}
+
+export interface PrinterDeviceRecord {
+  printerId: string;
+  outletId: string;
+  friendlyName: string;
+  connectionType: string;
+  ipAddress: string;
+  port: number;
+  paperWidthMm: number;
+  printerProfile: string;
+  isEnabled: boolean;
+  lastTestStatus: string;
+  lastTestedAtUtc?: string | null;
+}
+
+export interface StationPrinterRouteRecord {
+  routeId: string;
+  outletId: string;
+  routeType: string;
+  stationOrCounterKey: string;
+  primaryPrinterId: string;
+  fallbackPrinterId?: string | null;
+  copies: number;
+  autoCut: boolean;
+}
+
+export interface PettyCashVoucherRecord {
+  voucherId: string;
+  shiftId: string;
+  voucherNumber: string;
+  expenseCategory: string;
+  amountMinor: number;
+  reason: string;
+  approvalStatus: string;
+  occurredAtUtc: string;
+}
+
+export interface KhataAgingSummary {
+  bucket0To15DaysMinor: number;
+  bucket16To30DaysMinor: number;
+  bucket31To60DaysMinor: number;
+  bucket60PlusDaysMinor: number;
+  totalOutstandingMinor: number;
+}
+
+export interface KhataCustomerAgingRow {
+  khataAccountId: string;
+  customerId: string;
+  maskedName: string;
+  maskedPhone: string;
+  creditLimitMinor: number;
+  currentBalanceMinor: number;
+  bucket0To15DaysMinor: number;
+  bucket16To30DaysMinor: number;
+  bucket31To60DaysMinor: number;
+  bucket60PlusDaysMinor: number;
+  status: string;
+}
+
+export interface ShiftRevenueAndDrawerReconciliation {
+  shiftId: string;
+  openingFloatMinor: number;
+  todaySalesRevenueMinor: number;
+  todayCashSalesMinor: number;
+  khataCashCollectionsMinor: number;
+  khataNonCashCollectionsMinor: number;
+  cashRefundsTodayMinor: number;
+  expectedCashDrawerMinor: number;
+  countedCashDrawerMinor: number;
+  drawerVarianceMinor: number;
+  pettyCashPayoutsMinor: number;
+}
+
+export interface StockSnapshotItem {
+  stockItemId: string;
+  sku: string;
+  name: string;
+  baseUnit: string;
+  purchaseUnit: string;
+  currentQty: number;
+  minLevelQty: number;
+  parLevelQty: number;
+  unitCostMinor: number;
+  isPerishable: boolean;
+  soonestExpiryUtc?: string | null;
+}
+
+export interface AvtVarianceLine {
+  stockItemId: string;
+  sku: string;
+  openingQty: number;
+  purchasesQty: number;
+  transfersInQty: number;
+  transfersOutQty: number;
+  closingQty: number;
+  actualUsageQty: number;
+  theoreticalBomSaleQty: number;
+  recordedWasteAndStaffQty: number;
+  avtVarianceQty: number;
+  avtVarianceCostMinor: number;
+}
+
+export interface TerminalIntentCreatedResult {
+  terminalTxnId: string;
+  invoiceId: string;
+  providerId: string;
+  status: string;
+  dynamicQrPayload?: string | null;
+  gatewayReference?: string | null;
+  maskedLast4?: string | null;
+  expiresAtUtc: string;
+}
+
+export interface KotTicketSummary {
+  kotId: string;
+  orderId: string;
+  stationId: string;
+  kotNumber: number;
+  kotDisplayNumber: string;
+  businessDate: string;
+  status: string;
+  firedAtUtc: string;
+}
+
+export function buildPosAuthHeaders(ownerPin: string, operatorToken?: string): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (operatorToken) headers["x-pinnacle-operator-token"] = operatorToken;
+  if (ownerPin) headers["X-Owner-Pin"] = ownerPin;
+  return headers;
+}

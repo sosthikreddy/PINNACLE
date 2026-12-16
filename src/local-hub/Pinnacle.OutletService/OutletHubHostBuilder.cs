@@ -18,7 +18,12 @@ using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Pinnacle.Data.Ledger;
+using Pinnacle.Data.Payments;
+using Pinnacle.Data.Pos;
+using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
+using Pinnacle.OutletService.Lan;
 using Pinnacle.OutletService.Security;
 using Pinnacle.Security.Certificates;
 
@@ -38,7 +43,9 @@ public static class OutletHubHostBuilder
         DeviceTrustRegistry registry,
         X509Certificate2 serverCert,
         int listenPort = 0,
-        bool configureWindowsService = false)
+        bool configureWindowsService = false,
+        string? pgConnectionString = null,
+        int? lanDiscoveryPort = null)
     {
         var builder = WebApplication.CreateBuilder(args);
         if (configureWindowsService && OperatingSystem.IsWindows())
@@ -72,6 +79,31 @@ public static class OutletHubHostBuilder
         builder.Services.AddSingleton(ca);
         builder.Services.AddSingleton(registry);
         builder.Services.AddSingleton<RbacAndIdempotencyInterceptor>();
+        var effectivePg = !string.IsNullOrWhiteSpace(pgConnectionString)
+            ? pgConnectionString
+            : Environment.GetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN");
+        if (!string.IsNullOrWhiteSpace(effectivePg))
+        {
+            builder.Services.AddSingleton(new InvoiceLedgerService(effectivePg));
+            builder.Services.AddSingleton(sp => new PosOrderLifecycleService(effectivePg, sp.GetRequiredService<InvoiceLedgerService>()));
+            builder.Services.AddSingleton(new TerminalBlockLeaseService(effectivePg));
+            builder.Services.AddSingleton(new PaymentWebhookService(effectivePg));
+            builder.Services.AddSingleton(new StaffOperatorService(effectivePg));
+        }
+
+        var effDiscPort = lanDiscoveryPort
+            ?? (int.TryParse(Environment.GetEnvironmentVariable("PINNACLE_LAN_DISCOVERY_PORT"), out var dp) ? dp : (int?)null);
+        if (effDiscPort is > 0)
+        {
+            var localPosPort = int.TryParse(Environment.GetEnvironmentVariable("PINNACLE_LOCAL_POS_HTTP_PORT"), out var lp) ? lp : 5085;
+            builder.Services.AddHostedService(_ => new PinnacleLanDiscoveryService(
+                identity,
+                listenPort > 0 ? listenPort : 5443,
+                localPosPort,
+                ca.CaSha256Thumbprint,
+                effDiscPort.Value));
+        }
+
         builder.Services.AddGrpc(options =>
         {
             options.Interceptors.Add<RbacAndIdempotencyInterceptor>();
@@ -144,7 +176,7 @@ public static class OutletHubHostBuilder
             return Results.Ok(new { outletId = claims.OutletId, role = claims.Role.ToString(), status = "READY" });
         });
 
-        app.MapGet("/hub/v1/kds/tickets", (HttpContext ctx) =>
+        app.MapGet("/hub/v1/kds/tickets", async (HttpContext ctx) =>
         {
             var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
             if (claims.Role is not (StaffRole.Owner or StaffRole.Manager or StaffRole.KitchenStaff))
@@ -152,7 +184,38 @@ public static class OutletHubHostBuilder
                 return Results.Json(new { error = "KDS_ROLE_REQUIRED" }, statusCode: StatusCodes.Status403Forbidden);
             }
 
-            return Results.Ok(new { outletId = claims.OutletId, tickets = Array.Empty<object>() });
+            var posSvc = ctx.RequestServices.GetService<PosOrderLifecycleService>();
+            if (posSvc is null)
+            {
+                return Results.Ok(new { outletId = claims.OutletId, tickets = Array.Empty<object>() });
+            }
+
+            var tickets = await posSvc.ListKitchenTicketsForOutletAsync(claims.OutletId, ct: ctx.RequestAborted);
+            return Results.Ok(new { outletId = claims.OutletId, tickets });
+        });
+
+        app.MapPost("/hub/v1/terminal-blocks/lease", async (TerminalBlockLeaseRequestBody req, HttpContext ctx) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            if (claims.Role is not (StaffRole.Owner or StaffRole.Manager or StaffRole.Cashier))
+            {
+                return Results.Json(new { error = "POS_CASHIER_OR_MANAGER_REQUIRED" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            var leaseSvc = ctx.RequestServices.GetService<TerminalBlockLeaseService>();
+            if (leaseSvc is null)
+            {
+                return Results.Json(new { error = "OUTLET_DB_NOT_CONFIGURED" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+
+            var block = await leaseSvc.LeaseOrResumeOfflineBlockAsync(
+                claims.OutletId,
+                claims.DeviceId,
+                req.TerminalCode,
+                req.ActorUserId ?? claims.DeviceId,
+                req.BlockSize ?? 50,
+                ct: ctx.RequestAborted);
+            return Results.Ok(block);
         });
 
         app.MapGrpcService<CatalogGrpcServiceImpl>();
@@ -161,3 +224,5 @@ public static class OutletHubHostBuilder
         return app;
     }
 }
+
+public sealed record TerminalBlockLeaseRequestBody(string TerminalCode, Guid? ActorUserId = null, int? BlockSize = 50);

@@ -212,6 +212,19 @@ public sealed class PosTerminalViewModel : RoleLockedShellViewModel
     public bool CanSettleBill(DateTimeOffset nowUtc) =>
         CheckPermission(Permissions.OrderSettleInvoice, nowUtc).Allowed;
 
+    public AuthorizationDecision CanApplyDiscountBps(int discountBps, DateTimeOffset nowUtc) =>
+        ActiveSession is null
+            ? AuthorizationDecision.Deny("UNAUTHENTICATED", "Operator PIN / badge sign-in required.")
+            : RbacPolicyEngine.EvaluateDiscountCap(ActiveSession, ActiveOutletId, discountBps, nowUtc);
+
+    public AuthorizationDecision CanVoidOrderLine(bool isPostKot, DateTimeOffset nowUtc) =>
+        CheckPermission(isPostKot ? Permissions.OrderVoidPostKot : Permissions.OrderVoidPreKot, nowUtc);
+
+    public AuthorizationDecision CanRefundAmountMinor(long refundMinor, DateTimeOffset nowUtc) =>
+        ActiveSession is null
+            ? AuthorizationDecision.Deny("UNAUTHENTICATED", "Operator PIN / badge sign-in required.")
+            : RbacPolicyEngine.EvaluateRefundCap(ActiveSession, ActiveOutletId, refundMinor, nowUtc);
+
     public Task<CachedFoodPhotoFetchResult> LoadTouchTileThumbnailAsync(Guid mediaId, CancellationToken ct = default) =>
         _photoCache.GetOrRefreshAsync(mediaId, "thumb_128", ct);
 }
@@ -227,7 +240,8 @@ public sealed record KdsTicketCard(
     IReadOnlyList<(string KitchenItemName, int Quantity, IReadOnlyList<string> Modifiers)> Lines,
     TimeSpan Elapsed,
     TimeSpan SlaTarget,
-    bool IsRush)
+    bool IsRush,
+    string? KotDisplayNumber = null)
 {
     public AccessibleStatusBadge SlaBadge => AccessibleSlaFormatter.FormatPrepSla(Elapsed, SlaTarget);
 }

@@ -121,4 +121,11 @@ class ManagerOperationsController(
             expectedHex.toByteArray(StandardCharsets.UTF_8)
         )
     }
+
+    companion object {
+        const val OP_VOID_POST_KOT = "pos.void.post_kot"
+        const val OP_HIGH_DISCOUNT = "pos.discount.high"
+        const val OP_REFUND_CREDIT_NOTE = "pos.refund.credit_note"
+        const val OP_PETTY_CASH_HIGH = "pos.drawer.no_sale"
+    }
 }

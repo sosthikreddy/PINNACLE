@@ -27,11 +27,11 @@ public static class PosProfileCatalog
 {
     public static readonly IReadOnlyList<PosProfileDefinition> All =
     [
-        new("FULL_DINE_IN_TABLE", "Full Service Dine-In POS", "Table floor plan, captain ordering, split checks, course firing & KDS.", ["pos_core", "kds", "menu_media", "qr_ordering", "ebill", "reservations", "staff_attendance"]),
-        new("QUICK_SERVICE_COUNTER", "Quick Service / Counter QSR POS", "Fast barcode/touch billing, token queue display & instant UPI/card settle.", ["pos_core", "kds", "menu_media", "ebill", "inventory_bom"]),
-        new("CAFE_BAKERY_SCALE", "Cafe, Bakery & Self-Serve POS", "Quick modifiers, weight/combo items, loyalty rewards & guest e-bills.", ["pos_core", "menu_media", "loyalty_crm", "ebill", "inventory_bom"]),
-        new("CLOUD_KITCHEN_AGGREGATOR", "Cloud Kitchen Multi-Brand POS", "Aggregator order intake, multi-station KDS & recipe consumption tracking.", ["pos_core", "kds", "aggregator_gateway", "inventory_bom", "forecasting"]),
-        new("ENTERPRISE_FRANCHISE", "Enterprise Multi-Outlet Franchise", "All modules unlocked with central commissary, franchise governance & multi-outlet remote sync.", ["pos_core", "kds", "menu_media", "qr_ordering", "inventory_bom", "khata", "loyalty_crm", "ebill", "feedback_google", "staff_attendance", "advanced_analytics", "aggregator_gateway", "multi_outlet_sync", "commissary", "reservations", "forecasting"])
+        new("FULL_DINE_IN_TABLE", "Full Service Dine-In POS", "Table floor plan, captain ordering, split checks, course firing & KDS.", ["pos_core", "kds", "menu_media", "qr_ordering", "ebill", "reservations", "staff_attendance", "payments_dynamic_qr_edc", "petty_cash_vouchers", "lan_multi_terminal_failover", "staff_pin_nfc_switch"]),
+        new("QUICK_SERVICE_COUNTER", "Quick Service / Counter QSR POS", "Fast barcode/touch billing, token queue display & instant UPI/card settle.", ["pos_core", "kds", "menu_media", "ebill", "inventory_bom", "payments_dynamic_qr_edc", "petty_cash_vouchers", "lan_multi_terminal_failover", "staff_pin_nfc_switch"]),
+        new("CAFE_BAKERY_SCALE", "Cafe, Bakery & Self-Serve POS", "Quick modifiers, weight/combo items, loyalty rewards & guest e-bills.", ["pos_core", "menu_media", "loyalty_crm", "ebill", "inventory_bom", "payments_dynamic_qr_edc", "petty_cash_vouchers", "staff_pin_nfc_switch"]),
+        new("CLOUD_KITCHEN_AGGREGATOR", "Cloud Kitchen Multi-Brand POS", "Aggregator order intake, multi-station KDS & recipe consumption tracking.", ["pos_core", "kds", "aggregator_gateway", "inventory_bom", "forecasting", "lan_multi_terminal_failover", "staff_pin_nfc_switch"]),
+        new("ENTERPRISE_FRANCHISE", "Enterprise Multi-Outlet Franchise", "All modules unlocked with central commissary, franchise governance & multi-outlet remote sync.", ["pos_core", "kds", "menu_media", "qr_ordering", "inventory_bom", "khata", "loyalty_crm", "ebill", "feedback_google", "staff_attendance", "advanced_analytics", "aggregator_gateway", "multi_outlet_sync", "commissary", "reservations", "forecasting", "payments_dynamic_qr_edc", "petty_cash_vouchers", "lan_multi_terminal_failover", "staff_pin_nfc_switch"])
     ];
 }
 

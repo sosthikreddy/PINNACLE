@@ -116,6 +116,7 @@ public sealed record SubmitLicensePaymentOrTrialRequest(
 public sealed record AdminApproveLicenseRequest(string? ReviewNotes, int? ValidDays, string? OverridePosProfile, string[]? OverrideModules);
 public sealed record AdminRejectLicenseRequest(string Reason, string? ReviewNotes);
 public sealed record AdminSuspendLicenseRequest(string? Reason);
+public sealed record AdminUpdateTenantModulesRequest(string[] EnabledModules);
 
 public sealed record UpdateSoftwareReleaseRequest(
     string DisplayName,
@@ -185,6 +186,10 @@ public static class SaasPlatformFlowEndpoints
                 addOnModules = new[]
                 {
                     new { id = "pos_core", label = "Core Touch Billing & GST/VAT Receipts", required = true },
+                    new { id = "payments_dynamic_qr_edc", label = "Dynamic UPI QR, EDC Push & Audited UTR Fallback", required = false },
+                    new { id = "petty_cash_vouchers", label = "Petty Cash & Register Drawer Payouts", required = false },
+                    new { id = "lan_multi_terminal_failover", label = "Zero-Internet LAN Failover & Multi-Terminal Blocks", required = false },
+                    new { id = "staff_pin_nfc_switch", label = "Fast 4-Digit PIN / NFC Operator Switch & Role Caps", required = false },
                     new { id = "kds", label = "Kitchen Display System (KDS)", required = false },
                     new { id = "menu_media", label = "Bulk Menu Studio (CSV Upload/Download/Edit/Remove)", required = false },
                     new { id = "qr_ordering", label = "Table Guest QR Ordering & E-Bill", required = false },
@@ -1116,6 +1121,65 @@ public static class SaasPlatformFlowEndpoints
 
             await session.CommitAsync(ct);
             return Results.Ok(new { requestId, tenantId, status = LicenseRequestStates.Suspended, reason });
+        }).RequireAuthorization("PlatformAdmin");
+
+        app.MapPut("/api/v1/admin/tenants/{tenantId:guid}/modules", async (
+            Guid tenantId,
+            AdminUpdateTenantModulesRequest req,
+            TenantDbSessionFactory db,
+            Ed25519KeyPair keys,
+            CancellationToken ct) =>
+        {
+            var nextMods = (req.EnabledModules ?? [])
+                .Select(m => m.Trim().ToLowerInvariant())
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Append("pos_core")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+
+            string packId = "IN-GST-DPDP";
+            string posProfile = "FULL_DINE_IN_TABLE";
+            await using (var q = new NpgsqlCommand(
+                "SELECT jurisdiction_pack_id FROM public.tenants WHERE tenant_id = @tid;",
+                session.Connection, session.Transaction))
+            {
+                q.Parameters.AddWithValue("tid", tenantId);
+                var p = await q.ExecuteScalarAsync(ct) as string;
+                if (p is null) return Results.NotFound(new { error = "TENANT_NOT_FOUND" });
+                packId = p;
+            }
+
+            var outlets = new List<(Guid OutletId, string PosProfile)>();
+            await using (var oCmd = new NpgsqlCommand(
+                "SELECT outlet_id, pos_profile FROM public.outlets WHERE tenant_id = @tid;",
+                session.Connection, session.Transaction))
+            {
+                oCmd.Parameters.AddWithValue("tid", tenantId);
+                await using var r = await oCmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    outlets.Add((r.GetGuid(0), r.IsDBNull(1) ? posProfile : r.GetString(1)));
+                }
+            }
+
+            await using (var updReq = new NpgsqlCommand(
+                "UPDATE public.license_requests SET requested_modules = @mods, updated_at_utc = NOW() WHERE tenant_id = @tid;",
+                session.Connection, session.Transaction))
+            {
+                updReq.Parameters.AddWithValue("mods", nextMods);
+                updReq.Parameters.AddWithValue("tid", tenantId);
+                await updReq.ExecuteNonQueryAsync(ct);
+            }
+
+            foreach (var (oid, opp) in outlets)
+            {
+                await IssueBundleWithinSessionAsync(session, keys, tenantId, oid, packId, opp, nextMods, "{}", 365, 7, ct);
+            }
+
+            await session.CommitAsync(ct);
+            return Results.Ok(new { tenantId, enabledModules = nextMods, updatedOutlets = outlets.Count });
         }).RequireAuthorization("PlatformAdmin");
 
         app.MapPost("/api/v1/admin/license-requests/{requestId:guid}/restore", async (

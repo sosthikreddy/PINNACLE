@@ -44,7 +44,8 @@ data class KdsTicketUiCard(
     val elapsedSeconds: Long,
     val slaTargetSeconds: Int,
     val isRush: Boolean,
-    val isBumped: Boolean = false
+    val isBumped: Boolean = false,
+    val kotDisplayNumber: String = ""
 ) {
     fun slaBadge(): AccessibleSlaStatus = AccessibleSlaFormatter.format(elapsedSeconds, slaTargetSeconds)
 }

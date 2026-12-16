@@ -125,11 +125,13 @@ public sealed class InvoiceLedgerService
                 string prevHash = GenesisHash;
                 if (nextSeq > 1)
                 {
-                    await using var prevCmd = new NpgsqlCommand(
-                        "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND sequence_no = @prevSeq;",
-                        conn,
-                        tx);
+                    var hasSeriesCol = await HasSeriesPrefixColumnAsync(conn, tx, ct);
+                    var prevSql = hasSeriesCol
+                        ? "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND series_prefix = @sp AND sequence_no = @prevSeq;"
+                        : "SELECT invoice_hash FROM public.invoices WHERE outlet_id = @oid AND sequence_no = @prevSeq;";
+                    await using var prevCmd = new NpgsqlCommand(prevSql, conn, tx);
                     prevCmd.Parameters.AddWithValue("oid", req.OutletId);
+                    if (hasSeriesCol) prevCmd.Parameters.AddWithValue("sp", req.SeriesPrefix);
                     prevCmd.Parameters.AddWithValue("prevSeq", nextSeq - 1);
                     prevHash = (await prevCmd.ExecuteScalarAsync(ct) as string) ?? GenesisHash;
                 }
@@ -156,23 +158,37 @@ public sealed class InvoiceLedgerService
                     new FiscalSignContext(req.TenantId, req.OutletId, invoiceNumber, req.JurisdictionPackId, grandTotal, taxTotal, invoiceHash, issuedAt),
                     ct);
 
-                await using (var insInv = new NpgsqlCommand(
-                    @"INSERT INTO public.invoices
-                      (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, order_id, shift_id, jurisdiction_pack_id, currency_code,
-                       subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
-                       invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
-                      VALUES
-                      (@id, @tid, @oid, @seq, @num, @ord, @shf, @pack, @curr,
-                       @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
-                       @hash, @fsign, @fpay, 'CLOSED', @issued);",
-                    conn,
-                    tx))
+                var hasSeriesForIns = await HasSeriesPrefixColumnAsync(conn, tx, ct);
+                var insInvSql = hasSeriesForIns
+                    ? @"INSERT INTO public.invoices
+                        (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, series_prefix, issuing_terminal_id, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                         subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                         invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                        VALUES
+                        (@id, @tid, @oid, @seq, @num, @sp, @term, @ord, @shf, @pack, @curr,
+                         @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                         @hash, @fsign, @fpay, 'CLOSED', @issued);"
+                    : @"INSERT INTO public.invoices
+                        (invoice_id, tenant_id, outlet_id, sequence_no, invoice_number, order_id, shift_id, jurisdiction_pack_id, currency_code,
+                         subtotal_minor, discount_minor, tax_total_minor, grand_total_minor, tax_breakdown_json, canonical_payload, prev_invoice_hash,
+                         invoice_hash, fiscal_signer_name, fiscal_payload, status, issued_at_utc)
+                        VALUES
+                        (@id, @tid, @oid, @seq, @num, @ord, @shf, @pack, @curr,
+                         @sub, @disc, @tax, @grand, @tb::jsonb, @canon, @prev,
+                         @hash, @fsign, @fpay, 'CLOSED', @issued);";
+
+                await using (var insInv = new NpgsqlCommand(insInvSql, conn, tx))
                 {
                     insInv.Parameters.AddWithValue("id", invoiceId);
                     insInv.Parameters.AddWithValue("tid", req.TenantId);
                     insInv.Parameters.AddWithValue("oid", req.OutletId);
                     insInv.Parameters.AddWithValue("seq", nextSeq);
                     insInv.Parameters.AddWithValue("num", invoiceNumber);
+                    if (hasSeriesForIns)
+                    {
+                        insInv.Parameters.AddWithValue("sp", req.SeriesPrefix);
+                        insInv.Parameters.AddWithValue("term", req.ActorDeviceId);
+                    }
                     insInv.Parameters.AddWithValue("ord", req.OrderId);
                     insInv.Parameters.AddWithValue("shf", req.ShiftId);
                     insInv.Parameters.AddWithValue("pack", req.JurisdictionPackId);
@@ -244,19 +260,47 @@ public sealed class InvoiceLedgerService
         throw new InvalidOperationException("Exhausted serialization retries.");
     }
 
-    public async Task<HashChainVerificationResult> VerifyHashChainAsync(Guid outletId, CancellationToken ct = default)
+    public Task<HashChainVerificationResult> VerifyHashChainAsync(Guid outletId, CancellationToken ct = default) =>
+        VerifyHashChainAsync(outletId, seriesPrefix: null, ct);
+
+    public async Task<HashChainVerificationResult> VerifyHashChainAsync(Guid outletId, string? seriesPrefix, CancellationToken ct = default)
     {
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
-        await using var cmd = new NpgsqlCommand(
-            @"SELECT invoice_id, tenant_id, sequence_no, invoice_number, jurisdiction_pack_id, currency_code,
-                     subtotal_minor, discount_minor, tax_total_minor, grand_total_minor,
-                     canonical_payload, prev_invoice_hash, invoice_hash, issued_at_utc
-              FROM public.invoices
-              WHERE outlet_id = @oid
-              ORDER BY sequence_no ASC;",
-            conn);
+        var hasSeriesCol = await HasSeriesPrefixColumnAsync(conn, tx: null, ct);
+        string sql;
+        if (hasSeriesCol)
+        {
+            var effectiveSeries = seriesPrefix;
+            if (string.IsNullOrWhiteSpace(effectiveSeries))
+            {
+                await using var firstCmd = new NpgsqlCommand(
+                    "SELECT series_prefix FROM public.invoices WHERE outlet_id = @oid ORDER BY issued_at_utc ASC LIMIT 1;",
+                    conn);
+                firstCmd.Parameters.AddWithValue("oid", outletId);
+                effectiveSeries = (await firstCmd.ExecuteScalarAsync(ct) as string) ?? "INV";
+            }
+            seriesPrefix = effectiveSeries;
+            sql = @"SELECT invoice_id, tenant_id, sequence_no, invoice_number, jurisdiction_pack_id, currency_code,
+                           subtotal_minor, discount_minor, tax_total_minor, grand_total_minor,
+                           canonical_payload, prev_invoice_hash, invoice_hash, issued_at_utc
+                    FROM public.invoices
+                    WHERE outlet_id = @oid AND series_prefix = @sp
+                    ORDER BY sequence_no ASC;";
+        }
+        else
+        {
+            sql = @"SELECT invoice_id, tenant_id, sequence_no, invoice_number, jurisdiction_pack_id, currency_code,
+                           subtotal_minor, discount_minor, tax_total_minor, grand_total_minor,
+                           canonical_payload, prev_invoice_hash, invoice_hash, issued_at_utc
+                    FROM public.invoices
+                    WHERE outlet_id = @oid
+                    ORDER BY sequence_no ASC;";
+        }
+
+        await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("oid", outletId);
+        if (hasSeriesCol && seriesPrefix is not null) cmd.Parameters.AddWithValue("sp", seriesPrefix);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         long expectedSeq = 1;
@@ -308,6 +352,44 @@ public sealed class InvoiceLedgerService
         }
 
         return new HashChainVerificationResult(true, count, null, null);
+    }
+
+    public async Task<IReadOnlyDictionary<string, HashChainVerificationResult>> VerifyAllSeriesHashChainsAsync(Guid outletId, CancellationToken ct = default)
+    {
+        var results = new Dictionary<string, HashChainVerificationResult>(StringComparer.Ordinal);
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        var hasSeriesCol = await HasSeriesPrefixColumnAsync(conn, tx: null, ct);
+        if (!hasSeriesCol)
+        {
+            results["DEFAULT"] = await VerifyHashChainAsync(outletId, ct);
+            return results;
+        }
+
+        var series = new List<string>();
+        await using (var sCmd = new NpgsqlCommand(
+            "SELECT DISTINCT series_prefix FROM public.invoices WHERE outlet_id = @oid ORDER BY series_prefix ASC;",
+            conn))
+        {
+            sCmd.Parameters.AddWithValue("oid", outletId);
+            await using var r = await sCmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) series.Add(r.GetString(0));
+        }
+
+        foreach (var sp in series)
+        {
+            results[sp] = await VerifyHashChainAsync(outletId, sp, ct);
+        }
+        return results;
+    }
+
+    private static async Task<bool> HasSeriesPrefixColumnAsync(NpgsqlConnection conn, NpgsqlTransaction? tx, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'invoices' AND column_name = 'series_prefix');",
+            conn,
+            tx);
+        return Convert.ToBoolean(await cmd.ExecuteScalarAsync(ct));
     }
 
     public static string BuildCanonicalPayload(

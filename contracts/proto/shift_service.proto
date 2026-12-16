@@ -25,8 +25,19 @@ option java_multiple_files = true;
 service ShiftService {
   rpc OpenRegisterShift(OpenShiftRequest) returns (ShiftStateResponse);
   rpc RecordCashDrop(CashDropRequest) returns (OperationAck);
+  rpc RecordPettyCashVoucher(PettyCashVoucherRequest) returns (OperationAck);
   rpc CloseRegisterShift(CloseShiftRequest) returns (ShiftCloseSummary);
   rpc OpenCashDrawerNoSale(OpenCashDrawerRequest) returns (OperationAck);
+}
+
+message PettyCashVoucherRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string shift_id = 3;
+  string expense_category = 4;
+  MoneyMinor amount = 5;
+  string reason = 6;
+  string override_approval_token = 7;
 }
 
 message OpenShiftRequest {
@@ -73,4 +84,6 @@ message ShiftCloseSummary {
   MoneyMinor expected_cash = 4;
   MoneyMinor counted_cash = 5;
   MoneyMinor variance = 6;
+  MoneyMinor cash_refunds = 7;
+  MoneyMinor petty_cash_payouts = 8;
 }

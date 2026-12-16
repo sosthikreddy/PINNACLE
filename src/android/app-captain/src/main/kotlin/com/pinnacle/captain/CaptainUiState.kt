@@ -34,8 +34,23 @@ class CaptainOrderController(
 
     val hasBillingSettlementAccess: Boolean = false
     val hasRefundAccess: Boolean = false
+    val hasPostKotVoidAccess: Boolean = false
+    val hasPreKotVoidAccess: Boolean = true
     val hasAdminAccess: Boolean = false
     val hasPiiRevealAccess: Boolean = false
+
+    var lastKotDisplayNumber: String? = null
+        private set
+    var activeOperatorDisplayName: String = "Captain"
+        private set
+
+    fun switchOperatorDisplay(fullName: String) {
+        if (fullName.isNotBlank()) activeOperatorDisplayName = fullName.trim()
+    }
+
+    fun recordDailyKotIssued(kotDisplayNumber: String) {
+        if (kotDisplayNumber.isNotBlank()) lastKotDisplayNumber = kotDisplayNumber.trim()
+    }
 
     fun signIn(identity: StaffSessionIdentity, outletId: UUID): RoleCheckResult =
         RbacAppRoleGuard.authorizeAppEntry(AndroidAppProfile.CAPTAIN_FLOOR, identity, outletId)
