@@ -754,7 +754,7 @@ public static class SaasPlatformFlowEndpoints
         }).RequireAuthorization("TenantOwner");
 
         // Signed Download File Streamer (validates HMAC + live DB APPROVED/ACTIVE state before serving)
-        app.MapGet("/api/v1/downloads/file/{artifactId}", async (
+        app.MapMethods("/api/v1/downloads/file/{artifactId}", ["GET", "HEAD"], async (
             string artifactId,
             Guid tid,
             Guid rid,
