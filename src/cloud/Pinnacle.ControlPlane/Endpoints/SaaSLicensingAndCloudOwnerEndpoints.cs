@@ -157,6 +157,15 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 await bCmd.ExecuteNonQueryAsync(ct);
             }
 
+            await using (var lrCmd = new NpgsqlCommand(
+                "UPDATE public.license_requests SET status = 'SUSPENDED', rejection_reason = @r, updated_at_utc = NOW() WHERE tenant_id = @tid;",
+                session.Connection, session.Transaction))
+            {
+                lrCmd.Parameters.AddWithValue("tid", tenantId);
+                lrCmd.Parameters.AddWithValue("r", reason);
+                await lrCmd.ExecuteNonQueryAsync(ct);
+            }
+
             await session.CommitAsync(ct);
             return Results.Ok(new { tenantId, licenseStatus = "REVOKED", reason, revokedAtUtc = DateTimeOffset.UtcNow });
         }).RequireAuthorization("PlatformAdmin");
@@ -184,6 +193,14 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             {
                 bCmd.Parameters.AddWithValue("tid", tenantId);
                 await bCmd.ExecuteNonQueryAsync(ct);
+            }
+
+            await using (var lrCmd = new NpgsqlCommand(
+                "UPDATE public.license_requests SET status = CASE WHEN activated_at_utc IS NOT NULL THEN 'ACTIVE' ELSE 'APPROVED_AWAITING_ACTIVATION' END, rejection_reason = NULL, updated_at_utc = NOW() WHERE tenant_id = @tid AND status = 'SUSPENDED';",
+                session.Connection, session.Transaction))
+            {
+                lrCmd.Parameters.AddWithValue("tid", tenantId);
+                await lrCmd.ExecuteNonQueryAsync(ct);
             }
 
             await session.CommitAsync(ct);

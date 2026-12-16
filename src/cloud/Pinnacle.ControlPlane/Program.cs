@@ -51,6 +51,7 @@ var licenseKeyPair = string.IsNullOrWhiteSpace(edPrivB64)
 
 builder.Services.AddSingleton(jwtService);
 builder.Services.AddSingleton(licenseKeyPair);
+builder.Services.AddSingleton(new SignedDownloadTokenService(licenseKeyPair));
 builder.Services.AddSingleton(_ => new TenantDbSessionFactory(appConn, adminConn));
 
 if (!string.IsNullOrWhiteSpace(adminConn))
@@ -97,20 +98,26 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
+// Hard Zone Isolation: Admin APIs are strictly unreachable on public client origin/port
+app.Use(async (ctx, next) =>
+{
+    var zone = ctx.Request.Headers["X-Pinnacle-Zone"].FirstOrDefault();
+    if (ctx.Request.Path.StartsWithSegments("/api/v1/admin") &&
+        (string.Equals(zone, "public-client", StringComparison.OrdinalIgnoreCase) || ctx.Connection.LocalPort == 5000))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
+});
+
 var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
 if (Directory.Exists(wwwrootDir))
 {
     var provider = new PhysicalFileProvider(wwwrootDir);
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = provider });
     app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
-
-    var indexPath = Path.Combine(wwwrootDir, "index.html");
-    foreach (var spaPath in new[] { "/owner-dashboard", "/download-client" })
-    {
-        app.MapGet(spaPath, () => File.Exists(indexPath)
-            ? Results.File(indexPath, "text/html; charset=utf-8")
-            : Results.NotFound());
-    }
 }
 
 app.UseAuthentication();
@@ -459,9 +466,10 @@ app.MapPost("/api/v1/admin/payment-providers", async (
     return Results.Ok(new { providerId = req.ProviderId.Trim().ToUpperInvariant(), status = "REGISTERED" });
 }).RequireAuthorization("PlatformAdmin");
 
-// Platform Admin MFA-Ready Auth (physically isolated control_admin.platform_admins)
+// Platform Admin MFA-Ready Auth (physically isolated control_admin.platform_admins, IP allowlist & short session timeout)
 app.MapPost("/api/v1/admin/auth/login", async (
     PlatformAdminLoginRequest req,
+    HttpContext httpCtx,
     TenantDbSessionFactory db,
     ControlPlaneJwtService jwt,
     CancellationToken ct) =>
@@ -472,6 +480,28 @@ app.MapPost("/api/v1/admin/auth/login", async (
     }
 
     await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+
+    var sessionTimeoutMinutes = 20;
+    string[] ipAllowlist = [];
+    try
+    {
+        await using var setCmd = new NpgsqlCommand(
+            "SELECT session_timeout_minutes, admin_ip_allowlist FROM control_admin.platform_settings WHERE settings_id = 1;",
+            conn);
+        await using var sr = await setCmd.ExecuteReaderAsync(ct);
+        if (await sr.ReadAsync(ct))
+        {
+            sessionTimeoutMinutes = sr.GetInt32(0);
+            ipAllowlist = sr.GetFieldValue<string[]>(1);
+        }
+    }
+    catch { /* Default security settings if not yet migrated */ }
+
+    if (!SaasPlatformFlowEndpoints.IsAdminIpAllowed(httpCtx, ipAllowlist))
+    {
+        return Results.Json(new { error = "ADMIN_IP_NOT_ALLOWLISTED" }, statusCode: StatusCodes.Status403Forbidden);
+    }
+
     await using var cmd = new NpgsqlCommand(
         "SELECT admin_id, password_hash, password_salt, mfa_required, totp_secret_base32, is_active FROM control_admin.platform_admins WHERE username = @u;",
         conn);
@@ -500,8 +530,8 @@ app.MapPost("/api/v1/admin/auth/login", async (
         return Results.Json(new { error = "MFA_TOTP_REQUIRED_OR_INVALID" }, statusCode: StatusCodes.Status401Unauthorized);
     }
 
-    var token = jwt.IssuePlatformAdminToken(adminId, req.Username.Trim());
-    return Results.Ok(new { adminId, username = req.Username.Trim(), accessToken = token });
+    var token = jwt.IssuePlatformAdminToken(adminId, req.Username.Trim(), TimeSpan.FromMinutes(sessionTimeoutMinutes));
+    return Results.Ok(new { adminId, username = req.Username.Trim(), accessToken = token, sessionTimeoutMinutes });
 });
 
 // Platform Admin: Tenant Metadata & Licensing Control List (Zero restaurant operational data / Zero PII)
@@ -765,6 +795,7 @@ app.MapGet("/api/v1/admin/releases", async (TenantDbSessionFactory db, Cancellat
 }).RequireAuthorization("PlatformAdmin");
 
 app.MapSaaSLicensingAndCloudOwnerRoutes();
+app.MapSaasPlatformFlowRoutes();
 
 app.Run();
 

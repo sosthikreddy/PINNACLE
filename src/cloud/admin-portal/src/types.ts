@@ -15,32 +15,67 @@
 
 export type ThemeMode = "light" | "dark";
 
-export interface JurisdictionPack {
-  packId: string;
-  version: string;
-  countryCode: string;
-  displayName: string;
-  currencyCode: string;
-  privacyRegime: string;
-  foodSafetyLabel: string;
-}
-
-export interface PaymentProviderSpec {
-  providerId: string;
-  displayName: string;
-  supportedJurisdictions: string[];
-  supportedModes: string[];
-  apiDocsUrl: string;
-  driverType: string;
-  requiresOnlineRelay: boolean;
-  complianceNotes: string;
-}
-
 export interface PosProfileDefinition {
   id: string;
   displayName: string;
   description: string;
   recommendedModules: string[];
+}
+
+export interface PlatformSettingsSpec {
+  approvalMode: "MANUAL" | "AUTO";
+  autoApprovePaid: boolean;
+  autoApproveTrial: boolean;
+  defaultTrialDays: number;
+  sessionTimeoutMinutes: number;
+  adminIpAllowlist: string[];
+  updatedAtUtc?: string;
+}
+
+export interface AdminLicenseRequestItem {
+  requestId: string;
+  tenantId: string;
+  outletId: string;
+  posProfile: string;
+  requestedModules: string[];
+  terminalCounts: Record<string, number>;
+  requirementsNotes?: string | null;
+  planType: string;
+  billingCycle: string;
+  paymentGateway?: string | null;
+  paymentReference?: string | null;
+  paymentAmountMinor: number;
+  paymentStatus: string;
+  refundStatus: string;
+  status: string;
+  licenseKey?: string | null;
+  rejectionReason?: string | null;
+  reviewNotes?: string | null;
+  trialDays: number;
+  approvedAtUtc?: string | null;
+  activatedAtUtc?: string | null;
+  expiresAtUtc?: string | null;
+  boundDeviceName?: string | null;
+  createdAtUtc: string;
+  brandName: string;
+  jurisdictionPackId: string;
+  outletName: string;
+  ownerFullName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+}
+
+export interface SoftwareReleaseCatalogItem {
+  artifactId: string;
+  platform: string;
+  displayName: string;
+  description: string;
+  version: string;
+  fileName: string;
+  downloadPath: string;
+  sha256Hex?: string | null;
+  isActive: boolean;
+  updatedAtUtc?: string;
 }
 
 export interface TenantMetadata {
@@ -62,122 +97,11 @@ export interface TenantMetadata {
   ownerUsername?: string | null;
 }
 
-export interface HeartbeatSummary {
-  heartbeatId: string;
-  tenantId: string;
-  outletId: string;
-  appVersion: string;
-  dataBoundaryMode: string;
-  receivedAtUtc: string;
-}
-
-export interface ReleaseArtifact {
-  releaseId: string;
-  channel: string;
-  platform: string;
-  version: string;
-  sha256Hex: string;
-  ed25519Signature: string;
-  publishedAtUtc: string;
-}
-
-export interface CloudOwnerOutletSummary {
-  outletId: string;
-  outletCode: string;
+export interface BootstrapCreatedResponse {
+  adminId: string;
+  username: string;
   displayName: string;
-  posProfile: string;
-  status: string;
-  menuItemCount: number;
-  activeTablesCount: number;
-  pendingOutboxCount: number;
-  todayOrdersCount: number;
-  todayGrossSalesMinor: number;
-  todayTaxMinor: number;
-  lastSyncUtc?: string | null;
-  enabledModules: string[];
-  validUntilUtc?: string | null;
+  totpSecretBase32: string;
+  otpauthUri: string;
+  currentTotpCode: string;
 }
-
-export interface CloudOwnerSyncedOrder {
-  syncRecordId: string;
-  outletId: string;
-  outletName: string;
-  localOrderRef: string;
-  channel: string;
-  orderTotalMinor: number;
-  taxMinor: number;
-  itemCount: number;
-  status: string;
-  occurredAtUtc: string;
-  syncedAtUtc: string;
-}
-
-export interface CloudOwnerDashboardResponse {
-  tenant: {
-    tenantId: string;
-    legalName: string;
-    brandName: string;
-    countryCode: string;
-    stateOrRegion: string;
-    jurisdictionPackId: string;
-    licenseStatus: string;
-    revocationReason?: string | null;
-    dataBoundaryMode: string;
-  };
-  totals: {
-    outletCount: number;
-    totalOrdersToday: number;
-    totalGrossSalesMinorToday: number;
-    totalTaxMinorToday: number;
-  };
-  outlets: CloudOwnerOutletSummary[];
-  recentSyncedOrders: CloudOwnerSyncedOrder[];
-}
-
-export const ALL_MODULE_FLAGS = [
-  "pos_core",
-  "kds",
-  "menu_media",
-  "inventory_bom",
-  "khata",
-  "loyalty_crm",
-  "ebill",
-  "feedback_google",
-  "qr_ordering",
-  "staff_attendance",
-  "advanced_analytics",
-  "aggregator_gateway",
-  "multi_outlet_sync",
-  "commissary",
-  "reservations",
-  "forecasting",
-  "local_ai"
-] as const;
-
-export const MODULE_LABELS: Record<string, string> = {
-  pos_core: "POS Billing Register",
-  kds: "Kitchen Display (KDS)",
-  menu_media: "Bulk Menu & Media",
-  qr_ordering: "Table QR Ordering",
-  inventory_bom: "Inventory & Recipe BOM",
-  khata: "Credit / Khata Ledger",
-  loyalty_crm: "Guest CRM & Loyalty",
-  ebill: "Digital E-Bills",
-  feedback_google: "Google Feedback Flow",
-  staff_attendance: "Staff QR Attendance",
-  advanced_analytics: "Smart Owner Analytics",
-  aggregator_gateway: "Swiggy / Zomato / ONDC",
-  multi_outlet_sync: "Multi-Outlet Cloud Sync",
-  commissary: "Central Commissary",
-  reservations: "Table Reservations",
-  forecasting: "AI Demand Forecasting",
-  local_ai: "Local AI Assistant"
-};
-
-export const ALLOWED_ADMIN_ROUTES = new Set([
-  "tenants",
-  "entitlements",
-  "payments",
-  "releases",
-  "heartbeats"
-]);

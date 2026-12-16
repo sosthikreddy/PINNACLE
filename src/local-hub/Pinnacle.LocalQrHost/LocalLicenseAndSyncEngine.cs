@@ -21,6 +21,14 @@ using Pinnacle.Domain.Security;
 
 namespace Pinnacle.LocalQrHost;
 
+public sealed record MasterLoginActivateRequest(
+    string? CloudUrl,
+    string EmailOrUsername,
+    string Password,
+    string LicenseKey,
+    string? DeviceName = null,
+    string? MachineFingerprint = null);
+
 public sealed record ActivationKitPayload(
     Guid TenantId,
     Guid OutletId,
@@ -189,6 +197,71 @@ public sealed class LocalLicenseAndSyncEngine
             }
 
             return new LicenseGateDecision(true, StatusCodes.Status200OK, "ACTIVE", "Authorized");
+        }
+    }
+
+    public async Task<(bool Activated, int HttpStatus, string Code, string Message, LocalLicensePersistedState State)> MasterActivateViaCloudAsync(
+        MasterLoginActivateRequest req,
+        CancellationToken ct = default)
+    {
+        var envUrl = Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_URL")?.Trim().TrimEnd('/');
+        var candidate = !string.IsNullOrWhiteSpace(req.CloudUrl) ? req.CloudUrl.Trim().TrimEnd('/') : envUrl;
+        if (!string.IsNullOrWhiteSpace(envUrl) &&
+            (string.IsNullOrWhiteSpace(candidate) || candidate.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase) || candidate.Contains("localhost", StringComparison.OrdinalIgnoreCase)))
+        {
+            candidate = envUrl;
+        }
+
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return (false, StatusCodes.Status400BadRequest, "CLOUD_URL_REQUIRED", "Cloud Control Plane URL is required to activate.", GetStatusSnapshot());
+        }
+
+        try
+        {
+            var resp = await _http.PostAsJsonAsync($"{candidate}/api/v1/license/master-activate", new
+            {
+                emailOrUsername = req.EmailOrUsername,
+                password = req.Password,
+                licenseKey = req.LicenseKey,
+                deviceName = string.IsNullOrWhiteSpace(req.DeviceName) ? Environment.MachineName : req.DeviceName.Trim(),
+                machineFingerprint = req.MachineFingerprint
+            }, ct);
+
+            var rawText = await resp.Content.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(rawText) ? "{}" : rawText);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var errCode = doc.RootElement.TryGetProperty("error", out var ep) ? ep.GetString() ?? "ACTIVATION_DENIED" : "ACTIVATION_DENIED";
+                return (false, (int)resp.StatusCode, errCode, $"Cloud activation rejected ({errCode}).", GetStatusSnapshot());
+            }
+
+            var root = doc.RootElement;
+            lock (_lock)
+            {
+                _license.IsActivated = true;
+                _license.LicenseStatus = "ACTIVE";
+                _license.RevocationReason = null;
+                _license.TenantId = root.GetProperty("tenantId").GetGuid();
+                _license.OutletId = root.GetProperty("outletId").GetGuid();
+                _license.OutletName = root.TryGetProperty("outletName", out var on) ? on.GetString() ?? "Main Outlet" : "Main Outlet";
+                _license.PosProfile = root.TryGetProperty("posProfile", out var pp) ? pp.GetString() ?? "FULL_DINE_IN_TABLE" : "FULL_DINE_IN_TABLE";
+                _license.CloudControlPlaneUrl = candidate;
+                _license.CloudSyncToken = root.GetProperty("cloudSyncToken").GetString();
+                if (root.TryGetProperty("enabledModules", out var mp) && mp.ValueKind == JsonValueKind.Array)
+                {
+                    _license.EnabledModules = mp.EnumerateArray().Select(x => x.GetString()!).ToList();
+                }
+                _license.LastCloudCheckUtc = DateTimeOffset.UtcNow;
+                PersistLicenseLocked();
+            }
+
+            await SyncLeaseAndOutboxNowAsync(ct);
+            return (true, StatusCodes.Status200OK, "ACTIVE", "Master App activated and connected to Cloud.", GetStatusSnapshot());
+        }
+        catch (Exception ex)
+        {
+            return (false, StatusCodes.Status502BadGateway, "CLOUD_UNREACHABLE", $"Could not reach Cloud Control Plane: {ex.Message}", GetStatusSnapshot());
         }
     }
 

@@ -63,7 +63,7 @@ public sealed class ControlPlaneJwtService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public string IssuePlatformAdminToken(Guid adminId, string username)
+    public string IssuePlatformAdminToken(Guid adminId, string username, TimeSpan? lifetime = null)
     {
         var claims = new[]
         {
@@ -77,7 +77,7 @@ public sealed class ControlPlaneJwtService
             audience: PlatformAdminAudience,
             claims: claims,
             notBefore: DateTime.UtcNow.AddMinutes(-1),
-            expires: DateTime.UtcNow.AddHours(1),
+            expires: DateTime.UtcNow.Add(lifetime ?? TimeSpan.FromMinutes(20)),
             signingCredentials: SigningCredentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);

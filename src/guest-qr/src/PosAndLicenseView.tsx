@@ -37,6 +37,10 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
   const [cart, setCart] = useState<Record<string, number>>({});
   const [tableLabel, setTableLabel] = useState("Table T-01");
   const [kitJsonText, setKitJsonText] = useState("");
+  const [cloudUrl, setCloudUrl] = useState(() => window.location.origin);
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [licenseKeyInput, setLicenseKeyInput] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -112,6 +116,33 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
       setStatusMsg("License activated & synced with PINNACLE Cloud Control Plane!");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to install license file.");
+    }
+  }
+
+  async function handleMasterLoginActivate(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const resp = await fetch("/api/outlet/license/master-activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+        body: JSON.stringify({
+          cloudUrl: cloudUrl.trim(),
+          emailOrUsername: ownerEmail.trim(),
+          password: ownerPassword,
+          licenseKey: licenseKeyInput.trim()
+        })
+      });
+      const json = (await resp.json()) as { activated?: boolean; message?: string; code?: string; license?: LocalLicenseStatus };
+      if (!resp.ok || !json.activated) {
+        throw new Error(json.message || json.code || "Master App activation denied.");
+      }
+      setOwnerPassword("");
+      await onRefreshLicense();
+      setStatusMsg(`Master App LIVE! Active on POS profile ${json.license?.posProfile} and paired with your Android apps.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Master App login activation failed.");
     }
   }
 
@@ -234,9 +265,26 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense }: Props) 
           </button>
         </div>
 
-        <details style={{ marginTop: 14 }}>
-          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--pnc-accent)" }}>
-            Activate / Update License With Downloaded pinnacle-license.json
+        <details open={!license?.isActivated} style={{ marginTop: 14 }}>
+          <summary style={{ cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: "var(--pnc-accent)" }}>
+            Stage 7 Go-Live: Sign In with Owner Account &amp; License Key
+          </summary>
+          <form onSubmit={handleMasterLoginActivate} style={{ marginTop: 10, display: "grid", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 8 }}>
+              <input className="pnc-input" placeholder="Owner Email / Username" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} required />
+              <input className="pnc-input" type="password" placeholder="Owner Account Password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} required />
+              <input className="pnc-input" placeholder="PINNACLE-XXXX-XXXX-XXXX-XXXX" value={licenseKeyInput} onChange={(e) => setLicenseKeyInput(e.target.value)} required />
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <input className="pnc-input" style={{ flex: 1, minWidth: 220 }} placeholder="Cloud Portal URL (e.g. https://app.yourpos.com)" value={cloudUrl} onChange={(e) => setCloudUrl(e.target.value)} />
+              <button type="submit" className="pnc-btn pnc-btn-accent">Activate &amp; Go Live</button>
+            </div>
+          </form>
+        </details>
+
+        <details style={{ marginTop: 10 }}>
+          <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, color: "var(--pnc-text-muted)" }}>
+            Offline Fallback: Import Downloaded pinnacle-license.json
           </summary>
           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
             <input type="file" accept=".json" onChange={handleLicenseFile} />

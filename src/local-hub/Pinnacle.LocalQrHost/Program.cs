@@ -257,6 +257,20 @@ public static class LocalQrHostAppBuilder
             return Results.Ok(new { activated = true, cloudReachable = reachable, license = state });
         });
 
+        app.MapPost("/api/outlet/license/master-activate", async ([FromBody] MasterLoginActivateRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
+            {
+                return denyResult!;
+            }
+            var res = await licenseSync.MasterActivateViaCloudAsync(body, ct);
+            if (!res.Activated)
+            {
+                return Results.Json(new { activated = false, code = res.Code, message = res.Message }, statusCode: res.HttpStatus);
+            }
+            return Results.Ok(new { activated = true, code = res.Code, message = res.Message, license = res.State });
+        });
+
         app.MapPost("/api/outlet/license/sync-now", async (HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
             if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogRead, out var denyResult))
