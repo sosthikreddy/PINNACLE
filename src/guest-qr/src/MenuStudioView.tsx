@@ -249,6 +249,14 @@ export function MenuStudioView() {
     setSelectedIds(next);
   }
 
+  function updateDraft(itemId: string, patch: Partial<EditableRowDraft>) {
+    setDrafts((prev) => {
+      const existing = prev[itemId];
+      if (!existing) return prev;
+      return { ...prev, [itemId]: { ...existing, ...patch } };
+    });
+  }
+
   async function handleApplySelectedBulkAction(explicitAvailability?: boolean) {
     if (selectedItemIds.length === 0) {
       setErrorMsg("Select one or more menu rows using the checkboxes first.");
@@ -712,7 +720,7 @@ export function MenuStudioView() {
                       {inlineEditMode && draft ? (
                         <input
                           value={draft.name}
-                          onChange={(e) => setDrafts({ ...drafts, [item.itemId]: { ...draft, name: e.target.value } })}
+                          onChange={(e) => updateDraft(item.itemId, { name: e.target.value })}
                           style={{ ...STUDIO_STYLES.input, width: 170, padding: "5px 7px" }}
                         />
                       ) : item.name}
@@ -721,7 +729,7 @@ export function MenuStudioView() {
                       {inlineEditMode && draft ? (
                         <input
                           value={draft.category}
-                          onChange={(e) => setDrafts({ ...drafts, [item.itemId]: { ...draft, category: e.target.value } })}
+                          onChange={(e) => updateDraft(item.itemId, { category: e.target.value })}
                           style={{ ...STUDIO_STYLES.input, width: 105, padding: "5px 7px" }}
                         />
                       ) : item.category}
@@ -730,7 +738,7 @@ export function MenuStudioView() {
                       {inlineEditMode && draft ? (
                         <input
                           value={draft.priceMajor}
-                          onChange={(e) => setDrafts({ ...draft, [item.itemId]: { ...draft, priceMajor: e.target.value } })}
+                          onChange={(e) => updateDraft(item.itemId, { priceMajor: e.target.value })}
                           style={{ ...STUDIO_STYLES.input, width: 75, padding: "5px 7px" }}
                         />
                       ) : formatMoneyMajor(item.unitPriceMinor)}
@@ -739,7 +747,7 @@ export function MenuStudioView() {
                       {inlineEditMode && draft ? (
                         <input
                           value={draft.taxPercent}
-                          onChange={(e) => setDrafts({ ...draft, [item.itemId]: { ...draft, taxPercent: e.target.value } })}
+                          onChange={(e) => updateDraft(item.itemId, { taxPercent: e.target.value })}
                           style={{ ...STUDIO_STYLES.input, width: 55, padding: "5px 7px" }}
                         />
                       ) : `${(item.taxRateBps / 100).toFixed(0)}%`}
@@ -748,7 +756,7 @@ export function MenuStudioView() {
                       {inlineEditMode && draft ? (
                         <select
                           value={draft.dietaryTag}
-                          onChange={(e) => setDrafts({ ...draft, [item.itemId]: { ...draft, dietaryTag: e.target.value } })}
+                          onChange={(e) => updateDraft(item.itemId, { dietaryTag: e.target.value })}
                           style={{ ...STUDIO_STYLES.input, padding: "5px 7px" }}
                         >
                           <option value="VEG">VEG</option>
@@ -762,7 +770,7 @@ export function MenuStudioView() {
                       {inlineEditMode && draft ? (
                         <input
                           value={draft.kitchenStation}
-                          onChange={(e) => setDrafts({ ...draft, [item.itemId]: { ...draft, kitchenStation: e.target.value } })}
+                          onChange={(e) => updateDraft(item.itemId, { kitchenStation: e.target.value })}
                           style={{ ...STUDIO_STYLES.input, width: 105, padding: "5px 7px" }}
                         />
                       ) : item.kitchenStation}
@@ -772,7 +780,7 @@ export function MenuStudioView() {
                         <input
                           type="checkbox"
                           checked={draft.is86Available}
-                          onChange={(e) => setDrafts({ ...drafts, [item.itemId]: { ...draft, is86Available: e.target.checked } })}
+                          onChange={(e) => updateDraft(item.itemId, { is86Available: e.target.checked })}
                         />
                       ) : (
                         <span style={{ color: item.is86Available ? "#22C55E" : "#F59E0B", fontWeight: 600 }}>
