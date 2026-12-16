@@ -22,26 +22,25 @@ const ANDROID_APPS = [
 ];
 
 export function InstallAppsView() {
-  const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5000";
-
   return (
     <div className="pnc-animate-in">
       <section className="pnc-card pnc-card-interactive">
-        <span className="pnc-badge pnc-badge-accent">INSTALL ON RESTAURANT COMPUTER (WINDOWS)</span>
-        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Download Complete Windows Setup Bundle</h2>
+        <span className="pnc-badge pnc-badge-accent">LICENSED SOFTWARE DOWNLOADS (GATED)</span>
+        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Download Installers From Your Client Portal</h2>
         <p style={{ fontSize: 13.5, color: "var(--pnc-text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-          Downloads everything needed on a fresh restaurant computer (local hub, POS, Menu Studio &amp; sync engine — no Docker or developer software required).
+          For security, installer packages and Android APKs are issued exclusively through temporary signed links inside your{" "}
+          <strong>Restaurant Owner Portal</strong> once your license request is approved.
         </p>
-        <a href="/downloads/PINNACLE-Restaurant-Client-Setup.zip" download className="pnc-btn pnc-btn-accent">
-          Download PINNACLE-Restaurant-Client-Setup.zip
+        <a href="/" className="pnc-btn pnc-btn-accent">
+          Open Restaurant Client Portal (Software &amp; Downloads)
         </a>
       </section>
 
       <section className="pnc-card">
-        <span className="pnc-badge pnc-badge-active">INSTALL ON PHONES &amp; TABLETS (NO CABLES)</span>
-        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Android Apps Over-The-Air Download</h2>
+        <span className="pnc-badge pnc-badge-active">PAIRED ANDROID COMPANION APPS</span>
+        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Supported Outlet Android Applications</h2>
         <p style={{ fontSize: 13.5, color: "var(--pnc-text-muted)", lineHeight: 1.55, marginTop: 0 }}>
-          Open <strong>{origin}/install-apps/</strong> in Chrome on any Android phone or kitchen tablet connected to your Wi-Fi, then tap Download below.
+          Sign into your Client Portal &rarr; <strong>Software &amp; Outlets</strong> to generate 15-minute signed APK links for each device below.
         </p>
 
         <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
@@ -64,9 +63,9 @@ export function InstallAppsView() {
                 <div style={{ fontWeight: 700, fontSize: 15 }}>{app.name}</div>
                 <div style={{ fontSize: 12, color: "var(--pnc-text-muted)" }}>{app.desc} (<code>{app.pkg}</code>)</div>
               </div>
-              <a href={`/apks/${app.file}`} download={app.file} className="pnc-btn pnc-btn-accent">
-                Download APK
-              </a>
+              <span className="pnc-badge pnc-badge-accent" style={{ fontSize: 11 }}>
+                {app.file}
+              </span>
             </div>
           ))}
         </div>

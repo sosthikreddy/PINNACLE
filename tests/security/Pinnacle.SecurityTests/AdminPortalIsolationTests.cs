@@ -308,4 +308,156 @@ public sealed class AdminPortalIsolationTests : IAsyncLifetime
             }
         }
     }
+
+    [Fact]
+    public async Task Step0_7_Client_Portal_Cannot_Reach_Admin_Routes_And_Enforces_7Stage_State_Machine()
+    {
+        Assert.NotNull(_client);
+        var adminId = Guid.NewGuid();
+        var adminUser = $"ops-{adminId:N}"[..16];
+        var adminPass = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var (hash, salt) = PlatformAdminAuthenticator.HashPassword(adminPass);
+        var totpSecret = PlatformAdminAuthenticator.GenerateTotpSecretBase32();
+
+        await using (var conn = new NpgsqlConnection(_adminConn))
+        {
+            await conn.OpenAsync();
+            await using var ins = new NpgsqlCommand(
+                @"INSERT INTO control_admin.platform_admins
+                  (admin_id, username, display_name, password_hash, password_salt, mfa_required, totp_secret_base32)
+                  VALUES (@id, @u, 'Ops Admin', @h, @s, TRUE, @totp);",
+                conn);
+            ins.Parameters.AddWithValue("id", adminId);
+            ins.Parameters.AddWithValue("u", adminUser);
+            ins.Parameters.AddWithValue("h", hash);
+            ins.Parameters.AddWithValue("s", salt);
+            ins.Parameters.AddWithValue("totp", totpSecret);
+            await ins.ExecuteNonQueryAsync();
+        }
+
+        Guid? tenantId = null;
+        try
+        {
+            // 1. Public-client Nginx zone header blocks all Admin routes cleanly with 404
+            using (var blockedZoneReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/auth/bootstrap-status"))
+            {
+                blockedZoneReq.Headers.Add("X-Pinnacle-Zone", "public-client");
+                Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(blockedZoneReq)).StatusCode);
+            }
+
+            // 2. Stage 2: Client Register assigns RESTAURANT_OWNER + tenant
+            var ownerEmail = $"owner-{Guid.NewGuid():N}@bistro.test";
+            var ownerPass = "ClientPass!998";
+            var regResp = await _client.PostAsJsonAsync("/api/v1/client/auth/register", new
+            {
+                fullName = "Rohan Kulkarni",
+                email = ownerEmail,
+                password = ownerPass,
+                phone = "+919800001122",
+                restaurantBrandName = "Saffron Leaf"
+            });
+            Assert.Equal(HttpStatusCode.Created, regResp.StatusCode);
+            var regJson = await regResp.Content.ReadFromJsonAsync<JsonElement>();
+            tenantId = regJson.GetProperty("tenantId").GetGuid();
+            var ownerToken = regJson.GetProperty("accessToken").GetString()!;
+
+            // 3. Owner credentials rejected on Admin Login AND Owner JWT rejected 403 on Admin Queue
+            var ownerAtAdminLogin = await _client.PostAsJsonAsync("/api/v1/admin/auth/login", new
+            {
+                username = ownerEmail,
+                password = ownerPass,
+                totpCode = "000000"
+            });
+            Assert.Equal(HttpStatusCode.Unauthorized, ownerAtAdminLogin.StatusCode);
+
+            using (var ownerAtAdminApi = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/license-requests"))
+            {
+                ownerAtAdminApi.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+                Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(ownerAtAdminApi)).StatusCode);
+            }
+
+            // 4. Stage 3 & 4: Requirements -> Paid Submit -> PENDING_APPROVAL (downloads locked!)
+            using var draftReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/client/license-request")
+            {
+                Content = JsonContent.Create(new
+                {
+                    posProfile = "QUICK_SERVICE_COUNTER",
+                    enabledModules = new[] { "pos_core", "kds", "menu_media", "ebill" },
+                    primaryOutletName = "Saffron Express"
+                })
+            };
+            draftReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+            var draftResp = await _client.SendAsync(draftReq);
+            Assert.Equal(HttpStatusCode.OK, draftResp.StatusCode);
+            var requestId = (await draftResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestId").GetGuid();
+
+            using (var dlLocked = new HttpRequestMessage(HttpMethod.Get, "/api/v1/client/software-downloads"))
+            {
+                dlLocked.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+                var dlJson = await (await _client.SendAsync(dlLocked)).Content.ReadFromJsonAsync<JsonElement>();
+                Assert.False(dlJson.GetProperty("unlocked").GetBoolean());
+            }
+
+            using var submitReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/client/license-request/submit")
+            {
+                Content = JsonContent.Create(new { requestId, planType = "PAID_PREMIUM", paymentGateway = "RAZORPAY" })
+            };
+            submitReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+            var submitJson = await (await _client.SendAsync(submitReq)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("PENDING_APPROVAL", submitJson.GetProperty("status").GetString());
+
+            // 5. Stage 5: Admin MFA Login & Approve -> APPROVED_AWAITING_ACTIVATION + LicenseKey
+            var liveTotp = PlatformAdminAuthenticator.ComputeTotpCode(totpSecret, DateTimeOffset.UtcNow);
+            var admLoginResp = await _client.PostAsJsonAsync("/api/v1/admin/auth/login", new { username = adminUser, password = adminPass, totpCode = liveTotp });
+            Assert.Equal(HttpStatusCode.OK, admLoginResp.StatusCode);
+            var admToken = (await admLoginResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+
+            using var approveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/license-requests/{requestId}/approve")
+            {
+                Content = JsonContent.Create(new { reviewNotes = "Verified test approval" })
+            };
+            approveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admToken);
+            var approveJson = await (await _client.SendAsync(approveReq)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("APPROVED_AWAITING_ACTIVATION", approveJson.GetProperty("status").GetString());
+            var licenseKey = approveJson.GetProperty("licenseKey").GetString()!;
+
+            // 6. Stage 6: Signed Downloads unlocked (tampered link returns 403)
+            using (var dlOk = new HttpRequestMessage(HttpMethod.Get, "/api/v1/client/software-downloads"))
+            {
+                dlOk.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+                var dlJson = await (await _client.SendAsync(dlOk)).Content.ReadFromJsonAsync<JsonElement>();
+                Assert.True(dlJson.GetProperty("unlocked").GetBoolean());
+                var signedUrl = dlJson.GetProperty("artifacts")[0].GetProperty("signedDownloadUrl").GetString()!;
+                Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(signedUrl + "deadbeef")).StatusCode);
+            }
+
+            // 7. Stage 7: Master App Activation -> transitions APPROVED_AWAITING_ACTIVATION -> ACTIVE
+            var activateResp = await _client.PostAsJsonAsync("/api/v1/license/master-activate", new
+            {
+                emailOrUsername = ownerEmail,
+                password = ownerPass,
+                licenseKey,
+                deviceName = "POS-COUNTER-01"
+            });
+            Assert.Equal(HttpStatusCode.OK, activateResp.StatusCode);
+            var actJson = await activateResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("ACTIVE", actJson.GetProperty("status").GetString());
+        }
+        finally
+        {
+            await using var cleanupConn = new NpgsqlConnection(_adminConn);
+            await cleanupConn.OpenAsync();
+            await using (var delAdmin = new NpgsqlCommand("DELETE FROM control_admin.platform_admins WHERE admin_id = @aid;", cleanupConn))
+            {
+                delAdmin.Parameters.AddWithValue("aid", adminId);
+                await delAdmin.ExecuteNonQueryAsync();
+            }
+            if (tenantId.HasValue)
+            {
+                await using var delTenant = new NpgsqlCommand("DELETE FROM public.tenants WHERE tenant_id = @tid;", cleanupConn);
+                delTenant.Parameters.AddWithValue("tid", tenantId.Value);
+                await delTenant.ExecuteNonQueryAsync();
+            }
+        }
+    }
 }

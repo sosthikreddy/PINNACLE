@@ -61,6 +61,51 @@ if (!string.IsNullOrWhiteSpace(adminConn))
     await migrator.ApplyMigrationsAsync(migrationsDir);
 }
 
+if (args.Contains("--set-admin-credentials", StringComparer.OrdinalIgnoreCase))
+{
+    var admUser = Environment.GetEnvironmentVariable("PINNACLE_SETUP_ADMIN_USER")?.Trim();
+    var admPass = Environment.GetEnvironmentVariable("PINNACLE_SETUP_ADMIN_PASS");
+    if (string.IsNullOrWhiteSpace(admUser) || string.IsNullOrWhiteSpace(admPass) || admPass.Length < 8 || string.IsNullOrWhiteSpace(adminConn))
+    {
+        Console.Error.WriteLine("PINNACLE_PG_ADMIN_CONN, PINNACLE_SETUP_ADMIN_USER, and PINNACLE_SETUP_ADMIN_PASS (min 8 chars) are required.");
+        return;
+    }
+
+    var totp = Environment.GetEnvironmentVariable("PINNACLE_SETUP_ADMIN_TOTP")?.Trim();
+    if (string.IsNullOrWhiteSpace(totp))
+    {
+        totp = PlatformAdminAuthenticator.GenerateTotpSecretBase32();
+    }
+
+    var (hash, salt) = PlatformAdminAuthenticator.HashPassword(admPass);
+    await using var conn = new NpgsqlConnection(adminConn);
+    await conn.OpenAsync();
+    await using var cmd = new NpgsqlCommand(
+        @"INSERT INTO control_admin.platform_admins
+          (admin_id, username, display_name, password_hash, password_salt, mfa_required, totp_secret_base32, is_active)
+          VALUES (@id, @u, 'Platform Super Admin', @h, @s, TRUE, @totp, TRUE)
+          ON CONFLICT (username) DO UPDATE SET
+              password_hash = EXCLUDED.password_hash,
+              password_salt = EXCLUDED.password_salt,
+              totp_secret_base32 = EXCLUDED.totp_secret_base32,
+              is_active = TRUE;",
+        conn);
+    cmd.Parameters.AddWithValue("id", Guid.NewGuid());
+    cmd.Parameters.AddWithValue("u", admUser);
+    cmd.Parameters.AddWithValue("h", hash);
+    cmd.Parameters.AddWithValue("s", salt);
+    cmd.Parameters.AddWithValue("totp", totp);
+    await cmd.ExecuteNonQueryAsync();
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        username = admUser,
+        totpSecretBase32 = totp,
+        otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(admUser)}?secret={totp}&issuer=PINNACLE-Ops",
+        currentTotpCode = PlatformAdminAuthenticator.ComputeTotpCode(totp, DateTimeOffset.UtcNow)
+    }));
+    return;
+}
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

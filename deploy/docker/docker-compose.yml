@@ -50,8 +50,12 @@ services:
       PINNACLE_CONTROLPLANE_JWT_PEM_FILE: /run/secrets/controlplane-jwt-ec256.pem
       PINNACLE_LICENSE_ED25519_PRIV_B64: ${PINNACLE_LICENSE_ED25519_PRIV_B64}
       PINNACLE_LICENSE_ED25519_PUB_B64: ${PINNACLE_LICENSE_ED25519_PUB_B64}
+      PINNACLE_ARTIFACTS_DIR: /app/artifacts
+      PINNACLE_ADMIN_ALLOWED_IPS: ${PINNACLE_ADMIN_ALLOWED_IPS:-}
     volumes:
       - "${PINNACLE_SECRETS_HOST_DIR:-../keys}:/run/secrets:ro"
+      - "${PINNACLE_APKS_HOST_DIR:-../android-apks/release-signed}:/app/artifacts/apks:ro"
+      - "${PINNACLE_DOWNLOADS_HOST_DIR:-../downloads}:/app/artifacts/downloads:ro"
     networks:
       - pinnacle_internal
       - pinnacle_edge
@@ -135,6 +139,8 @@ services:
     ports:
       - "0.0.0.0:5000:80"
       - "0.0.0.0:8443:443"
+      - "0.0.0.0:5500:5500"
+      - "0.0.0.0:8543:8543"
     networks:
       - pinnacle_edge
 
