@@ -32,9 +32,43 @@ class OutboxReplayWorker(
         return try {
             val db = PinnacleOfflineDatabase.openEncrypted(applicationContext)
             val pending = db.outboxDao().getFlushableFifo()
-            if (pending.isEmpty()) Result.success() else Result.retry()
+            val standalonePending = db.standalonePosDao().listPendingOutboxEvents()
+            if (pending.isEmpty() && standalonePending.isEmpty()) Result.success() else Result.retry()
         } catch (_: Throwable) {
             Result.retry()
         }
     }
+}
+
+/**
+ * WorkManager worker syncing STANDALONE_MOBILE `outbox_events` to PINNACLE Cloud upon connectivity restoration.
+ */
+class StandaloneOutboxSyncWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        return try {
+            val db = PinnacleOfflineDatabase.openEncrypted(applicationContext)
+            val dao = db.standalonePosDao()
+            val pending = dao.listPendingOutboxEvents()
+            val transport = StandaloneOutboxTransportProvider.activeTransport ?: return if (pending.isEmpty()) Result.success() else Result.retry()
+            for (ev in pending.sortedBy { it.sequenceNo }) {
+                if (!transport.pushOutboxEvent(ev)) {
+                    dao.updateOutboxEventStatus(ev.eventId, OutboxStatus.FAILED)
+                    return Result.retry()
+                }
+                dao.updateOutboxEventStatus(ev.eventId, OutboxStatus.ACKED)
+            }
+            Result.success()
+        } catch (_: Throwable) {
+            Result.retry()
+        }
+    }
+}
+
+object StandaloneOutboxTransportProvider {
+    @Volatile
+    var activeTransport: CloudOutboxBatchTransport? = null
 }

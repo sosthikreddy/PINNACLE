@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,10 +102,20 @@ private val PinnacleDarkScheme = darkColorScheme(
     onSurface = PinnacleColors.CrispIvory
 )
 
+private val PinnacleLightScheme = lightColorScheme(
+    primary = Color(0xFFD97706),
+    onPrimary = Color.White,
+    secondary = Color(0xFF059669),
+    background = Color(0xFFF3F6FB),
+    onBackground = Color(0xFF0F172A),
+    surface = Color.White,
+    onSurface = Color(0xFF0F172A)
+)
+
 @Composable
-fun PinnacleTheme(content: @Composable () -> Unit) {
+fun PinnacleTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = PinnacleDarkScheme,
+        colorScheme = if (darkTheme) PinnacleDarkScheme else PinnacleLightScheme,
         content = content
     )
 }

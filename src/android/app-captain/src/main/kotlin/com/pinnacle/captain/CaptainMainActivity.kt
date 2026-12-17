@@ -31,10 +31,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,17 +46,33 @@ import com.pinnacle.core.database.HubOutboxTransport
 import com.pinnacle.core.database.InMemoryEncryptedOutboxStore
 import com.pinnacle.core.database.OfflineOutboxEntity
 import com.pinnacle.core.database.OutboxSyncCoordinator
+import com.pinnacle.core.database.PinnacleOfflineDatabase
+import com.pinnacle.core.database.PosDeploymentMode
+import com.pinnacle.core.database.PosEngineFactory
+import com.pinnacle.core.database.RoomStandalonePosStore
 import com.pinnacle.core.ui.MIN_TOUCH_TARGET_DP
 import com.pinnacle.core.ui.PinnacleBrandHeader
 import com.pinnacle.core.ui.PinnacleColors
 import com.pinnacle.core.ui.PinnacleTheme
+import com.pinnacle.core.ui.hardware.AndroidBluetoothEscPosTransport
+import com.pinnacle.core.ui.hardware.EscPosPrinterService
+import androidx.compose.material3.OutlinedButton
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 class CaptainMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val initialMode = if (intent?.getStringExtra("deployment_mode") == PosDeploymentMode.STANDALONE_MOBILE.name) {
+            PosDeploymentMode.STANDALONE_MOBILE
+        } else {
+            PosDeploymentMode.STANDALONE_MOBILE
+        }
+
         setContent {
+            var deploymentMode by remember { mutableStateOf(initialMode) }
+            var darkTheme by remember { mutableStateOf(true) }
+
             val controller = remember {
                 val transport = object : HubOutboxTransport {
                     override suspend fun submitMutation(mutation: OfflineOutboxEntity): HubDispatchOutcome =
@@ -61,11 +80,40 @@ class CaptainMainActivity : ComponentActivity() {
                 }
                 CaptainOrderController(OutboxSyncCoordinator(InMemoryEncryptedOutboxStore(), transport))
             }
+
+            val standaloneController = remember {
+                val db = PinnacleOfflineDatabase.openEncrypted(applicationContext)
+                val store = RoomStandalonePosStore(db, db.standalonePosDao())
+                val repo = PosEngineFactory.create(
+                    deploymentMode = PosDeploymentMode.STANDALONE_MOBILE,
+                    store = store,
+                    tenantId = "default-tenant",
+                    outletId = "default-outlet",
+                    deviceId = "android-standalone-1"
+                )
+                val printer = EscPosPrinterService(AndroidBluetoothEscPosTransport(applicationContext))
+                MicroAndroidPosController(repo, printer)
+            }
+
+            LaunchedEffect(deploymentMode) {
+                if (deploymentMode == PosDeploymentMode.STANDALONE_MOBILE) {
+                    standaloneController.bootstrapDefaultCatalogIfEmpty()
+                }
+            }
+
             val banner by controller.bannerState.collectAsState()
             val conflicts by controller.conflictPrompts.collectAsState()
             val scope = rememberCoroutineScope()
 
-            PinnacleTheme {
+            PinnacleTheme(darkTheme = darkTheme) {
+                if (deploymentMode == PosDeploymentMode.STANDALONE_MOBILE) {
+                    MicroAndroidPosScreen(
+                        controller = standaloneController,
+                        onSwitchToLanMode = { deploymentMode = PosDeploymentMode.STORE_HUB_LAN },
+                        darkTheme = darkTheme,
+                        onToggleTheme = { darkTheme = !darkTheme }
+                    )
+                } else {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -77,6 +125,12 @@ class CaptainMainActivity : ComponentActivity() {
                         appTitle = "PINNACLE CAPTAIN",
                         subtitle = "SQLCipher FIFO Outbox | Floor Tables & Course KOTs | Zero Billing/PII"
                     )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { deploymentMode = PosDeploymentMode.STANDALONE_MOBILE }) {
+                            Text("Switch to MICRO_ANDROID 1-Tap")
+                        }
+                    }
 
                     Surface(
                         color = if (banner.isOffline) PinnacleColors.WarningAmber.copy(alpha = 0.2f) else PinnacleColors.OnTimeGreen.copy(alpha = 0.2f),
@@ -135,6 +189,7 @@ class CaptainMainActivity : ComponentActivity() {
                             }
                         )
                     }
+                }
                 }
             }
         }

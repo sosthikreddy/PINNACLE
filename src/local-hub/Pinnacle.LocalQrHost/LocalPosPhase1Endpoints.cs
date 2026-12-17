@@ -85,6 +85,8 @@ public static class LocalPosPhase1Endpoints
         public StoreProfileConfigService StoreConfig { get; }
         public PayFirstAtomicCheckoutService PayFirst { get; }
         public BakeryPreorderAndScaleService BakeryScale { get; }
+        public CloudKitchenAndFoodCourtService CloudKitchenAndCourt { get; }
+        public BarAndCateringService BarAndCatering { get; }
 
         public OutletPgRegistry(string connectionString, string dataDir)
         {
@@ -121,6 +123,8 @@ public static class LocalPosPhase1Endpoints
             StoreConfig = new StoreProfileConfigService(connectionString);
             PayFirst = new PayFirstAtomicCheckoutService(connectionString, Ledger, Inventory);
             BakeryScale = new BakeryPreorderAndScaleService(connectionString, Ledger, Inventory);
+            CloudKitchenAndCourt = new CloudKitchenAndFoodCourtService(connectionString, Ledger, Inventory);
+            BarAndCatering = new BarAndCateringService(connectionString, Ledger, Inventory);
         }
 
         private static byte[] LoadOrCreateSecret(string path, int bytes)

@@ -462,7 +462,9 @@ public sealed class DirectOrderingAndPrepaidService
         int totalMeals,
         long purchasePriceMinor,
         Guid? customerId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? shiftId = null,
+        string tenderMode = "CASH")
     {
         if (totalMeals <= 0 || purchasePriceMinor <= 0) throw new InvalidOperationException("MEAL_PACK_PARAMS_INVALID");
         await using var conn = new NpgsqlConnection(_connectionString);
@@ -492,8 +494,8 @@ public sealed class DirectOrderingAndPrepaidService
         await using (var def = new NpgsqlCommand(
             """
             INSERT INTO public.deferred_revenue_ledger (
-                entry_id, outlet_id, instrument_type, instrument_id, invoice_id, entry_type, amount_minor, idempotency_key)
-            VALUES (@eid, @oid, 'MEAL_PACK', @pid, NULL, 'DEFERRED_ISSUED', @amt, @ik);
+                entry_id, outlet_id, instrument_type, instrument_id, invoice_id, entry_type, amount_minor, idempotency_key, shift_id, tender_mode)
+            VALUES (@eid, @oid, 'MEAL_PACK', @pid, NULL, 'DEFERRED_ISSUED', @amt, @ik, @sid, @tm);
             """,
             conn,
             tx))
@@ -503,6 +505,8 @@ public sealed class DirectOrderingAndPrepaidService
             def.Parameters.AddWithValue("pid", packId);
             def.Parameters.AddWithValue("amt", purchasePriceMinor);
             def.Parameters.AddWithValue("ik", idempotencyKey);
+            def.Parameters.Add(new NpgsqlParameter("sid", NpgsqlTypes.NpgsqlDbType.Uuid) { Value = (object?)shiftId ?? DBNull.Value });
+            def.Parameters.AddWithValue("tm", string.IsNullOrWhiteSpace(tenderMode) ? "CASH" : tenderMode.Trim().ToUpperInvariant());
             await def.ExecuteNonQueryAsync(ct);
         }
 
