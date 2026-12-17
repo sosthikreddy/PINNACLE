@@ -32,10 +32,12 @@ if (-not $psql) {
 }
 
 $adminSecure = Read-Host "Enter PostgreSQL superuser ($AdminUser) password for ${PgHost}:${PgPort}" -AsSecureString
-$runtimePrompt = Read-Host "Enter password for non-BYPASSRLS runtime role ($RuntimeUser) [press Enter to auto-generate]" -AsSecureString
+$runtimeSecure = Read-Host "Enter password for non-BYPASSRLS runtime role ($RuntimeUser) [press Enter to auto-generate]" -AsSecureString
 
+$bstrAdmin = [IntPtr]::Zero
+$bstrRuntime = [IntPtr]::Zero
 $bstrAdmin = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($adminSecure)
-$bstrRuntime = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($runtimeSecure = $runtimePrompt)
+$bstrRuntime = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($runtimeSecure)
 
 try {
     $adminPlain = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstrAdmin)
@@ -108,6 +110,6 @@ finally {
     $env:PGPASSWORD = $null
     $adminPlain = $null
     $runtimePlain = $null
-    [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstrAdmin)
-    [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstrRuntime)
+    if ($bstrAdmin -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstrAdmin) }
+    if ($bstrRuntime -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstrRuntime) }
 }
