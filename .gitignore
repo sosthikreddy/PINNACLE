@@ -34,7 +34,7 @@ dist/
 *.p12
 *.env
 .env.*
-backups/
+/backups/
 pgdata/
 sbom/
 logs/
