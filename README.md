@@ -4,7 +4,6 @@ PINNACLE is a hospitality platform with cloud services, a local outlet hub, shar
 
 ## Repository layout
 
-- `src/cloud/Pinnacle.ControlPlane` — ASP.NET Core cloud control plane and PostgreSQL migrations.
 - `src/cloud` — Control Plane, Edge Relay, Sync Vault, Support Broker, and React/TypeScript portals.
 - `src/local-hub` — Outlet Service, local QR host, data and migration support, media, and hardware abstraction.
 - `src/shared` — shared contracts, domain, and security libraries.
@@ -59,12 +58,14 @@ Run the Control Plane from the project root after configuring the PostgreSQL con
 dotnet run --project src/cloud/Pinnacle.ControlPlane/Pinnacle.ControlPlane.csproj
 ```
 
-The Control Plane exposes `GET /health` and onboarding, tenant, outlet, and platform-admin APIs. Run a web app in development mode from its directory with:
+The Control Plane exposes `GET /health` and onboarding, tenant, outlet, and platform-admin APIs. Run the admin portal in development mode with:
 
 ```powershell
-cd src/cloud/admin-portal # or src/cloud/client-portal or src/guest-qr
+cd src/cloud/admin-portal
 npm run dev
 ```
+
+For the client portal and guest QR app, use `src/cloud/client-portal` and `src/guest-qr` in place of that directory.
 
 Run the local outlet hub with:
 
@@ -100,7 +101,7 @@ Run Android dependency-license verification, unit tests, and debug APK assembly 
 gradle verifyNoCopyleftDeps testDebugUnitTest assembleDebug --no-daemon
 ```
 
-Build the Windows apps from the ******itory root on Windows:
+Build the Windows apps from the project root on Windows:
 
 ```powershell
 dotnet restore src/windows/Pinnacle.Windows.sln
