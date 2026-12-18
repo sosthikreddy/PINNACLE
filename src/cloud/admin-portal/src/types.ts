@@ -153,5 +153,4 @@ export interface BootstrapCreatedResponse {
   displayName: string;
   totpSecretBase32: string;
   otpauthUri: string;
-  currentTotpCode: string;
 }

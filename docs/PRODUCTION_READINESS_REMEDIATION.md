@@ -73,13 +73,18 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P0-03 — Unauthenticated Remote First Admin Bootstrap & Fail-Open IP Allowlist
 - **Severity:** Critical (P0)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** `/api/v1/admin/auth/bootstrap` allows any unauthenticated remote caller to initialize the first `PlatformAdmin` without a high-entropy bootstrap secret, checks `COUNT(*)` non-atomically without a single-row advisory/unique constraint guard, trusts `X-Real-IP` unconditionally, and `IsAdminIpAllowed(...)` returns `true` when the allowlist is empty even in Production.
-- **Affected Files:** `src/cloud/Pinnacle.ControlPlane/Program.cs`, `src/cloud/Pinnacle.ControlPlane/Endpoints/SaasPlatformFlowEndpoints.cs`, `src/cloud/admin-portal/src/AdminAuthGate.tsx`, migrations, tests.
-- **Changes Implemented:** Pending.
-- **Tests Added:** Pending.
-- **Build Result:** Pending.
-- **Remaining Risks:** Pending.
+- **Status:** `TESTED`
+- **Root Cause:** `/api/v1/admin/auth/bootstrap` allowed unauthenticated remote callers to create the initial `PlatformAdmin` without a deployment-time bootstrap secret, performed non-atomic `COUNT(*)` checks without DB unique constraints, enforced only weak 8-char password rules, exposed `currentTotpCode` in HTTP JSON, lacked IP allowlist checks on bootstrap and `/api/v1/admin/*` routes, trusted spoofable `X-Real-IP` unconditionally, and `IsAdminIpAllowed` returned `true` on empty allowlists even in Production.
+- **Affected Files:**
+  - `src/cloud/Pinnacle.ControlPlane/Migrations/007_AdminBootstrapLockAndSecurity.sql` (`is_bootstrap_admin`, `created_by_bootstrap_hash`, partial unique index `ux_platform_admins_single_bootstrap`, `control_admin.admin_bootstrap_state` lock table)
+  - `src/cloud/Pinnacle.ControlPlane/Endpoints/SaasPlatformFlowEndpoints.cs` (high-entropy `PINNACLE_ADMIN_BOOTSTRAP_SECRET` / `_FILE` validation with constant-time SHA-256 comparison, atomic `SERIALIZABLE` + advisory lock single-use bootstrap, removed `currentTotpCode` leak, strong 12-char complexity password policy, explicit environment IP policy + CIDR + trusted-proxy `PINNACLE_TRUSTED_PROXIES` header resolution)
+  - `src/cloud/Pinnacle.ControlPlane/Program.cs` (`IConfiguration` support for host isolation, strong password policy on `--set-admin-credentials`, global `/api/v1/admin/*` middleware enforcing Zone isolation + `IsAdminIpAllowed`)
+  - `src/cloud/admin-portal/src/AdminAuthGate.tsx`, `types.ts` (added deployment bootstrap secret field, min 12-char password guidance, removed `currentTotpCode` expectation)
+  - `tests/security/Pinnacle.SecurityTests/AdminBootstrapHttpSecurityTests.cs`
+- **Changes Implemented:** Enforced single-use high-entropy deployment bootstrap secret, DB advisory-lock + partial-unique-index atomicity preventing concurrent bootstrap races, fail-closed empty IP allowlist policy in `Production` (`Development`/`Testing` scoped strictly to loopback/TestServer), trusted-proxy-only `X-Real-IP`/`X-Forwarded-For` header evaluation, strong password policy, and mandatory TOTP enrollment.
+- **Tests Added:** `AdminBootstrapHttpSecurityTests` covering all 8 mandatory Section 5.3 scenarios against `Production`-mode ControlPlane + isolated PostgreSQL 16 (missing/invalid/reused bootstrap secrets, weak password, 6-way simultaneous bootstrap race + unique-index check, missing Production IP allowlist failing closed even on `127.0.0.1`, spoofed `X-Real-IP`/`X-Forwarded-For` blocked vs trusted proxy CIDR match, and valid PBKDF2 + TOTP MFA login + owner exclusion).
+- **Build Result:** `dotnet test Pinnacle.sln` passed `103/103` (`SecurityTests: 60/60`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`, `0 Warnings`, `0 Errors`); `src/cloud/admin-portal` `tsc && vite build` passed (`4.14s`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** Operations teams must provision `PINNACLE_ADMIN_BOOTSTRAP_SECRET` (>= 24 chars), `PINNACLE_ADMIN_ALLOWED_IPS`, and `PINNACLE_TRUSTED_PROXIES` before first Production boot.
 
 ### ISSUE-P0-04 — Exposed Internal Operational APIs & Network Boundaries
 - **Severity:** Critical (P0)

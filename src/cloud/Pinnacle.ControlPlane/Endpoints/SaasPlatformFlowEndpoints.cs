@@ -72,7 +72,7 @@ public static class LicenseRequestStates
         string.Equals(status, Active, StringComparison.OrdinalIgnoreCase);
 }
 
-public sealed record AdminBootstrapRequest(string Username, string? DisplayName, string Password);
+public sealed record AdminBootstrapRequest(string Username, string? DisplayName, string Password, string? BootstrapSecret = null);
 
 public sealed record UpdatePlatformSettingsRequest(
     string ApprovalMode,
@@ -839,65 +839,172 @@ public static class SaasPlatformFlowEndpoints
         // =====================================================================
         // ISOLATED ADMIN: ONE-TIME CREDENTIAL BOOTSTRAP + SETTINGS + STAGE 5 QUEUE
         // =====================================================================
-        app.MapGet("/api/v1/admin/auth/bootstrap-status", async (TenantDbSessionFactory db, CancellationToken ct) =>
+        app.MapGet("/api/v1/admin/auth/bootstrap-status", async (TenantDbSessionFactory db, IConfiguration config, CancellationToken ct) =>
         {
             await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
-            await using var cmd = new NpgsqlCommand("SELECT COUNT(*)::int FROM control_admin.platform_admins WHERE is_active = TRUE;", conn);
-            var count = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
-            return Results.Ok(new { initialized = count > 0, signupAllowed = false });
+            await using var cmd = new NpgsqlCommand(
+                @"SELECT (SELECT COUNT(*)::int FROM control_admin.platform_admins WHERE is_active = TRUE) > 0
+                      OR COALESCE((SELECT initialized FROM control_admin.admin_bootstrap_state WHERE lock_id = 1), FALSE);",
+                conn);
+            var initialized = Convert.ToBoolean(await cmd.ExecuteScalarAsync(ct));
+            var bootstrapConfigured = ResolveAdminBootstrapSecretBytes(config) is not null;
+            return Results.Ok(new { initialized, signupAllowed = false, bootstrapSecretConfigured = !initialized && bootstrapConfigured });
         });
 
         app.MapPost("/api/v1/admin/auth/bootstrap", async (
             AdminBootstrapRequest req,
+            HttpContext ctx,
             TenantDbSessionFactory db,
+            IHostEnvironment env,
+            IConfiguration config,
             CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(req.Username) || req.Username.Trim().Length < 3 ||
-                string.IsNullOrWhiteSpace(req.Password) || req.Password.Length < 8)
+            string[] dbAllowlist = [];
+            try
             {
-                return Results.BadRequest(new { error = "INVALID_ADMIN_CREDENTIALS", message = "Username (min 3 chars) and Password (min 8 chars) are required." });
+                await using var preConn = await db.OpenAdminCatalogConnectionAsync(ct);
+                await using var setCmd = new NpgsqlCommand("SELECT admin_ip_allowlist FROM control_admin.platform_settings WHERE settings_id = 1;", preConn);
+                dbAllowlist = (await setCmd.ExecuteScalarAsync(ct)) as string[] ?? [];
+            }
+            catch { /* Fail closed below in Production */ }
+
+            if (!IsAdminIpAllowed(ctx, dbAllowlist, env, config))
+            {
+                return Results.Json(new { error = "ADMIN_IP_NOT_ALLOWLISTED", message = "Bootstrap rejected: client IP is not allowlisted for admin operations." }, statusCode: StatusCodes.Status403Forbidden);
             }
 
-            await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
-            await using (var chk = new NpgsqlCommand("SELECT COUNT(*)::int FROM control_admin.platform_admins;", conn))
+            var expectedSecret = ResolveAdminBootstrapSecretBytes(config);
+            if (expectedSecret is null)
             {
-                if (Convert.ToInt32(await chk.ExecuteScalarAsync(ct)) > 0)
+                return Results.Json(
+                    new { error = "BOOTSTRAP_SECRET_NOT_CONFIGURED", message = "Deployment-time high-entropy PINNACLE_ADMIN_BOOTSTRAP_SECRET (min 24 characters) is required." },
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            var providedSecretRaw = (ctx.Request.Headers["X-Admin-Bootstrap-Secret"].FirstOrDefault() ?? req.BootstrapSecret)?.Trim();
+            if (string.IsNullOrWhiteSpace(providedSecretRaw))
+            {
+                return Results.Json(new { error = "BOOTSTRAP_SECRET_REQUIRED", message = "A valid deployment bootstrap secret is required." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            var expectedHash = SHA256.HashData(expectedSecret);
+            var providedHash = SHA256.HashData(Encoding.UTF8.GetBytes(providedSecretRaw));
+            if (!CryptographicOperations.FixedTimeEquals(expectedHash, providedHash))
+            {
+                return Results.Json(new { error = "INVALID_BOOTSTRAP_SECRET", message = "Invalid bootstrap secret." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            if (string.IsNullOrWhiteSpace(req.Username) || req.Username.Trim().Length < 3)
+            {
+                return Results.BadRequest(new { error = "INVALID_ADMIN_CREDENTIALS", message = "Username must be at least 3 characters." });
+            }
+
+            if (!IsStrongAdminPassword(req.Password, out var passError))
+            {
+                return Results.BadRequest(new { error = "WEAK_ADMIN_PASSWORD", message = passError });
+            }
+
+            var providedHashHex = Convert.ToHexString(providedHash);
+
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                try
                 {
-                    return Results.Json(new { error = "ADMIN_ALREADY_INITIALIZED", message = "Admin credentials already exist. Public sign-up is permanently disabled." }, statusCode: StatusCodes.Status403Forbidden);
+                    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+                    await using var tx = await conn.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+
+                    await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(998877661);", conn, tx))
+                    {
+                        await lockCmd.ExecuteNonQueryAsync(ct);
+                    }
+
+                    bool stateInitialized = false;
+                    string? consumedHashHex = null;
+                    await using (var stCmd = new NpgsqlCommand(
+                        "SELECT initialized, bootstrap_token_sha256 FROM control_admin.admin_bootstrap_state WHERE lock_id = 1 FOR UPDATE;",
+                        conn, tx))
+                    {
+                        await using var sr = await stCmd.ExecuteReaderAsync(ct);
+                        if (await sr.ReadAsync(ct))
+                        {
+                            stateInitialized = sr.GetBoolean(0);
+                            consumedHashHex = sr.IsDBNull(1) ? null : sr.GetString(1);
+                        }
+                    }
+
+                    await using (var chk = new NpgsqlCommand("SELECT COUNT(*)::int FROM control_admin.platform_admins;", conn, tx))
+                    {
+                        var count = Convert.ToInt32(await chk.ExecuteScalarAsync(ct));
+                        if (stateInitialized || count > 0 || string.Equals(consumedHashHex, providedHashHex, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Results.Json(
+                                new { error = "ADMIN_ALREADY_INITIALIZED", message = "Admin credentials already exist or bootstrap token was already consumed. Public sign-up is permanently disabled." },
+                                statusCode: StatusCodes.Status403Forbidden);
+                        }
+                    }
+
+                    var adminId = Guid.NewGuid();
+                    var username = req.Username.Trim();
+                    var displayName = string.IsNullOrWhiteSpace(req.DisplayName) ? "Platform Super Admin" : req.DisplayName.Trim();
+                    var (hash, salt) = PlatformAdminAuthenticator.HashPassword(req.Password);
+                    var totpSecret = PlatformAdminAuthenticator.GenerateTotpSecretBase32();
+
+                    await using (var ins = new NpgsqlCommand(
+                        @"INSERT INTO control_admin.platform_admins
+                          (admin_id, username, display_name, password_hash, password_salt, mfa_required, totp_secret_base32, is_active, is_bootstrap_admin, created_by_bootstrap_hash)
+                          VALUES (@id, @u, @dn, @h, @s, TRUE, @totp, TRUE, TRUE, @bh);",
+                        conn, tx))
+                    {
+                        ins.Parameters.AddWithValue("id", adminId);
+                        ins.Parameters.AddWithValue("u", username);
+                        ins.Parameters.AddWithValue("dn", displayName);
+                        ins.Parameters.AddWithValue("h", hash);
+                        ins.Parameters.AddWithValue("s", salt);
+                        ins.Parameters.AddWithValue("totp", totpSecret);
+                        ins.Parameters.AddWithValue("bh", providedHashHex);
+                        await ins.ExecuteNonQueryAsync(ct);
+                    }
+
+                    await using (var updState = new NpgsqlCommand(
+                        @"INSERT INTO control_admin.admin_bootstrap_state (lock_id, initialized, bootstrapped_admin_id, bootstrap_token_sha256, bootstrapped_at_utc)
+                          VALUES (1, TRUE, @aid, @bh, NOW())
+                          ON CONFLICT (lock_id) DO UPDATE SET
+                              initialized = TRUE,
+                              bootstrapped_admin_id = EXCLUDED.bootstrapped_admin_id,
+                              bootstrap_token_sha256 = EXCLUDED.bootstrap_token_sha256,
+                              bootstrapped_at_utc = NOW();",
+                        conn, tx))
+                    {
+                        updState.Parameters.AddWithValue("aid", adminId);
+                        updState.Parameters.AddWithValue("bh", providedHashHex);
+                        await updState.ExecuteNonQueryAsync(ct);
+                    }
+
+                    await tx.CommitAsync(ct);
+
+                    var otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(username)}?secret={totpSecret}&issuer=PINNACLE-Ops";
+                    return Results.Created("/api/v1/admin/auth/login", new
+                    {
+                        adminId,
+                        username,
+                        displayName,
+                        totpSecretBase32 = totpSecret,
+                        otpauthUri
+                    });
+                }
+                catch (PostgresException pex) when (pex.SqlState == "23505")
+                {
+                    return Results.Json(
+                        new { error = "ADMIN_ALREADY_INITIALIZED", message = "Bootstrap administrator already exists." },
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+                catch (PostgresException pex) when (pex.SqlState == "40001" && attempt < 3)
+                {
+                    await Task.Delay(15 + attempt * 20, ct);
                 }
             }
 
-            var adminId = Guid.NewGuid();
-            var username = req.Username.Trim();
-            var displayName = string.IsNullOrWhiteSpace(req.DisplayName) ? "Platform Super Admin" : req.DisplayName.Trim();
-            var (hash, salt) = PlatformAdminAuthenticator.HashPassword(req.Password);
-            var totpSecret = PlatformAdminAuthenticator.GenerateTotpSecretBase32();
-
-            await using (var ins = new NpgsqlCommand(
-                @"INSERT INTO control_admin.platform_admins
-                  (admin_id, username, display_name, password_hash, password_salt, mfa_required, totp_secret_base32, is_active)
-                  VALUES (@id, @u, @dn, @h, @s, TRUE, @totp, TRUE);",
-                conn))
-            {
-                ins.Parameters.AddWithValue("id", adminId);
-                ins.Parameters.AddWithValue("u", username);
-                ins.Parameters.AddWithValue("dn", displayName);
-                ins.Parameters.AddWithValue("h", hash);
-                ins.Parameters.AddWithValue("s", salt);
-                ins.Parameters.AddWithValue("totp", totpSecret);
-                await ins.ExecuteNonQueryAsync(ct);
-            }
-
-            var otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(username)}?secret={totpSecret}&issuer=PINNACLE-Ops";
-            return Results.Created("/api/v1/admin/auth/login", new
-            {
-                adminId,
-                username,
-                displayName,
-                totpSecretBase32 = totpSecret,
-                otpauthUri,
-                currentTotpCode = PlatformAdminAuthenticator.ComputeTotpCode(totpSecret, DateTimeOffset.UtcNow)
-            });
+            return Results.Json(new { error = "ADMIN_ALREADY_INITIALIZED" }, statusCode: StatusCodes.Status403Forbidden);
         });
 
         app.MapGet("/api/v1/admin/settings", async (TenantDbSessionFactory db, CancellationToken ct) =>
@@ -1471,31 +1578,195 @@ public static class SaasPlatformFlowEndpoints
         });
     }
 
-    public static bool IsAdminIpAllowed(HttpContext ctx, string[] dbAllowlist)
+    public static byte[]? ResolveAdminBootstrapSecretBytes(IConfiguration? config = null)
     {
-        var envIps = Environment.GetEnvironmentVariable("PINNACLE_ADMIN_ALLOWED_IPS");
+        var filePath = config?["PINNACLE_ADMIN_BOOTSTRAP_SECRET_FILE"]
+            ?? Environment.GetEnvironmentVariable("PINNACLE_ADMIN_BOOTSTRAP_SECRET_FILE");
+        string? raw = null;
+        if (!string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath))
+        {
+            raw = File.ReadAllText(filePath).Trim();
+        }
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            raw = config?["PINNACLE_ADMIN_BOOTSTRAP_SECRET"]
+                ?? Environment.GetEnvironmentVariable("PINNACLE_ADMIN_BOOTSTRAP_SECRET");
+            raw = raw?.Trim();
+        }
+
+        // Reject missing or weak secrets (< 24 characters) to enforce high-entropy deployment-time provisioning
+        if (string.IsNullOrWhiteSpace(raw) || raw.Length < 24)
+        {
+            return null;
+        }
+
+        return Encoding.UTF8.GetBytes(raw);
+    }
+
+    public static bool IsStrongAdminPassword(string? password, out string error)
+    {
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
+        {
+            error = "Super Admin password must be at least 12 characters long.";
+            return false;
+        }
+
+        bool hasUpper = false, hasLower = false, hasDigit = false, hasSymbol = false;
+        foreach (var ch in password)
+        {
+            if (char.IsUpper(ch)) hasUpper = true;
+            else if (char.IsLower(ch)) hasLower = true;
+            else if (char.IsDigit(ch)) hasDigit = true;
+            else if (!char.IsControl(ch)) hasSymbol = true;
+        }
+
+        if (!hasUpper || !hasLower || !hasDigit || !hasSymbol)
+        {
+            error = "Super Admin password must include uppercase, lowercase, numeric, and symbol characters.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    public static bool IsAdminIpAllowed(
+        HttpContext ctx,
+        string[] dbAllowlist,
+        IHostEnvironment? env = null,
+        IConfiguration? config = null)
+    {
+        var envIps = config?["PINNACLE_ADMIN_ALLOWED_IPS"]
+            ?? Environment.GetEnvironmentVariable("PINNACLE_ADMIN_ALLOWED_IPS");
         var effectiveList = !string.IsNullOrWhiteSpace(envIps)
             ? envIps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : dbAllowlist;
 
+        var isProduction = env?.IsProduction() ?? false;
+        var peerIp = NormalizeIp(ctx.Connection.RemoteIpAddress);
+
         if (effectiveList.Length == 0)
         {
-            return true;
+            // Explicit environment policy: Production fails closed when IP allowlist is empty
+            if (isProduction)
+            {
+                return false;
+            }
+
+            // Documented Development / Testing policy: allow TestServer (null RemoteIpAddress) or loopback only
+            return peerIp is null || IPAddress.IsLoopback(peerIp);
         }
 
-        var remote = ctx.Request.Headers["X-Real-IP"].FirstOrDefault()
-            ?? ctx.Connection.RemoteIpAddress?.ToString();
-        if (string.IsNullOrWhiteSpace(remote))
+        var clientIp = ResolveTrustedClientIp(ctx, peerIp, config);
+        if (clientIp is null)
         {
             return false;
         }
 
-        if (IPAddress.TryParse(remote, out var parsed) && IPAddress.IsLoopback(parsed))
+        return IsIpInAllowlist(clientIp, effectiveList);
+    }
+
+    private static IPAddress? ResolveTrustedClientIp(HttpContext ctx, IPAddress? normalizedPeerIp, IConfiguration? config)
+    {
+        if (normalizedPeerIp is null)
         {
-            return true;
+            return null;
         }
 
-        return effectiveList.Contains(remote, StringComparer.OrdinalIgnoreCase);
+        var trustedProxiesRaw = config?["PINNACLE_TRUSTED_PROXIES"]
+            ?? Environment.GetEnvironmentVariable("PINNACLE_TRUSTED_PROXIES");
+        var trustedProxies = !string.IsNullOrWhiteSpace(trustedProxiesRaw)
+            ? trustedProxiesRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : [];
+
+        // NEVER trust X-Real-IP / X-Forwarded-For unless peer TCP connection matches configured trusted proxies
+        if (trustedProxies.Length > 0 && IsIpInAllowlist(normalizedPeerIp, trustedProxies))
+        {
+            var realIpHeader = ctx.Request.Headers["X-Real-IP"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(realIpHeader) && IPAddress.TryParse(realIpHeader.Trim(), out var realIp))
+            {
+                return NormalizeIp(realIp);
+            }
+
+            var xff = ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(xff))
+            {
+                var hops = xff.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                for (var i = hops.Length - 1; i >= 0; i--)
+                {
+                    if (IPAddress.TryParse(hops[i], out var hopIp))
+                    {
+                        var normHop = NormalizeIp(hopIp)!;
+                        if (!IsIpInAllowlist(normHop, trustedProxies))
+                        {
+                            return normHop;
+                        }
+                    }
+                }
+            }
+        }
+
+        return normalizedPeerIp;
+    }
+
+    private static IPAddress? NormalizeIp(IPAddress? ip)
+        => ip is null ? null : (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip);
+
+    private static bool IsIpInAllowlist(IPAddress ip, string[] entries)
+    {
+        foreach (var rawEntry in entries)
+        {
+            var entry = rawEntry.Trim();
+            if (string.IsNullOrEmpty(entry)) continue;
+
+            var slashIdx = entry.IndexOf('/');
+            if (slashIdx > 0 &&
+                IPAddress.TryParse(entry[..slashIdx], out var networkAddr) &&
+                int.TryParse(entry[(slashIdx + 1)..], out var prefixLen))
+            {
+                var normNet = NormalizeIp(networkAddr);
+                if (normNet is not null && normNet.AddressFamily == ip.AddressFamily)
+                {
+                    if (MatchesCidr(ip, normNet, prefixLen))
+                    {
+                        return true;
+                    }
+                }
+                continue;
+            }
+
+            if (IPAddress.TryParse(entry, out var exactIp))
+            {
+                var normExact = NormalizeIp(exactIp);
+                if (normExact is not null && normExact.Equals(ip))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool MatchesCidr(IPAddress ip, IPAddress network, int prefixLength)
+    {
+        var ipBytes = ip.GetAddressBytes();
+        var netBytes = network.GetAddressBytes();
+        var maxBits = ipBytes.Length * 8;
+        if (prefixLength < 0 || prefixLength > maxBits) return false;
+
+        var fullBytes = prefixLength / 8;
+        var remBits = prefixLength % 8;
+        for (var i = 0; i < fullBytes; i++)
+        {
+            if (ipBytes[i] != netBytes[i]) return false;
+        }
+        if (remBits > 0)
+        {
+            var mask = (byte)(0xFF << (8 - remBits));
+            if ((ipBytes[fullBytes] & mask) != (netBytes[fullBytes] & mask)) return false;
+        }
+        return true;
     }
 
     private static async Task<(string Mode, bool AutoPaid, bool AutoTrial, int TrialDays)> ReadApprovalSettingsAsync(TenantDbSessionFactory db, CancellationToken ct)

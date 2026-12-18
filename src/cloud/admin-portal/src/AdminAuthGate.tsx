@@ -32,6 +32,8 @@ const SAFEGUARDS = [
 
 export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) {
   const [initialized, setInitialized] = useState<boolean | null>(null);
+  const [bootstrapSecretConfigured, setBootstrapConfigured] = useState(true);
+  const [bootstrapSecret, setBootstrapSecret] = useState("");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("Platform Super Admin");
   const [password, setPassword] = useState("");
@@ -43,8 +45,16 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
 
   useEffect(() => {
     void fetch("/api/v1/admin/auth/bootstrap-status")
-      .then((r) => r.json())
-      .then((d: { initialized: boolean }) => setInitialized(d.initialized))
+      .then(async (r) => {
+        if (r.status === 403) {
+          setError("Access blocked: your IP is not on the admin allowlist.");
+          setInitialized(true);
+          return;
+        }
+        const d = (await r.json()) as { initialized: boolean; bootstrapSecretConfigured?: boolean };
+        setBootstrapConfigured(d.bootstrapSecretConfigured !== false);
+        setInitialized(d.initialized);
+      })
       .catch(() => setInitialized(true));
   }, []);
 
@@ -59,12 +69,16 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
     try {
       const resp = await fetch("/api/v1/admin/auth/bootstrap", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, displayName, password })
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Bootstrap-Secret": bootstrapSecret.trim()
+        },
+        body: JSON.stringify({ username, displayName, password, bootstrapSecret: bootstrapSecret.trim() })
       });
       const json = (await resp.json()) as BootstrapCreatedResponse & { message?: string; error?: string };
       if (!resp.ok) throw new Error(json.message || json.error || "Bootstrap failed.");
       setCreatedMfa(json);
+      setBootstrapSecret("");
       setTotpCode("");
       setPassword("");
       setConfirmPassword("");
@@ -153,10 +167,16 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
               <p className="eyebrow">One-time setup</p>
               <h2 className="auth-title">Create the super admin</h2>
               <p className="auth-desc">
-                No operator exists yet. Public sign-up locks permanently once this account is created.
+                {bootstrapSecretConfigured
+                  ? "No operator exists yet. Provide the deployment bootstrap secret; public setup locks permanently afterward."
+                  : "Provisioning secret (PINNACLE_ADMIN_BOOTSTRAP_SECRET) is not configured on this server."}
               </p>
               {error && <FormError text={error} />}
               <form onSubmit={handleFirstRunBootstrap} className="form-stack">
+                <div className="field">
+                  <label htmlFor="bs-secret">Deployment bootstrap secret</label>
+                  <input id="bs-secret" type="password" value={bootstrapSecret} onChange={(e) => setBootstrapSecret(e.target.value)} required minLength={24} placeholder="Minimum 24-character setup secret" autoComplete="off" />
+                </div>
                 <div className="field">
                   <label htmlFor="bs-username">Admin username</label>
                   <input id="bs-username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} placeholder="admin_ops" autoComplete="username" />
@@ -168,14 +188,14 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
                 <div className="field-row">
                   <div className="field">
                     <label htmlFor="bs-pass">Password</label>
-                    <input id="bs-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+                    <input id="bs-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={12} autoComplete="new-password" />
                   </div>
                   <div className="field">
                     <label htmlFor="bs-confirm">Confirm password</label>
-                    <input id="bs-confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+                    <input id="bs-confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={12} autoComplete="new-password" />
                   </div>
                 </div>
-                <p className="field-hint">At least 8 characters.</p>
+                <p className="field-hint">At least 12 characters with uppercase, lowercase, numeric, and symbol.</p>
                 <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
                   {busy ? "Creating account…" : "Create admin & generate 2FA secret"}
                 </button>

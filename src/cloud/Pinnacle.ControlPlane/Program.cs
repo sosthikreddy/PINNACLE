@@ -48,26 +48,32 @@ if (args.Contains("--generate-ed25519-keypair", StringComparer.OrdinalIgnoreCase
 
 var builder = WebApplication.CreateBuilder(args);
 
-var adminConn = Environment.GetEnvironmentVariable("PINNACLE_PG_ADMIN_CONN")
+string? GetCfg(string key)
+{
+    var val = builder.Configuration[key] ?? Environment.GetEnvironmentVariable(key);
+    return string.IsNullOrWhiteSpace(val) ? null : val;
+}
+
+var adminConn = GetCfg("PINNACLE_PG_ADMIN_CONN")
     ?? builder.Configuration.GetConnectionString("ControlPlaneAdmin")
     ?? string.Empty;
 
-var appConn = Environment.GetEnvironmentVariable("PINNACLE_PG_APP_CONN")
+var appConn = GetCfg("PINNACLE_PG_APP_CONN")
     ?? builder.Configuration.GetConnectionString("ControlPlaneApp")
     ?? string.Empty;
 
-var jwtPemFile = Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM_FILE");
+var jwtPemFile = GetCfg("PINNACLE_CONTROLPLANE_JWT_PEM_FILE");
 var jwtPem = !string.IsNullOrWhiteSpace(jwtPemFile) && File.Exists(jwtPemFile)
     ? File.ReadAllText(jwtPemFile)
-    : Environment.GetEnvironmentVariable("PINNACLE_CONTROLPLANE_JWT_PEM");
+    : GetCfg("PINNACLE_CONTROLPLANE_JWT_PEM");
 var jwtService = new ControlPlaneJwtService(jwtPem);
 
-var edPrivB64 = Environment.GetEnvironmentVariable("PINNACLE_LICENSE_ED25519_PRIV_B64");
+var edPrivB64 = GetCfg("PINNACLE_LICENSE_ED25519_PRIV_B64");
 var licenseKeyPair = string.IsNullOrWhiteSpace(edPrivB64)
     ? Ed25519LicenseAuthority.GenerateKeyPair()
     : new Ed25519KeyPair(
         Convert.FromBase64String(edPrivB64),
-        Convert.FromBase64String(Environment.GetEnvironmentVariable("PINNACLE_LICENSE_ED25519_PUB_B64") ?? throw new InvalidOperationException("PINNACLE_LICENSE_ED25519_PUB_B64 required when private key is configured.")));
+        Convert.FromBase64String(GetCfg("PINNACLE_LICENSE_ED25519_PUB_B64") ?? throw new InvalidOperationException("PINNACLE_LICENSE_ED25519_PUB_B64 required when private key is configured.")));
 
 builder.Services.AddSingleton(jwtService);
 builder.Services.AddSingleton(licenseKeyPair);
@@ -84,27 +90,28 @@ if (!string.IsNullOrWhiteSpace(adminConn))
 
 if (args.Contains("--set-admin-credentials", StringComparer.OrdinalIgnoreCase))
 {
-    var admUser = Environment.GetEnvironmentVariable("PINNACLE_SETUP_ADMIN_USER")?.Trim();
-    var admPass = Environment.GetEnvironmentVariable("PINNACLE_SETUP_ADMIN_PASS");
-    if (string.IsNullOrWhiteSpace(admUser) || string.IsNullOrWhiteSpace(admPass) || admPass.Length < 8 || string.IsNullOrWhiteSpace(adminConn))
+    var admUser = GetCfg("PINNACLE_SETUP_ADMIN_USER")?.Trim();
+    var admPass = GetCfg("PINNACLE_SETUP_ADMIN_PASS");
+    string cliPassErr = string.Empty;
+    if (string.IsNullOrWhiteSpace(admUser) || !SaasPlatformFlowEndpoints.IsStrongAdminPassword(admPass, out cliPassErr) || string.IsNullOrWhiteSpace(adminConn))
     {
-        Console.Error.WriteLine("PINNACLE_PG_ADMIN_CONN, PINNACLE_SETUP_ADMIN_USER, and PINNACLE_SETUP_ADMIN_PASS (min 8 chars) are required.");
+        Console.Error.WriteLine($"PINNACLE_PG_ADMIN_CONN, PINNACLE_SETUP_ADMIN_USER, and strong PINNACLE_SETUP_ADMIN_PASS are required ({(string.IsNullOrWhiteSpace(cliPassErr) ? "missing user or DB connection" : cliPassErr)}).");
         return;
     }
 
-    var totp = Environment.GetEnvironmentVariable("PINNACLE_SETUP_ADMIN_TOTP")?.Trim();
+    var totp = GetCfg("PINNACLE_SETUP_ADMIN_TOTP")?.Trim();
     if (string.IsNullOrWhiteSpace(totp))
     {
         totp = PlatformAdminAuthenticator.GenerateTotpSecretBase32();
     }
 
-    var (hash, salt) = PlatformAdminAuthenticator.HashPassword(admPass);
+    var (hash, salt) = PlatformAdminAuthenticator.HashPassword(admPass!);
     await using var conn = new NpgsqlConnection(adminConn);
     await conn.OpenAsync();
     await using var cmd = new NpgsqlCommand(
         @"INSERT INTO control_admin.platform_admins
-          (admin_id, username, display_name, password_hash, password_salt, mfa_required, totp_secret_base32, is_active)
-          VALUES (@id, @u, 'Platform Super Admin', @h, @s, TRUE, @totp, TRUE)
+          (admin_id, username, display_name, password_hash, password_salt, mfa_required, totp_secret_base32, is_active, is_bootstrap_admin)
+          VALUES (@id, @u, 'Platform Super Admin', @h, @s, TRUE, @totp, TRUE, FALSE)
           ON CONFLICT (username) DO UPDATE SET
               password_hash = EXCLUDED.password_hash,
               password_salt = EXCLUDED.password_salt,
@@ -121,8 +128,7 @@ if (args.Contains("--set-admin-credentials", StringComparer.OrdinalIgnoreCase))
     {
         username = admUser,
         totpSecretBase32 = totp,
-        otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(admUser)}?secret={totp}&issuer=PINNACLE-Ops",
-        currentTotpCode = PlatformAdminAuthenticator.ComputeTotpCode(totp, DateTimeOffset.UtcNow)
+        otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(admUser)}?secret={totp}&issuer=PINNACLE-Ops"
     }));
     return;
 }
@@ -198,15 +204,35 @@ builder.Services.AddAuthorization(options =>
 var app = builder.Build();
 app.UseResponseCompression();
 
-// Hard Zone Isolation: Admin APIs are strictly unreachable on public client origin/port
+// Hard Zone Isolation & IP Allowlist Enforcement on all Admin API routes
 app.Use(async (ctx, next) =>
 {
     var zone = ctx.Request.Headers["X-Pinnacle-Zone"].FirstOrDefault();
-    if (ctx.Request.Path.StartsWithSegments("/api/v1/admin") &&
-        (string.Equals(zone, "public-client", StringComparison.OrdinalIgnoreCase) || ctx.Connection.LocalPort == 5000))
+    if (ctx.Request.Path.StartsWithSegments("/api/v1/admin"))
     {
-        ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-        return;
+        if (string.Equals(zone, "public-client", StringComparison.OrdinalIgnoreCase) || ctx.Connection.LocalPort == 5000)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        string[] dbIps = [];
+        try
+        {
+            var dbFactory = ctx.RequestServices.GetRequiredService<TenantDbSessionFactory>();
+            await using var conn = await dbFactory.OpenAdminCatalogConnectionAsync(ctx.RequestAborted);
+            await using var ipCmd = new NpgsqlCommand("SELECT admin_ip_allowlist FROM control_admin.platform_settings WHERE settings_id = 1;", conn);
+            dbIps = (await ipCmd.ExecuteScalarAsync(ctx.RequestAborted)) as string[] ?? [];
+        }
+        catch { /* Fail closed in Production when IP allowlist missing */ }
+
+        if (!SaasPlatformFlowEndpoints.IsAdminIpAllowed(ctx, dbIps, app.Environment, app.Configuration))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync("{\"error\":\"ADMIN_IP_NOT_ALLOWLISTED\",\"message\":\"Access denied by administrator IP allowlist policy.\"}", ctx.RequestAborted);
+            return;
+        }
     }
 
     await next();
@@ -597,7 +623,7 @@ app.MapPost("/api/v1/admin/auth/login", async (
     }
     catch { /* Default security settings if not yet migrated */ }
 
-    if (!SaasPlatformFlowEndpoints.IsAdminIpAllowed(httpCtx, ipAllowlist))
+    if (!SaasPlatformFlowEndpoints.IsAdminIpAllowed(httpCtx, ipAllowlist, app.Environment, app.Configuration))
     {
         return Results.Json(new { error = "ADMIN_IP_NOT_ALLOWLISTED" }, statusCode: StatusCodes.Status403Forbidden);
     }
