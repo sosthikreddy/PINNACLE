@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Pinnacle.Data.Importing;
 using Pinnacle.Data.Migrations;
+using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 
@@ -90,20 +91,17 @@ public static class LocalQrHostAppBuilder
             return Results.Ok(saved);
         });
 
-        app.MapPost("/api/staff/orders/void", (HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapPost("/api/staff/orders/void", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            var audience = ctx.Request.Headers["X-Token-Audience"].FirstOrDefault() ?? string.Empty;
-            var roleText = ctx.Request.Headers["X-Staff-Role"].FirstOrDefault();
-            var parsedRole = Enum.TryParse<StaffRole>(roleText, true, out var r) ? r : (StaffRole?)null;
-            var outletId = Guid.TryParse(ctx.Request.Headers["X-Outlet-Id"].FirstOrDefault(), out var oid) ? oid : Guid.NewGuid();
-            var tenantId = Guid.TryParse(ctx.Request.Headers["X-Tenant-Id"].FirstOrDefault(), out var tid) ? tid : Guid.NewGuid();
-
-            var decision = engine.ValidateStaffEndpointAccess(audience, parsedRole, tenantId, outletId);
-            if (!decision.Allowed)
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(
+                ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore,
+                requireStaffSubject: true, requiredPermission: Permissions.OrderVoidPostKot,
+                checkLicense: false, requirePg: false, ct: ct);
+            if (!auth.Allowed)
             {
-                return Results.Json(new { code = decision.DenialCode, message = decision.Message }, statusCode: 403);
+                return auth.DenyResult!;
             }
-            return Results.Ok(new { status = "AUTHORIZED" });
+            return Results.Ok(new { status = "AUTHORIZED", actorUserId = auth.Actor!.UserId, role = auth.Actor.Role.ToString() });
         });
 
         app.MapGet("/api/outlet/menu/template.csv", () =>
@@ -112,21 +110,32 @@ public static class LocalQrHostAppBuilder
             return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", "pinnacle-menu-template.csv");
         });
 
-        app.MapPost("/api/outlet/menu/auth-check", ([FromBody] MenuPinVerifyRequest body, HttpContext ctx) =>
+        app.MapPost("/api/outlet/menu/auth-check", async ([FromBody] MenuPinVerifyRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, LocalHubTokenAuthority tokenAuthority, CancellationToken ct) =>
         {
-            if (IsOwnerPinMatch(body.Pin, ownerMenuPin) || IsOwnerStaffHeaderAuthorized(ctx))
+            if (IsOwnerPinMatch(body.Pin, ownerMenuPin))
+            {
+                var lic = licSync.GetStatusSnapshot();
+                var ownerUid = lic.TenantId != Guid.Empty ? lic.TenantId : Guid.NewGuid();
+                var (tok, _, exp) = tokenAuthority.IssueSignedToken(
+                    lic.TenantId, lic.OutletId, ownerUid, "Outlet Owner", StaffRole.Owner, 10_000, -1, lic.OutletId);
+                return Results.Ok(new { authorized = true, operatorToken = tok, expiresAtUtc = exp });
+            }
+
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(
+                ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore,
+                requireStaffSubject: true, requiredPermission: Permissions.CatalogWrite,
+                checkLicense: false, requirePg: false, ct: ct);
+            if (auth.Allowed && auth.Actor?.Role == StaffRole.Owner)
             {
                 return Results.Ok(new { authorized = true });
             }
             return Results.Json(new { authorized = false, code = "INVALID_OWNER_PIN" }, statusCode: 401);
         });
 
-        app.MapGet("/api/outlet/menu", (HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapGet("/api/outlet/menu", async (HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogRead, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licSync, ownerMenuPin, Permissions.CatalogRead, ct);
+            if (!ok) return denyResult!;
 
             var items = engine.GetPublicMenu();
             var categories = items.Select(i => i.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c).ToList();
@@ -140,12 +149,10 @@ public static class LocalQrHostAppBuilder
             });
         });
 
-        app.MapGet("/api/outlet/menu/download.csv", ([FromQuery] string? skus, HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapGet("/api/outlet/menu/download.csv", async ([FromQuery] string? skus, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogRead, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licSync, ownerMenuPin, Permissions.CatalogRead, ct);
+            if (!ok) return denyResult!;
 
             var filter = string.IsNullOrWhiteSpace(skus)
                 ? null
@@ -156,12 +163,10 @@ public static class LocalQrHostAppBuilder
             return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", filename);
         });
 
-        app.MapGet("/api/outlet/menu/download.json", (HttpContext ctx, GuestQrHostEngine engine) =>
+        app.MapGet("/api/outlet/menu/download.json", async (HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogRead, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licSync, ownerMenuPin, Permissions.CatalogRead, ct);
+            if (!ok) return denyResult!;
 
             var items = engine.GetPublicMenu();
             return Results.Ok(new
@@ -172,12 +177,10 @@ public static class LocalQrHostAppBuilder
             });
         });
 
-        app.MapPost("/api/outlet/menu/bulk-upload/preview", ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
+        app.MapPost("/api/outlet/menu/bulk-upload/preview", async ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             var lic = licenseSync.EvaluateAccess("menu_media");
             if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
@@ -185,26 +188,22 @@ public static class LocalQrHostAppBuilder
             return Results.Json(preview, statusCode: preview.CanCommit ? 200 : 422);
         });
 
-        app.MapPost("/api/outlet/menu/bulk-upload/commit", ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
+        app.MapPost("/api/outlet/menu/bulk-upload/commit", async ([FromBody] BulkMenuCsvRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, actor) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             var lic = licenseSync.EvaluateAccess("menu_media");
             if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
-            var actor = ctx.Request.Headers["X-Actor-Label"].FirstOrDefault() ?? "OutletOwner";
-            var res = engine.CommitBulkMenuUpload(body.CsvContent, actor);
+            var actorLabel = actor is not null ? $"{actor.Role}:{actor.UserId:D}" : "OutletOwner";
+            var res = engine.CommitBulkMenuUpload(body.CsvContent, actorLabel);
             return Results.Json(res, statusCode: res.Committed ? 200 : 422);
         });
 
-        app.MapPost("/api/outlet/menu/batches/{batchId:guid}/undo", (Guid batchId, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
+        app.MapPost("/api/outlet/menu/batches/{batchId:guid}/undo", async (Guid batchId, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             var lic = licenseSync.EvaluateAccess("menu_media");
             if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
@@ -212,12 +211,10 @@ public static class LocalQrHostAppBuilder
             return Results.Json(res, statusCode: res.HttpStatus);
         });
 
-        app.MapPost("/api/outlet/menu/bulk-edit", ([FromBody] BulkMenuEditCommand body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
+        app.MapPost("/api/outlet/menu/bulk-edit", async ([FromBody] BulkMenuEditCommand body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             var lic = licenseSync.EvaluateAccess("menu_media");
             if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
@@ -225,12 +222,10 @@ public static class LocalQrHostAppBuilder
             return Results.Json(res, statusCode: res.HttpStatus);
         });
 
-        app.MapPost("/api/outlet/menu/bulk-remove", ([FromBody] BulkMenuRemoveCommand body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync) =>
+        app.MapPost("/api/outlet/menu/bulk-remove", async ([FromBody] BulkMenuRemoveCommand body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             var lic = licenseSync.EvaluateAccess("menu_media");
             if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
 
@@ -249,10 +244,8 @@ public static class LocalQrHostAppBuilder
 
         app.MapPost("/api/outlet/license/activate", async ([FromBody] ActivationKitPayload body, HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             licenseSync.ActivateWithKit(body);
             var (reachable, state) = await licenseSync.SyncLeaseAndOutboxNowAsync(ct);
             return Results.Ok(new { activated = true, cloudReachable = reachable, license = state });
@@ -260,10 +253,8 @@ public static class LocalQrHostAppBuilder
 
         app.MapPost("/api/outlet/license/master-activate", async ([FromBody] MasterLoginActivateRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
             var res = await licenseSync.MasterActivateViaCloudAsync(body, ct);
             if (!res.Activated)
             {
@@ -274,10 +265,8 @@ public static class LocalQrHostAppBuilder
 
         app.MapPost("/api/outlet/license/sync-now", async (HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogRead, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogRead, ct);
+            if (!ok) return denyResult!;
             var (reachable, state) = await licenseSync.SyncLeaseAndOutboxNowAsync(ct);
             return Results.Ok(new
             {
@@ -289,10 +278,8 @@ public static class LocalQrHostAppBuilder
 
         app.MapPost("/api/outlet/pos/orders", async ([FromBody] LocalPosOrderRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
-            if (!IsOwnerAuthorized(ctx, ownerMenuPin, Permissions.CatalogWrite, out var denyResult))
-            {
-                return denyResult!;
-            }
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.OrderSettleInvoice, ct);
+            if (!ok) return denyResult!;
             var (accepted, httpStatus, code, order) = licenseSync.RecordLocalPosOrder(body);
             if (!accepted)
             {
@@ -309,67 +296,31 @@ public static class LocalQrHostAppBuilder
         });
     }
 
-    private static bool IsOwnerPinMatch(string? suppliedPin, string? configuredPin)
+    private static bool IsOwnerPinMatch(string? suppliedPin, string? configuredPin) =>
+        LocalPosPhase1Endpoints.IsConstantTimePinMatch(suppliedPin, configuredPin);
+
+    private static async Task<(bool Allowed, IResult? DenyResult, AuthorizationSubject? Actor)> IsOwnerAuthorizedAsync(
+        HttpContext ctx,
+        LocalLicenseAndSyncEngine licSync,
+        string? configuredPin,
+        string permission,
+        CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(configuredPin) || string.IsNullOrWhiteSpace(suppliedPin))
+        var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(
+            ctx, licSync, configuredPin, PlatformModuleFlags.PosCore,
+            requireStaffSubject: true, requiredPermission: permission,
+            checkLicense: false, requirePg: false, ct: ct);
+        if (!auth.Allowed)
         {
-            return false;
+            return (false, auth.DenyResult, auth.Actor);
         }
 
-        var expectedBytes = Encoding.UTF8.GetBytes(configuredPin.Trim());
-        var actualBytes = Encoding.UTF8.GetBytes(suppliedPin.Trim());
-        return expectedBytes.Length == actualBytes.Length &&
-               CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
-    }
-
-    private static bool IsOwnerStaffHeaderAuthorized(HttpContext ctx)
-    {
-        var audience = ctx.Request.Headers["X-Token-Audience"].FirstOrDefault() ?? string.Empty;
-        var roleText = ctx.Request.Headers["X-Staff-Role"].FirstOrDefault();
-        if (!Enum.TryParse<StaffRole>(roleText, true, out var role) || role != StaffRole.Owner)
+        if (permission != Permissions.CatalogRead && permission != Permissions.OrderSettleInvoice && auth.Actor!.Role != StaffRole.Owner)
         {
-            return false;
+            return (false, Results.Json(new { code = "OWNER_ROLE_REQUIRED", message = "Owner authorization is required for catalog writes or outlet activation." }, statusCode: 403), auth.Actor);
         }
 
-        var outletId = Guid.TryParse(ctx.Request.Headers["X-Outlet-Id"].FirstOrDefault(), out var oid) ? oid : Guid.Empty;
-        var tenantId = Guid.TryParse(ctx.Request.Headers["X-Tenant-Id"].FirstOrDefault(), out var tid) ? tid : Guid.Empty;
-        if (outletId == Guid.Empty || tenantId == Guid.Empty)
-        {
-            return false;
-        }
-
-        var subject = new AuthorizationSubject(audience, Guid.NewGuid(), tenantId, role, new HashSet<Guid> { outletId }, new HashSet<string>());
-        return RbacPolicyEngine.Evaluate(subject, outletId, Permissions.CatalogWrite, DateTimeOffset.UtcNow).Allowed;
-    }
-
-    private static bool IsOwnerAuthorized(HttpContext ctx, string? configuredPin, string permission, out IResult? denyResult)
-    {
-        var headerPin = ctx.Request.Headers["X-Owner-Pin"].FirstOrDefault();
-        if (IsOwnerPinMatch(headerPin, configuredPin))
-        {
-            denyResult = null;
-            return true;
-        }
-
-        var audience = ctx.Request.Headers["X-Token-Audience"].FirstOrDefault() ?? string.Empty;
-        var roleText = ctx.Request.Headers["X-Staff-Role"].FirstOrDefault();
-        if (Enum.TryParse<StaffRole>(roleText, true, out var parsedRole) &&
-            Guid.TryParse(ctx.Request.Headers["X-Outlet-Id"].FirstOrDefault(), out var oid) &&
-            Guid.TryParse(ctx.Request.Headers["X-Tenant-Id"].FirstOrDefault(), out var tid))
-        {
-            var subject = new AuthorizationSubject(audience, Guid.NewGuid(), tid, parsedRole, new HashSet<Guid> { oid }, new HashSet<string>());
-            var decision = RbacPolicyEngine.Evaluate(subject, oid, permission, DateTimeOffset.UtcNow);
-            if (decision.Allowed && (permission == Permissions.CatalogRead || parsedRole == StaffRole.Owner))
-            {
-                denyResult = null;
-                return true;
-            }
-            denyResult = Results.Json(new { code = "OWNER_ROLE_REQUIRED", message = decision.Message }, statusCode: 403);
-            return false;
-        }
-
-        denyResult = Results.Json(new { code = "OWNER_PIN_OR_STAFF_TOKEN_REQUIRED" }, statusCode: 401);
-        return false;
+        return (true, null, auth.Actor);
     }
 
     public static void MapPhase1Routes(WebApplication app, string? ownerMenuPin = null) =>
@@ -411,6 +362,9 @@ public class Program
             Console.WriteLine($"PINNACLE Local Menu Studio PIN ready in {pinFile}");
         }
 
+        var tokenAuthority = new LocalHubTokenAuthority(persistDirectory: dataDir);
+        builder.Services.AddSingleton(tokenAuthority);
+
         var engine = new GuestQrHostEngine(persistDirectory: dataDir);
         var demoOutlet = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_ID"), out var oid) ? oid : Guid.NewGuid();
         var demoTenant = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID"), out var tid) ? tid : Guid.NewGuid();
@@ -419,7 +373,7 @@ public class Program
         var outletPgConn = Environment.GetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN");
         if (!string.IsNullOrWhiteSpace(outletPgConn))
         {
-            builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir));
+            builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir, tokenAuthority));
         }
 
         builder.Services.AddSingleton(engine);

@@ -117,8 +117,10 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, Permissions.CatalogRead, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -193,8 +195,10 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             var groups = body.Groups
                 .Select(g => new ComboGroupInput(
@@ -213,8 +217,10 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await pg!.MenuPricing.UpsertChannelPriceAsync(lic.OutletId, body.ItemId, body.ChannelCode, body.PriceMinor, body.IsAvailable, ct);
             return Results.Ok(new { updated = true });
@@ -226,8 +232,10 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             var start = TimeSpan.Parse(body.StartTime, CultureInfo.InvariantCulture);
             var end = TimeSpan.Parse(body.EndTime, CultureInfo.InvariantCulture);
@@ -241,8 +249,10 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.MenuPricingDepth, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await pg!.MenuPricing.ConfigureWeightOrOpenPriceAsync(lic.OutletId, body.ItemId, body.IsWeightBased, body.WeightUnit, body.IsOpenPrice, body.TargetMarginBps, ct);
             return Results.Ok(new { configured = true });
@@ -251,8 +261,10 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #7–#10 Procurement, GRN, Margin Alerts, Sub-Recipes, Transfers ====================
         app.MapGet("/api/local-pos/vendors", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -271,16 +283,20 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/vendors", async ([FromBody] UpsertVendorHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var res = await pg!.Procurement.UpsertVendorAsync(lic.OutletId, body.Name, body.TaxGstin, body.PhoneMasked, body.Email, body.PaymentTermsDays, ct);
             return Results.Ok(res);
         });
 
         app.MapGet("/api/local-pos/purchase-orders", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -314,8 +330,11 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/purchase-orders", async ([FromBody] CreatePoHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var lines = body.Lines.Select(l => new PoLineInput(l.StockItemId, l.OrderedQty, l.UnitCostMinor)).ToList();
             var res = await pg!.Procurement.CreatePurchaseOrderAsync(lic.OutletId, body.VendorId, actor!.UserId, lines, body.IssueImmediately, ct);
             return Results.Ok(res);
@@ -323,16 +342,22 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/purchase-orders/convert-drafts", async ([FromBody] ConvertDraftPoHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var res = await pg!.Procurement.ConvertDraftPosToPurchaseOrderAsync(lic.OutletId, body.VendorId, actor!.UserId, ct);
             return res is null ? Results.Ok(new { converted = false, message = "No pending low-stock draft POs." }) : Results.Ok(new { converted = true, po = res });
         });
 
         app.MapPost("/api/local-pos/grn/receive", async ([FromBody] ReceiveGrnHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var lines = body.Lines.Select(l => new GrnLineInput(l.StockItemId, l.OrderedQty, l.DeliveredQty, l.AcceptedQty, l.UnitCostMinor, l.BatchCode, l.ExpiryUtc, l.VarianceNote)).ToList();
             var res = await pg!.Procurement.ReceiveGrnAsync(UuidV7.NewGuid(), lic.TenantId, lic.OutletId, body.VendorId, body.PoId, body.VendorInvoiceNo, actor!.UserId, actor.TerminalId ?? lic.OutletId, lines, DateTimeOffset.UtcNow, ct);
             return Results.Ok(res);
@@ -340,8 +365,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/margin-alerts", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.VendorsPoGrn, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -366,8 +393,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/prep/recipes", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PrepSubRecipes, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PrepSubRecipes, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -386,24 +415,31 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/prep/recipes", async ([FromBody] DefinePrepRecipeHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PrepSubRecipes, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PrepSubRecipes, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var id = await pg!.Procurement.DefinePrepRecipeAsync(lic.OutletId, body.OutputSemiFinishedStockItemId, body.Name, body.YieldQty, body.ShelfLifeHours, body.Ingredients.Select(i => (i.RawStockItemId, i.QtyRequired)).ToList(), ct);
             return Results.Ok(new { prepRecipeId = id });
         });
 
         app.MapPost("/api/local-pos/prep/produce", async ([FromBody] ProducePrepBatchHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PrepSubRecipes, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PrepSubRecipes, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var res = await pg!.Procurement.ProducePrepBatchAsync(UuidV7.NewGuid(), lic.TenantId, lic.OutletId, body.PrepRecipeId, body.Multiplier, actor!.UserId, actor.TerminalId ?? lic.OutletId, DateTimeOffset.UtcNow, ct);
             return Results.Ok(res);
         });
 
         app.MapGet("/api/local-pos/transfers", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -422,24 +458,32 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/transfers", async ([FromBody] CreateTransferHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var id = await pg!.Procurement.CreateInterOutletTransferIndentAsync(lic.OutletId, body.ToOutletId, actor!.UserId, body.Lines, ct);
             return Results.Ok(new { transferId = id });
         });
 
         app.MapPost("/api/local-pos/transfers/{transferId:guid}/dispatch", async (Guid transferId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, out var pg, out _, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var actor = auth.Actor;
             await pg!.Procurement.DispatchInterOutletTransferAsync(UuidV7.NewGuid(), transferId, actor!.UserId, DateTimeOffset.UtcNow, ct);
             return Results.Ok(new { transferId, status = "DISPATCHED_IN_TRANSIT" });
         });
 
         app.MapPost("/api/local-pos/transfers/{transferId:guid}/receive", async (Guid transferId, [FromBody] ReceiveTransferHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InterOutletTransfers, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var dict = body.Lines.ToDictionary(kv => kv.Key, kv => (kv.Value.ReceivedQty, kv.Value.DiscrepancyReason));
             var res = await pg!.Procurement.ReceiveInterOutletTransferAsync(UuidV7.NewGuid(), lic.TenantId, transferId, actor!.UserId, actor.TerminalId ?? lic.OutletId, dict, DateTimeOffset.UtcNow, ct);
             return Results.Ok(res);
@@ -448,8 +492,10 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #11 1-Click Accounting & GST Bridge ====================
         app.MapGet("/api/local-pos/accounting/tally-xml", async ([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GstAccountingExports, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GstAccountingExports, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var from = fromUtc ?? DateTimeOffset.UtcNow.AddDays(-30);
             var to = toUtc ?? DateTimeOffset.UtcNow.AddDays(1);
             var xml = await pg!.GstBridge.ExportTallyPrimeXmlAsync(lic.OutletId, from, to, ct);
@@ -458,8 +504,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/accounting/zoho-csv", async ([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GstAccountingExports, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GstAccountingExports, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var from = fromUtc ?? DateTimeOffset.UtcNow.AddDays(-30);
             var to = toUtc ?? DateTimeOffset.UtcNow.AddDays(1);
             var csv = await pg!.GstBridge.ExportZohoBooksCsvAsync(lic.OutletId, from, to, ct);
@@ -468,8 +516,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/accounting/gstr1-summary", async ([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GstAccountingExports, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GstAccountingExports, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var from = fromUtc ?? DateTimeOffset.UtcNow.AddDays(-30);
             var to = toUtc ?? DateTimeOffset.UtcNow.AddDays(1);
             var summary = await pg!.GstBridge.BuildGstr1SummaryAsync(lic.OutletId, from, to, ct);
@@ -479,8 +529,10 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #12 Owner Mobile Pulse & 1-Tap Remote Approvals ====================
         app.MapGet("/api/local-pos/owner/pulse", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.OwnerRemoteApprovals, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.OwnerRemoteApprovals, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var pulse = await pg!.OwnerPulse.GetLivePulseAsync(lic.OutletId, ct);
             var requests = await pg.OwnerPulse.ListRequestsAsync(lic.OutletId, ct);
             return Results.Ok(new { pulse, approvalRequests = requests });
@@ -488,16 +540,22 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/owner/remote-approvals", async ([FromBody] CreateRemoteApprovalHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.OwnerRemoteApprovals, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.OwnerRemoteApprovals, true, Permissions.OrderCreateUpdate, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var req = await pg!.OwnerPulse.CreateRequestAsync(lic.TenantId, lic.OutletId, body.RequestType, body.PermissionCode, actor!.UserId, actor.Role.ToString() ?? "Cashier", body.OrderId, body.InvoiceId, body.AmountMinor, body.DiscountBps, body.Reason, DateTimeOffset.UtcNow, ct);
             return Results.Ok(req);
         });
 
         app.MapPost("/api/local-pos/owner/remote-approvals/{approvalId:guid}/resolve", async (Guid approvalId, [FromBody] ResolveRemoteApprovalHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.OwnerRemoteApprovals, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.OwnerRemoteApprovals, true, Permissions.ApprovalIssueOverride, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var res = await pg!.OwnerPulse.ResolveRequestAsync(lic.OutletId, approvalId, actor!, body.Approve, DateTimeOffset.UtcNow, ct);
             return Results.Ok(res);
         });
@@ -505,8 +563,10 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #13 & #14 KDS Expo Pacing & Load Throttling ====================
         app.MapGet("/api/local-pos/kds/expo", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, Permissions.KitchenTicketStream, Permissions.OrderFireKot, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var now = DateTimeOffset.UtcNow;
             await pg!.ExpoThrottle.EvaluateAndReleaseHeldFastItemsAsync(lic.OutletId, now, ct);
             var board = await pg.ExpoThrottle.ListExpoPassBoardAsync(lic.OutletId, now, ct);
@@ -516,24 +576,31 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/kds/expo/pacing", async ([FromBody] RegisterExpoPacingHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, Permissions.KitchenTicketBumpRecall, Permissions.OrderFireKot, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var res = await pg!.ExpoThrottle.RegisterCoursePacingPlanAsync(lic.OutletId, body.OrderId, body.TableLabel, body.CourseNumber, body.LongestItemPrepSeconds, body.FastItemHoldWindowSeconds, DateTimeOffset.UtcNow, ct);
             return Results.Ok(res);
         });
 
         app.MapPost("/api/local-pos/kds/expo/{orderId:guid}/tray-ready", async (Guid orderId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, Permissions.KitchenTicketBumpRecall, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var res = await pg!.ExpoThrottle.MarkOrderTrayReadyForWaiterAsync(lic.TenantId, lic.OutletId, orderId, actor!.UserId, actor.TerminalId ?? lic.OutletId, DateTimeOffset.UtcNow, ct);
             return Results.Ok(res);
         });
 
         app.MapPost("/api/local-pos/kds/throttle-config", async ([FromBody] StationThrottleHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.KdsExpoThrottling, true, Permissions.AggregatorBusyMode, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await pg!.ExpoThrottle.ConfigureStationThrottleAsync(new KitchenStationThrottleConfig(lic.OutletId, body.StationId, body.MaxPendingKots, body.ExtraPrepMinutes, body.AutoThrottleAggregators), ct);
             var load = await pg.ExpoThrottle.EvaluateStationLoadAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
             return Results.Ok(load);
@@ -627,8 +694,10 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #16 WhatsApp Automation ====================
         app.MapGet("/api/local-pos/whatsapp/logs", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WhatsappAutomation, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WhatsappAutomation, true, Permissions.CustomerPiiReveal, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
             var list = new List<object>();
@@ -646,8 +715,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/whatsapp/dispatch", async ([FromBody] WhatsAppAutomationHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WhatsappAutomation, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WhatsappAutomation, true, Permissions.CustomerPiiReveal, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var res = await pg!.Growth.DispatchWhatsAppAutomationAsync(UuidV7.NewGuid(), lic.OutletId, body.CustomerId, body.CampaignType, body.MessageText, body.OwnerOptInEnabled, pg.WhatsAppProvider, pg.Khata, ct);
             return res.Sent ? Results.Ok(res) : Results.Json(res, statusCode: 403);
         });
@@ -682,8 +753,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/direct-orders", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.DirectOrderingLogistics, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.DirectOrderingLogistics, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
             var list = new List<object>();
@@ -702,31 +775,39 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #18 Waitlist Queue & Deposit Reservations ====================
         app.MapGet("/api/local-pos/waitlist", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WaitlistDepositReservations, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WaitlistDepositReservations, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.Growth.ListWaitlistAndReservationsAsync(lic.OutletId, ct));
         });
 
         app.MapPost("/api/local-pos/waitlist", async ([FromBody] JoinWaitlistHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WaitlistDepositReservations, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WaitlistDepositReservations, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var res = await pg!.Growth.JoinWaitlistOrCreateReservationAsync(lic.OutletId, body.GuestName, body.PartySize, body.ReservedForUtc ?? DateTimeOffset.UtcNow, body.QuotedWaitMinutes, body.DepositAmountMinor, body.DepositPaymentRef, body.IsWaitlistWalkIn, ct);
             return Results.Ok(res);
         });
 
         app.MapPost("/api/local-pos/waitlist/{reservationId:guid}/ready-ping", async (Guid reservationId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WaitlistDepositReservations, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.WaitlistDepositReservations, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.Growth.PingWaitlistTableReadyAsync(lic.OutletId, reservationId, DateTimeOffset.UtcNow, ct));
         });
 
         // ==================== #19 Gift Cards & Prepaid Meal Packs ====================
         app.MapGet("/api/local-pos/gift-cards", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
             var list = new List<GiftCardState>();
@@ -740,22 +821,28 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/gift-cards", async ([FromBody] IssueGiftCardHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.DirectAndPrepaid.IssueGiftCardAsync(UuidV7.NewGuid(), lic.OutletId, body.CardCode, body.InitialValueMinor, body.CustomerId, ct));
         });
 
         app.MapPost("/api/local-pos/gift-cards/redeem", async ([FromBody] RedeemGiftCardHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.DirectAndPrepaid.RedeemGiftCardAsync(UuidV7.NewGuid(), lic.OutletId, body.CardCode, body.AmountMinor, body.InvoiceId, ct));
         });
 
         app.MapGet("/api/local-pos/meal-packs", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
             var list = new List<MealPackState>();
@@ -768,23 +855,29 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/meal-packs", async ([FromBody] IssueMealPackHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.DirectAndPrepaid.IssueMealPackAsync(UuidV7.NewGuid(), lic.OutletId, body.PackCode, body.PackName, body.TotalMeals, body.PurchasePriceMinor, body.CustomerId, ct));
         });
 
         app.MapPost("/api/local-pos/meal-packs/redeem", async ([FromBody] RedeemMealPackHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.GiftCardsMealPacks, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.DirectAndPrepaid.RedeemMealPackMealsAsync(UuidV7.NewGuid(), lic.OutletId, body.PackCode, body.MealsToConsume, body.InvoiceId, ct));
         });
 
         // ==================== #20 Staff Training Sandbox Mode ====================
         app.MapGet("/api/local-pos/sandbox/orders", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffTrainingSandbox, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffTrainingSandbox, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
             var list = new List<object>();
@@ -797,15 +890,20 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/sandbox/orders", async ([FromBody] SandboxOrderHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffTrainingSandbox, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffTrainingSandbox, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             return Results.Ok(await pg!.DirectAndPrepaid.CreateSandboxTrainingOrderAsync(lic.OutletId, actor!.UserId, body.TableLabel, body.Lines, ct));
         });
 
         app.MapDelete("/api/local-pos/sandbox/orders", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffTrainingSandbox, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffTrainingSandbox, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
             await using var cmd = new NpgsqlCommand("DELETE FROM public.sandbox_training_orders WHERE outlet_id = @oid;", conn);
@@ -817,8 +915,10 @@ public static class LocalPosPhase2And3Endpoints
         // ==================== #21 Batch 2 Screens: Manager Self-Toggles, Visual Floor Editor, Attendance & Payroll ====================
         app.MapGet("/api/local-pos/modules/effective", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogRead, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var known = typeof(PlatformModuleFlags).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
                 .Where(f => f.FieldType == typeof(string))
                 .Select(f => (string)f.GetValue(null)!)
@@ -829,8 +929,13 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/modules/self-toggle", async ([FromBody] ManagerSelfToggleHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
+            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+                return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
             var adminSet = new HashSet<string>(lic.EnabledModules, StringComparer.OrdinalIgnoreCase);
             try
             {
@@ -845,8 +950,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/floor/tables", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
 
@@ -854,7 +961,7 @@ public static class LocalPosPhase2And3Endpoints
             await using (var cmd = new NpgsqlCommand(
                 """
                 SELECT table_id, table_code, floor_zone, seat_capacity, status,
-                       canvas_x, canvas_y, canvas_width, canvas_height, table_shape, target_turn_minutes
+                       canvas_x, canvas_y, width_px, height_px, shape, target_turn_minutes
                 FROM public.dining_tables
                 WHERE outlet_id = @oid
                 ORDER BY floor_zone, table_code;
@@ -888,16 +995,20 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/floor/layout", async ([FromBody] IReadOnlyList<TableLayoutNode> nodes, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await pg!.AdvancedPos.SaveFloorPlanLayoutAsync(lic.OutletId, nodes, ct);
             return Results.Ok(new { saved = nodes.Count });
         });
 
         app.MapGet("/api/local-pos/attendance/overview", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var punches = await pg!.Attendance.ListRecentPunchesAsync(lic.OutletId, 50, ct);
             var end = DateOnly.FromDateTime(DateTime.UtcNow);
             var start = end.AddDays(-30);
@@ -907,8 +1018,10 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapGet("/api/local-pos/attendance/payroll.csv", async ([FromQuery] DateOnly? start, [FromQuery] DateOnly? end, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var e = end ?? DateOnly.FromDateTime(DateTime.UtcNow);
             var s = start ?? e.AddDays(-30);
             var report = await pg!.Attendance.ComputeAndExportMonthlyPayrollAsync(lic.OutletId, s, e, ct);
@@ -917,10 +1030,12 @@ public static class LocalPosPhase2And3Endpoints
 
         app.MapPost("/api/local-pos/attendance/punch-demo", async ([FromBody] DemoAttendancePunchHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
-            var mgr = new AuthorizationSubject(RbacPolicyEngine.StaffAudience, actor!.UserId, lic.TenantId, StaffRole.Manager, new HashSet<Guid> { lic.OutletId }, new HashSet<string>(), TerminalId: actor.TerminalId);
-            var res = await pg!.Attendance.SubmitManagerMissedPunchOverrideAsync(mgr, lic.OutletId, body.EmployeeUserId, body.PunchType, DateTimeOffset.UtcNow, body.Reason, UuidV7.NewGuid(), ct);
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.AttendanceQrDelegateGrant, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor!;
+            var res = await pg!.Attendance.SubmitManagerMissedPunchOverrideAsync(actor, lic.OutletId, body.EmployeeUserId, body.PunchType, DateTimeOffset.UtcNow, body.Reason, UuidV7.NewGuid(), ct);
             return Results.Ok(res);
         });
 
@@ -934,16 +1049,30 @@ public static class LocalPosPhase2And3Endpoints
                 return Results.Ok(new { pgBacked = false, config = lic.StoreProfile, auditLogs = Array.Empty<StoreProfileAuditEntry>() });
             }
 
+            var staffCheck = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(
+                ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true,
+                requiredPermission: null, checkLicense: false, requirePg: false, ct: ct);
+            if (!staffCheck.Allowed)
+            {
+                return Results.Ok(new { pgBacked = true, config = lic.StoreProfile, auditLogs = Array.Empty<StoreProfileAuditEntry>() });
+            }
+
             await pg.StoreConfig.UpsertSyncedFromCloudAsync(lic.TenantId, lic.OutletId, lic.StoreProfile, ct);
             var cfg = await pg.StoreConfig.GetOrInitializeAsync(lic.TenantId, lic.OutletId, ct);
-            var logs = await pg.StoreConfig.ListAuditLogsAsync(lic.OutletId, 20, ct);
+            var canViewAudits = RbacPolicyEngine.Evaluate(staffCheck.Actor!, lic.OutletId, Permissions.ReportingView, DateTimeOffset.UtcNow).Allowed;
+            var logs = canViewAudits
+                ? await pg.StoreConfig.ListAuditLogsAsync(lic.OutletId, 20, ct)
+                : Array.Empty<StoreProfileAuditEntry>();
             return Results.Ok(new { pgBacked = true, config = cfg, auditLogs = logs });
         });
 
         app.MapPut("/api/local-pos/store-config", async ([FromBody] LocalStoreConfigUpdateHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
                 return Results.Json(new { code = "OWNER_OR_MANAGER_REQUIRED", message = "Only Owner or Manager can alter store behavioral profile." }, statusCode: 403);
             if (string.IsNullOrWhiteSpace(body.Reason))
@@ -984,8 +1113,11 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
 
             var capDecision = Pinnacle.Domain.Security.RbacPolicyEngine.EvaluateDiscountCap(
                 actor!, lic!.OutletId, body.OrderDiscountBps, DateTimeOffset.UtcNow);
@@ -1056,8 +1188,10 @@ public static class LocalPosPhase2And3Endpoints
             bool includeCollected = false,
             CancellationToken ct = default) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, false, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: false, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             var tokens = await pg!.PayFirst.ListActiveTokenQueueAsync(lic!.OutletId, DateTimeOffset.UtcNow, includeCollected, ct);
             var bdate = await pg.PayFirst.GetOutletBusinessDateAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
@@ -1075,15 +1209,11 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
-
-            var auth = Pinnacle.Domain.Security.RbacPolicyEngine.Evaluate(
-                actor!, lic!.OutletId, Pinnacle.Domain.Security.Permissions.OrderFireKot, DateTimeOffset.UtcNow);
-            if (!auth.Allowed)
-            {
-                return Results.Json(new { code = auth.DenialCode, message = auth.Message }, statusCode: 403);
-            }
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderFireKot, Permissions.KitchenTicketBumpRecall, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
 
             try
             {
@@ -1105,8 +1235,10 @@ public static class LocalPosPhase2And3Endpoints
             LocalLicenseAndSyncEngine licSync,
             CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, false, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: false, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
 
             ctx.Response.Headers.CacheControl = "no-cache";
             ctx.Response.Headers.Connection = "keep-alive";

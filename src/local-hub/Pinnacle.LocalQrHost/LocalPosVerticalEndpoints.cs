@@ -86,15 +86,20 @@ public static class LocalPosVerticalEndpoints
         // ==================== Slice 4: Bakery Pre-Orders, Scale Tare & Barcodes ====================
         app.MapGet("/api/local-pos/bakery/preorders", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, string? status = null, CancellationToken ct = default) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.BakeryScale.ListPreordersAsync(lic!.OutletId, status, ct));
         });
 
         app.MapPost("/api/local-pos/bakery/preorders", async ([FromBody] BookPreorderHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             try
             {
@@ -111,8 +116,11 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/bakery/preorders/{preorderId:guid}/status", async (Guid preorderId, [FromBody] TransitionPreorderHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderFireKot, Permissions.KitchenTicketBumpRecall, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             try
             {
                 return Results.Ok(await pg!.BakeryScale.TransitionPreorderStatusAsync(
@@ -124,8 +132,11 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/bakery/preorders/{preorderId:guid}/fulfill", async (Guid preorderId, [FromBody] FulfillPreorderHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
 
@@ -145,16 +156,19 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/scale/tare-price", async ([FromBody] ScaleTarePriceHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out _, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
             try { return Results.Ok(await pg!.BakeryScale.ReadScaleAndComputeTarePriceAsync(body.TareWeightGrams, body.PricePerKgMinor, body.GrossWeightGrams, ct)); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return Results.BadRequest(new { code = "SCALE_PRICE_ERROR", message = ex.Message }); }
         });
 
         app.MapPost("/api/local-pos/scale/barcode-rules", async ([FromBody] BarcodePrefixRuleHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             try
             {
                 await pg!.BakeryScale.UpsertBarcodePrefixRuleAsync(lic!.OutletId, body.PrefixDigits, body.EmbeddedType, body.SkuDigits, body.ValueDigits, ct);
@@ -165,8 +179,10 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/scale/parse-barcode", async ([FromBody] ParseScaleBarcodeHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             try { return Results.Ok(await pg!.BakeryScale.ParseBarcodeForOutletAsync(lic!.OutletId, body.Barcode, ct)); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return Results.BadRequest(new { code = "BARCODE_PARSE_ERROR", message = ex.Message }); }
         });
@@ -174,15 +190,19 @@ public static class LocalPosVerticalEndpoints
         // ==================== Slice 5: Cloud Kitchen Virtual Brands & Food Court Stalls ====================
         app.MapGet("/api/local-pos/cloud-kitchen/brands", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogRead, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.CloudKitchenAndCourt.ListVirtualBrandsAsync(lic!.OutletId, ct));
         });
 
         app.MapPost("/api/local-pos/cloud-kitchen/brands", async ([FromBody] UpsertVirtualBrandHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.CloudKitchenAndCourt.UpsertVirtualBrandAsync(
                 lic!.OutletId, body.BrandCode, body.BrandName, body.ReceiptHeaderLine1, body.ReceiptHeaderLine2,
                 body.GstinOverride, body.LogoUrl, body.AggregatorStoreIdsJson ?? "{}", ct));
@@ -190,23 +210,30 @@ public static class LocalPosVerticalEndpoints
 
         app.MapGet("/api/local-pos/cloud-kitchen/brands/{brandId:guid}/items", async (Guid brandId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogRead, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.CloudKitchenAndCourt.GetBrandMenuWithLive86Async(lic!.OutletId, brandId, ct));
         });
 
         app.MapPost("/api/local-pos/cloud-kitchen/brands/{brandId:guid}/items", async (Guid brandId, [FromBody] MapVirtualBrandItemHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await pg!.CloudKitchenAndCourt.MapBrandMenuItemAsync(lic!.OutletId, brandId, body.MasterItemId, body.BrandDisplayName, body.BrandPriceMinor, body.KitchenStationOverride, ct);
             return Results.Ok(new { mapped = true });
         });
 
         app.MapPost("/api/local-pos/cloud-kitchen/checkout", async ([FromBody] VirtualBrandCheckoutHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
             try
@@ -224,30 +251,39 @@ public static class LocalPosVerticalEndpoints
 
         app.MapGet("/api/local-pos/food-court/stalls", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogRead, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.CloudKitchenAndCourt.ListVendorStallsAsync(lic!.OutletId, ct));
         });
 
         app.MapPost("/api/local-pos/food-court/stalls", async ([FromBody] UpsertVendorStallHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.CloudKitchenAndCourt.UpsertVendorStallAsync(lic!.OutletId, body.StallCode, body.StallName, body.KotStationId, body.CommissionBps, body.KotPrinterIp, ct));
         });
 
         app.MapPost("/api/local-pos/food-court/assign-item", async ([FromBody] AssignVendorItemHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             await pg!.CloudKitchenAndCourt.AssignMenuItemToStallAsync(lic!.OutletId, body.ItemId, body.StallId, ct);
             return Results.Ok(new { assigned = true });
         });
 
         app.MapPost("/api/local-pos/food-court/checkout", async ([FromBody] FoodCourtCheckoutHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
             try
@@ -265,23 +301,29 @@ public static class LocalPosVerticalEndpoints
 
         app.MapGet("/api/local-pos/food-court/payouts", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, Guid? stallId = null, CancellationToken ct = default) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.CloudKitchenAndCourt.GetVendorPayoutSummaryAsync(lic!.OutletId, stallId, null, null, ct));
         });
 
         // ==================== Slice 6: Bar Tabs, Liquor Bottles & Catering/Mess ====================
         app.MapGet("/api/local-pos/bar/tabs/open-warning", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ShiftOpenClose, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.BarAndCatering.ListOpenTabsWarningForShiftCloseAsync(lic!.OutletId, ct));
         });
 
         app.MapPost("/api/local-pos/bar/tabs", async ([FromBody] OpenBarTabHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
             try
@@ -297,15 +339,20 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/bar/tabs/{tabId:guid}/transfer", async (Guid tabId, [FromBody] TransferBarTabHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderTableMerge, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.BarAndCatering.TransferBarTabToTableAsync(lic!.OutletId, tabId, body.DiningTableId, body.NewTabLabel, ct));
         });
 
         app.MapPost("/api/local-pos/bar/tabs/{tabId:guid}/partial-split", async (Guid tabId, [FromBody] PartialSplitTabHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
             try
@@ -322,31 +369,40 @@ public static class LocalPosVerticalEndpoints
 
         app.MapGet("/api/local-pos/bar/liquor/bottles", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, Guid? stockItemId = null, CancellationToken ct = default) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.BarAndCatering.ListLiquorBottlesAsync(lic!.OutletId, stockItemId, ct));
         });
 
         app.MapPost("/api/local-pos/bar/liquor/bottles", async ([FromBody] LiquorBottleIntakeHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var id = await pg!.BarAndCatering.AddLiquorBottleIntakeAsync(lic!.OutletId, body.StockItemId, body.LotCode, body.BottleCapacityMl, body.ExpiresAtUtc, null, ct);
             return Results.Ok(new { bottleId = id });
         });
 
         app.MapPost("/api/local-pos/bar/liquor/dip-variance", async ([FromBody] LiquorDipHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             return Results.Ok(await pg!.BarAndCatering.RecordShiftLiquorDipVarianceAsync(
                 UuidV7.NewGuid(), lic!.TenantId, lic.OutletId, body.BottleId, body.PhysicalRemainingMl, actor!.UserId, actor.TerminalId ?? lic.OutletId, body.Reason, null, ct));
         });
 
         app.MapPost("/api/local-pos/catering/events", async ([FromBody] CreateCateringEventHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var eventId = await pg!.BarAndCatering.CreateCateringEventAsync(new CreateCateringEventRequest(
                 lic!.OutletId, body.CustomerId, body.EventName, body.EventDateUtc, body.Headcount, body.QuotedTotalMinor, body.Dishes), ct);
             return Results.Ok(new { eventId });
@@ -354,15 +410,19 @@ public static class LocalPosVerticalEndpoints
 
         app.MapGet("/api/local-pos/catering/events/{eventId:guid}/demand-preview", async (Guid eventId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.InventoryManage, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             return Results.Ok(await pg!.BarAndCatering.PreviewCateringIngredientDemandAsync(lic!.OutletId, eventId, ct));
         });
 
         app.MapPost("/api/local-pos/catering/events/{eventId:guid}/milestones", async (Guid eventId, [FromBody] RecordMilestoneHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
             return Results.Ok(await pg!.BarAndCatering.RecordCateringMilestonePaymentAsync(
@@ -371,8 +431,11 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/catering/events/{eventId:guid}/complete", async (Guid eventId, [FromBody] CompleteCateringHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out var actor, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             var shiftId = body.ShiftId ?? await pg!.PayFirst.GetActiveOpenShiftIdAsync(lic!.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
             return Results.Ok(await pg!.BarAndCatering.CompleteCateringEventAsync(
@@ -381,8 +444,10 @@ public static class LocalPosVerticalEndpoints
 
         app.MapPost("/api/local-pos/mess/check-in", async ([FromBody] MessCheckInHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!LocalPosPhase1Endpoints.TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, out var pg, out var lic, out _, out var deny))
-                return deny!;
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
             try
             {
                 return Results.Ok(await pg!.BarAndCatering.CheckInMessPlanByQrOrPhoneAsync(

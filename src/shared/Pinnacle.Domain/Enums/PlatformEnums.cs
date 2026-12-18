@@ -27,7 +27,7 @@ public enum DataBoundaryMode
 }
 
 /// <summary>
-/// Six staff roles enforced identically at Hub API middleware across Windows and Android.
+/// Staff roles enforced identically at Hub API middleware across Windows and Android.
 /// </summary>
 public enum StaffRole
 {
@@ -36,7 +36,36 @@ public enum StaffRole
     Cashier = 3,
     Captain = 4,
     KitchenStaff = 5,
-    Employee = 6
+    Employee = 6,
+    InventoryStaff = 7
+}
+
+public static class StaffRoleExtensions
+{
+    public static bool TryParseRole(string? raw, out StaffRole role)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            role = default;
+            return false;
+        }
+
+        var trimmed = raw.Trim();
+        if (string.Equals(trimmed, "Waiter", StringComparison.OrdinalIgnoreCase))
+        {
+            role = StaffRole.Captain;
+            return true;
+        }
+
+        if (string.Equals(trimmed, "Inventory", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "Inventory_Staff", StringComparison.OrdinalIgnoreCase))
+        {
+            role = StaffRole.InventoryStaff;
+            return true;
+        }
+
+        return Enum.TryParse(trimmed, ignoreCase: true, out role) && Enum.IsDefined(role);
+    }
 }
 
 /// <summary>

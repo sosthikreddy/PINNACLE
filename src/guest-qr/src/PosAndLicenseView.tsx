@@ -93,7 +93,8 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense, onOpenTok
 
   async function loadPosMenu(activePin = ownerPin) {
     try {
-      const resp = await fetch("/api/outlet/menu", { headers: { "X-Owner-Pin": activePin } });
+      const authHeaders = buildPosAuthHeaders(activePin, operatorSession?.operatorToken);
+      const resp = await fetch("/api/outlet/menu", { headers: authHeaders });
       if (resp.ok) {
         const data = (await resp.json()) as { items: OutletMenuItem[] };
         setMenuItems(data.items);
@@ -105,7 +106,7 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense, onOpenTok
         const cj = (await cfgResp.json()) as { config?: StoreProfileConfigSpec };
         if (cj.config) setStoreConfig(cj.config);
       }
-      const stResp = await fetch("/api/local-pos/status");
+      const stResp = await fetch("/api/local-pos/status", { headers: authHeaders });
       if (stResp.ok) {
         const sj = await stResp.json();
         if (typeof sj.todayKotCount === "number") setTodayKotCount(sj.todayKotCount);

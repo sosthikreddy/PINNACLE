@@ -16,6 +16,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 using Pinnacle.LocalQrHost;
@@ -119,27 +121,32 @@ public sealed class BulkMenuHostTests
         var unauth = await client.GetAsync("/api/outlet/menu");
         Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
 
-        // 2. Non-Owner role (Manager) rejected 403 on catalog write
-        var tenantId = Guid.NewGuid();
-        var outletId = Guid.NewGuid();
+        // 1b. Forged headers without cryptographic JWT rejected 401
+        using var forgedReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-upload/commit")
+        {
+            Content = JsonContent.Create(new BulkMenuCsvRequest("sku,name,price_major\nD1,Dosa,120.00"))
+        };
+        forgedReq.Headers.Add("X-Token-Audience", RbacPolicyEngine.StaffAudience);
+        forgedReq.Headers.Add("X-Staff-Role", nameof(StaffRole.Owner));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(forgedReq)).StatusCode);
+
+        // 2. Non-Owner role (Manager) with valid signed JWT rejected 403 on catalog write
+        var tokenAuth = factory.Services.GetRequiredService<LocalHubTokenAuthority>();
+        var snap = factory.Services.GetRequiredService<LocalLicenseAndSyncEngine>().GetStatusSnapshot();
+        var mgrJwt = tokenAuth.IssueSignedToken(snap.TenantId, snap.OutletId, Guid.NewGuid(), "Test Manager", StaffRole.Manager, 2000, 100000).Token;
         using var mgrReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-upload/commit")
         {
             Content = JsonContent.Create(new BulkMenuCsvRequest("sku,name,price_major\nD1,Dosa,120.00"))
         };
-        mgrReq.Headers.Add("X-Token-Audience", RbacPolicyEngine.StaffAudience);
-        mgrReq.Headers.Add("X-Staff-Role", nameof(StaffRole.Manager));
-        mgrReq.Headers.Add("X-Tenant-Id", tenantId.ToString());
-        mgrReq.Headers.Add("X-Outlet-Id", outletId.ToString());
+        mgrReq.Headers.Add("x-pinnacle-operator-token", mgrJwt);
         var mgrResp = await client.SendAsync(mgrReq);
         Assert.Equal(HttpStatusCode.Forbidden, mgrResp.StatusCode);
 
-        // 3. Owner Upload -> Download -> Edit -> Remove succeeds cleanly
+        // 3. Owner Upload -> Download -> Edit -> Remove succeeds cleanly with signed Owner JWT
+        var ownerJwt = tokenAuth.IssueSignedToken(snap.TenantId, snap.OutletId, Guid.NewGuid(), "Test Owner", StaffRole.Owner, 10000, 10000000).Token;
         void AddOwnerHeaders(HttpRequestMessage req)
         {
-            req.Headers.Add("X-Token-Audience", RbacPolicyEngine.StaffAudience);
-            req.Headers.Add("X-Staff-Role", nameof(StaffRole.Owner));
-            req.Headers.Add("X-Tenant-Id", tenantId.ToString());
-            req.Headers.Add("X-Outlet-Id", outletId.ToString());
+            req.Headers.Add("x-pinnacle-operator-token", ownerJwt);
         }
 
         using var upReq = new HttpRequestMessage(HttpMethod.Post, "/api/outlet/menu/bulk-upload/commit")

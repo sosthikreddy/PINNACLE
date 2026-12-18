@@ -19,6 +19,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
 using Pinnacle.EdgeRelay;
@@ -80,12 +81,22 @@ public sealed class RateLimitFloodTests
         var closedResp = await client.SendAsync(reqClosed);
         Assert.Equal(HttpStatusCode.Unauthorized, closedResp.StatusCode);
 
-        // 4. Customer token hitting staff operational endpoint returns 403 Forbidden
+        // 4a. Spoofed headers without signed token return 401 Unauthorized
+        using var reqSpoofed = new HttpRequestMessage(HttpMethod.Post, "/api/staff/orders/void");
+        reqSpoofed.Headers.Add("X-Token-Audience", RbacPolicyEngine.StaffAudience);
+        reqSpoofed.Headers.Add("X-Staff-Role", nameof(StaffRole.Owner));
+        reqSpoofed.Headers.Add("X-Outlet-Id", outletId.ToString());
+        reqSpoofed.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(reqSpoofed)).StatusCode);
+
+        // 4b. Customer-audience signed JWT hitting staff operational endpoint returns 403 Forbidden
+        var tokenAuth = localHostFactory.Services.GetRequiredService<LocalHubTokenAuthority>();
+        var licSnap = localHostFactory.Services.GetRequiredService<LocalLicenseAndSyncEngine>().GetStatusSnapshot();
+        var customerJwt = tokenAuth.IssueSignedToken(
+            licSnap.TenantId, licSnap.OutletId, Guid.NewGuid(), "Guest", StaffRole.Manager, 0, 0,
+            audience: RbacPolicyEngine.CustomerAudience).Token;
         using var reqCustomerOnStaff = new HttpRequestMessage(HttpMethod.Post, "/api/staff/orders/void");
-        reqCustomerOnStaff.Headers.Add("X-Token-Audience", RbacPolicyEngine.CustomerAudience);
-        reqCustomerOnStaff.Headers.Add("X-Staff-Role", nameof(StaffRole.Manager));
-        reqCustomerOnStaff.Headers.Add("X-Outlet-Id", outletId.ToString());
-        reqCustomerOnStaff.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        reqCustomerOnStaff.Headers.Add("Authorization", $"Bearer {customerJwt}");
         var forbiddenResp = await client.SendAsync(reqCustomerOnStaff);
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
 

@@ -32,24 +32,27 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P0-01 — Staff Authentication Header Spoofing, Missing Revocation & Escalation Controls
 - **Severity:** Critical (P0)
-- **Status:** `IN_PROGRESS`
+- **Status:** `TESTED`
 - **Root Cause:**
-  1. `LocalPosPhase1Endpoints.TryPrepare(...)` falls back to untrusted request headers `X-Staff-Aud` and `X-Staff-Role` without cryptographic proof.
-  2. `Pinnacle.LocalQrHost/Program.cs` (`/api/staff/orders/void`, `IsOwnerStaffHeaderAuthorized`, `IsOwnerAuthorized`) blindly trusts self-declared `X-Token-Audience`, `X-Staff-Role`, `X-Tenant-Id`, and `X-Outlet-Id` headers.
-  3. `/api/local-pos/reconciliation/export.csv` omits staff authentication completely.
-  4. `StaffOperatorService.TryValidateOperatorToken(...)` validates JWT signature and expiry only; deactivated operators or explicitly revoked sessions/tokens (`jti` / `token_version` / `revoked_after_utc`) remain accepted until natural JWT expiration.
-  5. `/api/local-pos/staff/operators` allows a `Manager` to enroll/promote an `Owner` or elevate their own role/caps; `Owner` PIN fallback needs explicit signed-session parity cleanly separated from anonymous header spoofing.
+  1. `LocalPosPhase1Endpoints.TryPrepare(...)` fell back to untrusted request headers `X-Staff-Aud` and `X-Staff-Role` without cryptographic proof.
+  2. `Pinnacle.LocalQrHost/Program.cs` (`/api/staff/orders/void`, `IsOwnerStaffHeaderAuthorized`, `IsOwnerAuthorized`) trusted self-declared `X-Token-Audience`, `X-Staff-Role`, `X-Tenant-Id`, and `X-Outlet-Id` headers.
+  3. `/api/local-pos/reconciliation/export.csv` and `/api/local-pos/status` lacked staff authentication; `GET /api/local-pos/store-config` exposed audit logs and mutated DB on unauthenticated calls.
+  4. `StaffOperatorService` lacked `jti` / `token_version` / `tokens_revoked_before_utc` revocation enforcement and did not re-bind authoritative role/caps from DB.
+  5. `/api/local-pos/staff/operators` lacked actor escalation bounds (allowing `Manager` to alter `Owner` or self-escalate), and `/api/local-pos/attendance/punch-demo` elevated any caller to `StaffRole.Manager`.
 - **Affected Files:**
-  - `src/local-hub/Pinnacle.Data/Security/StaffOperatorService.cs`
-  - `src/local-hub/Pinnacle.Data/Migrations/024_StaffTokenRevocationAndSecurity.sql`
-  - `src/local-hub/Pinnacle.LocalQrHost/LocalPosPhase1Endpoints.cs`
-  - `src/local-hub/Pinnacle.LocalQrHost/Program.cs`
-  - `src/guest-qr/src/*` (verify UI callers use real operator tokens / authenticated sessions)
-  - `tests/security/Pinnacle.SecurityTests/*`, `tests/chaos/Pinnacle.ChaosTests/BulkMenuHostTests.cs`, `RateLimitFloodTests.cs`
-- **Changes Implemented:** Pending implementation.
-- **Tests Added:** Pending HTTP integration tests.
-- **Build Result:** Pending.
-- **Remaining Risks:** Pending verification.
+  - `src/shared/Pinnacle.Domain/Enums/PlatformEnums.cs` (`InventoryStaff = 7`, `StaffRoleExtensions.TryParseRole`)
+  - `src/shared/Pinnacle.Domain/Security/RbacPolicyEngine.cs` (`InventoryStaff` permissions)
+  - `src/local-hub/Pinnacle.Data/Migrations/024_StaffTokenRevocationAndSecurity.sql` (`token_version`, `tokens_revoked_before_utc`, `revoked_operator_tokens`)
+  - `src/local-hub/Pinnacle.Data/Security/LocalHubTokenAuthority.cs` (HMAC-SHA256 JWT authority + JTI revocation cache)
+  - `src/local-hub/Pinnacle.Data/Security/StaffOperatorService.cs` (DB-backed token validation, revocation, role re-binding, escalation guards)
+  - `src/local-hub/Pinnacle.Data/Pos/PosOrderLifecycleService.cs` (typed nullable Npgsql parameters on `ListKitchenTicketsForOutletAsync`)
+  - `src/local-hub/Pinnacle.LocalQrHost/LocalPosPhase1Endpoints.cs`, `LocalPosPhase2And3Endpoints.cs`, `LocalPosVerticalEndpoints.cs`, `Program.cs` (removed header spoofing, added `AuthorizePosRequestAsync` + `owner-pin-login` / `logout` / `revoke` + cross-tenant/outlet param tampering guards; fixed `dining_tables` schema column mismatch on `/floor/tables`)
+  - `src/guest-qr/src/PosAndLicenseView.tsx` (pass operator/owner auth headers to `/api/local-pos/status` and `/api/outlet/menu`)
+  - `tests/security/Pinnacle.SecurityTests/StaffAuthHttpSecurityTests.cs`, `Pinnacle.SecurityTests.csproj`, `tests/chaos/Pinnacle.ChaosTests/BulkMenuHostTests.cs`, `RateLimitFloodTests.cs`
+- **Changes Implemented:** Replaced all spoofable `X-Staff-Aud` / `X-Staff-Role` / `X-Token-Audience` fallbacks with cryptographic HMAC-SHA256 operator JWTs (`LocalHubTokenAuthority`) + PostgreSQL token revocation & authoritative DB role/cap re-binding + strict escalation and cross-outlet guards.
+- **Tests Added:** `StaffAuthHttpSecurityTests.Section5_1_AllMandatoryStaffAuthSecurityScenarios_EnforcedOverHttp` covering all 11 mandatory Section 5.1 HTTP scenarios against isolated PostgreSQL 16 + `LocalQrHost`; updated `BulkMenuHostTests` & `RateLimitFloodTests` to assert raw spoofed headers return `401 Unauthorized` while signed JWTs enforce RBAC.
+- **Build Result:** `dotnet test Pinnacle.sln` passed `100/100` (`SecurityTests: 57/57`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`, `0 Warnings`, `0 Errors`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** Unaudited `GET /api/outlet/license/status` visibility (handled under Section 5.2 / Phase 3 network & endpoint hardening).
 
 ### ISSUE-P0-02 — Production Payment Simulation & Unverified Webhook Settlement
 - **Severity:** Critical (P0)

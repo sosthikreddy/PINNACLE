@@ -16,6 +16,7 @@
 using System.Data;
 using System.Text.Json;
 using Npgsql;
+using NpgsqlTypes;
 using Pinnacle.Data.Khata;
 using Pinnacle.Data.Ledger;
 using Pinnacle.Domain.Security;
@@ -783,14 +784,14 @@ public sealed class PosOrderLifecycleService
                            COALESCE(business_date, CURRENT_DATE), status, lines_snapshot_json::text, fired_at_utc
                     FROM public.kitchen_tickets
                     WHERE outlet_id = @oid
-                      AND (@st IS NULL OR station_id = @st)
-                      AND (@bd IS NULL OR business_date = @bd)
+                      AND (@st::text IS NULL OR station_id = @st)
+                      AND (@bd::date IS NULL OR business_date = @bd)
                     ORDER BY fired_at_utc DESC, kot_number DESC
                     LIMIT 200;";
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("oid", outletId);
-        cmd.Parameters.AddWithValue("st", (object?)stationId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("bd", businessDate.HasValue ? businessDate.Value : DBNull.Value);
+        cmd.Parameters.Add(new NpgsqlParameter("st", NpgsqlDbType.Text) { Value = (object?)stationId ?? DBNull.Value });
+        cmd.Parameters.Add(new NpgsqlParameter("bd", NpgsqlDbType.Date) { Value = businessDate.HasValue ? businessDate.Value : DBNull.Value });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {

@@ -88,10 +88,10 @@ public static class LocalPosPhase1Endpoints
         public CloudKitchenAndFoodCourtService CloudKitchenAndCourt { get; }
         public BarAndCateringService BarAndCatering { get; }
 
-        public OutletPgRegistry(string connectionString, string dataDir)
+        public OutletPgRegistry(string connectionString, string dataDir, LocalHubTokenAuthority? tokenAuthority = null)
         {
             ConnectionString = connectionString;
-            var hmacKey = LoadOrCreateSecret(Path.Combine(dataDir, "outlet-secret.bin"), 32);
+            var hmacKey = tokenAuthority?.SigningKeyCopy() ?? LoadOrCreateSecret(Path.Combine(dataDir, "outlet-secret.bin"), 32);
             var pepper = SHA256.HashData(Encoding.UTF8.GetBytes($"pepper:{Convert.ToHexString(hmacKey)}"));
             var piiKey = SHA256.HashData(Encoding.UTF8.GetBytes($"pii:{Convert.ToHexString(hmacKey)}"));
 
@@ -107,7 +107,7 @@ public static class LocalPosPhase1Endpoints
             Inventory = new InventoryBomService(connectionString);
             StockCount = new StockCountService(connectionString);
             Printers = new PrinterStationService(connectionString);
-            Operators = new StaffOperatorService(connectionString, hmacKey);
+            Operators = new StaffOperatorService(connectionString, hmacKey, tokenAuthority);
             TerminalBlocks = new TerminalBlockLeaseService(connectionString);
             MenuPricing = new MenuPricingDepthService(connectionString);
             Procurement = new ProcurementAndPrepService(connectionString);
@@ -145,8 +145,11 @@ public static class LocalPosPhase1Endpoints
     {
         app.MapGet("/api/local-pos/status", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            var lic = licSync.GetStatusSnapshot();
-            var pg = ctx.RequestServices.GetService<OutletPgRegistry>();
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, checkLicense: false, requirePg: false, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+
+            var lic = auth.Lic;
+            var pg = auth.Pg;
             if (pg is null)
             {
                 return Results.Ok(new
@@ -214,16 +217,18 @@ public static class LocalPosPhase1Endpoints
                     outletTimezone = tz
                 });
             }
-            catch (Exception ex)
+            catch
             {
-                return Results.Ok(new { pgConfigured = false, pgError = ex.Message, license = lic });
+                return Results.Ok(new { pgConfigured = false, license = lic });
             }
         });
 
         app.MapPost("/api/local-pos/auth/switch-operator", async ([FromBody] OperatorSwitchHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, requireStaffSubject: false, out var pg, out var lic, out _, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, requireStaffSubject: false, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
 
             try
             {
@@ -231,15 +236,15 @@ public static class LocalPosPhase1Endpoints
                 OperatorSwitchResult switched;
                 if (!string.IsNullOrWhiteSpace(req.NfcBadgeUid))
                 {
-                    switched = await pg!.Operators.SwitchOperatorByNfcBadgeAsync(lic.TenantId, lic.OutletId, termId, req.NfcBadgeUid, DateTimeOffset.UtcNow, ct);
+                    switched = await pg.Operators.SwitchOperatorByNfcBadgeAsync(lic.TenantId, lic.OutletId, termId, req.NfcBadgeUid, DateTimeOffset.UtcNow, ct);
                 }
                 else if (req.UserId.HasValue)
                 {
-                    switched = await pg!.Operators.VerifyOperatorPinForUserAsync(lic.TenantId, lic.OutletId, req.UserId.Value, termId, req.Pin ?? string.Empty, DateTimeOffset.UtcNow, ct);
+                    switched = await pg.Operators.VerifyOperatorPinForUserAsync(lic.TenantId, lic.OutletId, req.UserId.Value, termId, req.Pin ?? string.Empty, DateTimeOffset.UtcNow, ct);
                 }
                 else
                 {
-                    switched = await pg!.Operators.SwitchOperatorByPinAsync(lic.TenantId, lic.OutletId, termId, req.Pin ?? string.Empty, DateTimeOffset.UtcNow, ct);
+                    switched = await pg.Operators.SwitchOperatorByPinAsync(lic.TenantId, lic.OutletId, termId, req.Pin ?? string.Empty, DateTimeOffset.UtcNow, ct);
                 }
 
                 return Results.Ok(switched);
@@ -250,36 +255,118 @@ public static class LocalPosPhase1Endpoints
             }
         });
 
+        app.MapPost("/api/local-pos/auth/owner-pin-login", ([FromBody] MenuPinVerifyRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, LocalHubTokenAuthority tokenAuthority) =>
+        {
+            if (!IsConstantTimePinMatch(req.Pin, ownerMenuPin))
+            {
+                return Results.Json(new { code = "INVALID_OWNER_PIN", message = "Invalid Owner PIN." }, statusCode: 401);
+            }
+
+            var lic = licSync.GetStatusSnapshot();
+            var ownerUid = lic.TenantId != Guid.Empty ? lic.TenantId : Guid.NewGuid();
+            var (tok, _, exp) = tokenAuthority.IssueSignedToken(
+                lic.TenantId, lic.OutletId, ownerUid, "Outlet Owner", StaffRole.Owner,
+                10_000, -1, lic.OutletId, tokenVersion: 1);
+            return Results.Ok(new OperatorSwitchResult(ownerUid, lic.OutletId, "Outlet Owner", StaffRole.Owner, 10_000, -1, "OWNER_PIN", tok, exp));
+        });
+
+        app.MapPost("/api/local-pos/auth/logout", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, LocalHubTokenAuthority tokenAuthority, CancellationToken ct) =>
+        {
+            var rawToken = ExtractOperatorToken(ctx);
+            if (string.IsNullOrWhiteSpace(rawToken))
+            {
+                return Results.Json(new { code = "OPERATOR_AUTH_REQUIRED" }, statusCode: 401);
+            }
+
+            var lic = licSync.GetStatusSnapshot();
+            var pg = ctx.RequestServices.GetService<OutletPgRegistry>();
+            var check = pg is not null
+                ? await pg.Operators.ValidateOperatorTokenAsync(rawToken, lic.TenantId, lic.OutletId, null, DateTimeOffset.UtcNow, ct)
+                : tokenAuthority.ValidateToken(rawToken, lic.TenantId, lic.OutletId);
+
+            if (!check.IsValid || check.Subject is null)
+            {
+                return Results.Json(new { code = check.ErrorCode, message = check.Message }, statusCode: check.HttpStatusCode);
+            }
+
+            if (pg is not null)
+            {
+                await pg.Operators.RevokeOperatorTokenAsync(
+                    lic.TenantId, lic.OutletId, check.Subject.UserId, check.Subject.TerminalId ?? lic.OutletId, rawToken, "Operator sign out", ct);
+            }
+            else if (check.TokenId != Guid.Empty)
+            {
+                tokenAuthority.RevokeTokenId(check.TokenId, check.ExpiresAtUtc);
+            }
+
+            return Results.Ok(new { revoked = true });
+        });
+
         app.MapGet("/api/local-pos/staff/operators", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, true, Permissions.ApprovalIssueOverride, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            if (auth.Actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
                 return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
 
-            var operators = await pg!.Operators.ListOperatorsAsync(lic.OutletId, ct);
+            var operators = await auth.Pg!.Operators.ListOperatorsAsync(auth.Lic.OutletId, ct);
             return Results.Ok(operators);
         });
 
         app.MapPost("/api/local-pos/staff/operators", async ([FromBody] EnrollOperatorHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, true, Permissions.ApprovalIssueOverride, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var actor = auth.Actor!;
+            if (actor.Role is not (StaffRole.Owner or StaffRole.Manager))
                 return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
-            if (!Enum.TryParse<StaffRole>(req.Role, true, out var targetRole))
+            if (!StaffRoleExtensions.TryParseRole(req.Role, out var targetRole))
                 return Results.BadRequest(new { code = "INVALID_STAFF_ROLE" });
 
-            var saved = await pg!.Operators.EnrollOrUpdateOperatorAsync(
-                lic.TenantId, lic.OutletId, actor.UserId, actor.TerminalId ?? lic.OutletId,
-                req.UserId, req.FullName, targetRole, req.Pin, req.NfcBadgeUid, req.MaxDiscountBps, req.MaxRefundMinor, ct);
-            return Results.Ok(saved);
+            try
+            {
+                var saved = await auth.Pg!.Operators.EnrollOrUpdateOperatorAsync(
+                    auth.Lic.TenantId, auth.Lic.OutletId, actor.UserId, actor.TerminalId ?? auth.Lic.OutletId,
+                    req.UserId, req.FullName, targetRole, req.Pin, req.NfcBadgeUid, req.MaxDiscountBps, req.MaxRefundMinor,
+                    actor.Role, actor.MaxDiscountBps, actor.MaxRefundMinor, ct);
+                return Results.Ok(saved);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.Json(new { code = "PRIVILEGE_ESCALATION_DENIED", message = ex.Message }, statusCode: 403);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { code = "INVALID_OPERATOR_INPUT", message = ex.Message });
+            }
+        });
+
+        app.MapPost("/api/local-pos/staff/operators/{userId:guid}/revoke", async (Guid userId, [FromQuery] bool deactivate, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.StaffPinNfcSwitch, true, Permissions.ApprovalIssueOverride, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var actor = auth.Actor!;
+            if (actor.Role is not (StaffRole.Owner or StaffRole.Manager))
+                return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
+
+            var existingOps = await auth.Pg!.Operators.ListOperatorsAsync(auth.Lic.OutletId, ct);
+            var target = existingOps.FirstOrDefault(o => o.UserId == userId);
+            if (target is null) return Results.NotFound(new { code = "OPERATOR_NOT_FOUND" });
+            if (actor.Role != StaffRole.Owner && target.Role == StaffRole.Owner)
+                return Results.Json(new { code = "OWNER_ROLE_REQUIRED_TO_REVOKE_OWNER" }, statusCode: 403);
+
+            await auth.Pg.Operators.RevokeAllUserSessionsAsync(
+                auth.Lic.TenantId, auth.Lic.OutletId, userId, actor.UserId, actor.TerminalId ?? auth.Lic.OutletId,
+                deactivate, deactivate ? "Manager/Owner deactivation" : "Manager/Owner session revocation", ct);
+            return Results.Ok(new { userId, sessionsRevoked = true, deactivated = deactivate });
         });
 
         app.MapGet("/api/local-pos/shifts/current", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ShiftOpenClose, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
 
             await using var conn = new NpgsqlConnection(pg!.ConnectionString);
             await conn.OpenAsync(ct);
@@ -312,47 +399,50 @@ public static class LocalPosPhase1Endpoints
 
         app.MapPost("/api/local-pos/shifts/open", async ([FromBody] OpenShiftHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            var shiftId = await pg!.Pos.OpenShiftAsync(lic.OutletId, req.TerminalId ?? actor!.TerminalId ?? lic.OutletId, actor!.UserId, req.OpeningFloatMinor, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ShiftOpenClose, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var actor = auth.Actor!;
+            var shiftId = await pg.Pos.OpenShiftAsync(lic.OutletId, req.TerminalId ?? actor.TerminalId ?? lic.OutletId, actor.UserId, req.OpeningFloatMinor, ct);
             return Results.Ok(new { shiftId, outletId = lic.OutletId, openingFloatMinor = req.OpeningFloatMinor, status = "OPEN" });
         });
 
         app.MapPost("/api/local-pos/shifts/{shiftId:guid}/blind-close", async (Guid shiftId, [FromBody] BlindCloseShiftHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            var dec = RbacPolicyEngine.Evaluate(actor!, lic.OutletId, Permissions.ShiftOpenClose, DateTimeOffset.UtcNow);
-            if (!dec.Allowed) return Results.Json(new { code = dec.DenialCode, message = dec.Message }, statusCode: 403);
-
-            var closed = await pg!.Pos.BlindCloseShiftAsync(shiftId, req.CountedCashMinor, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ShiftOpenClose, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var closed = await auth.Pg!.Pos.BlindCloseShiftAsync(shiftId, req.CountedCashMinor, ct);
             return Results.Ok(closed);
         });
 
         app.MapGet("/api/local-pos/petty-cash", async ([FromQuery] Guid? shiftId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PettyCashVouchers, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var items = await pg!.PettyCash.ListVouchersAsync(lic.OutletId, shiftId, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PettyCashVouchers, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var items = await auth.Pg!.PettyCash.ListVouchersAsync(auth.Lic.OutletId, shiftId, ct);
             return Results.Ok(items);
         });
 
         app.MapPost("/api/local-pos/petty-cash", async ([FromBody] IssuePettyCashHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PettyCashVouchers, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PettyCashVouchers, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var actor = auth.Actor!;
 
-            var effectiveShiftId = req.ShiftId ?? await ResolveOpenShiftIdAsync(pg!.ConnectionString, lic.OutletId, ct);
+            var effectiveShiftId = req.ShiftId ?? await ResolveOpenShiftIdAsync(pg.ConnectionString, lic.OutletId, ct);
             if (!effectiveShiftId.HasValue)
                 return Results.BadRequest(new { code = "NO_OPEN_SHIFT", message = "Open a register shift before issuing a petty cash payout." });
 
-            var subject = actor!;
-            Guid? approverId = actor!.Role is StaffRole.Owner or StaffRole.Manager ? actor.UserId : null;
+            var subject = actor;
+            Guid? approverId = actor.Role is StaffRole.Owner or StaffRole.Manager ? actor.UserId : null;
             if (!string.IsNullOrWhiteSpace(req.ManagerOverridePin))
             {
                 try
                 {
-                    var mgr = await pg!.Operators.SwitchOperatorByPinAsync(lic.TenantId, lic.OutletId, actor.TerminalId ?? lic.OutletId, req.ManagerOverridePin, DateTimeOffset.UtcNow, ct);
+                    var mgr = await pg.Operators.SwitchOperatorByPinAsync(lic.TenantId, lic.OutletId, actor.TerminalId ?? lic.OutletId, req.ManagerOverridePin, DateTimeOffset.UtcNow, ct);
                     if (mgr.Role is StaffRole.Manager or StaffRole.Owner)
                     {
                         approverId = mgr.UserId;
@@ -367,7 +457,7 @@ public static class LocalPosPhase1Endpoints
 
             try
             {
-                var voucher = await pg!.PettyCash.IssueVoucherAsync(new IssuePettyCashVoucherRequest(
+                var voucher = await pg.PettyCash.IssueVoucherAsync(new IssuePettyCashVoucherRequest(
                     UuidV7.NewGuid(),
                     lic.TenantId,
                     lic.OutletId,
@@ -394,16 +484,19 @@ public static class LocalPosPhase1Endpoints
 
         app.MapGet("/api/local-pos/kot/tickets", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var list = await pg!.Pos.ListKitchenTicketsForOutletAsync(lic.OutletId, ct: ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderFireKot, Permissions.KitchenTicketStream, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var list = await auth.Pg!.Pos.ListKitchenTicketsForOutletAsync(auth.Lic.OutletId, ct: ct);
             return Results.Ok(list);
         });
 
         app.MapPost("/api/local-pos/orders/create-kot-and-invoice", async ([FromBody] LocalOrderCreateKotHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var actor = auth.Actor;
             if (req.Lines is null || req.Lines.Count == 0)
                 return Results.BadRequest(new { code = "EMPTY_ORDER_LINES" });
 
@@ -505,15 +598,17 @@ public static class LocalPosPhase1Endpoints
 
         app.MapPost("/api/local-pos/payments/simulate-webhook", async ([FromBody] SimulateWebhookHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, requestedOutletId: req.OutletId, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
 
             var secret = RandomNumberGenerator.GetBytes(32);
             var now = DateTimeOffset.UtcNow;
             var body = Encoding.UTF8.GetBytes($"{{\"event\":\"payment.captured\",\"txn\":\"{req.TerminalTxnId:D}\"}}");
             var sig = Pinnacle.Security.Webhooks.WebhookSignatureValidator.ComputeHmacSha256SignatureHeader(secret, now.ToUnixTimeSeconds(), body);
             var gwRef = $"{req.ProviderId}-{Guid.NewGuid():N}"[..18].ToUpperInvariant();
-            var res = await pg!.Payments.ProcessHmacWebhookAsync(
+            var res = await pg.Payments.ProcessHmacWebhookAsync(
                 req.ProviderId, lic.OutletId, $"evt_{Guid.NewGuid():N}", secret, sig, body,
                 req.TerminalTxnId, gwRef, req.MaskedLast4, now, ct);
             return Results.Ok(res);
@@ -521,21 +616,23 @@ public static class LocalPosPhase1Endpoints
 
         app.MapPut("/api/local-pos/kot/policy", async ([FromBody] KotPolicyHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            if (auth.Actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
                 return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
 
-            await pg!.Pos.UpdateOutletKotResetPolicyAsync(lic.OutletId, req.KotResetHourLocal, req.OutletTimezone ?? "Asia/Kolkata", ct);
+            await auth.Pg!.Pos.UpdateOutletKotResetPolicyAsync(auth.Lic.OutletId, req.KotResetHourLocal, req.OutletTimezone ?? "Asia/Kolkata", ct);
             return Results.Ok(new { updated = true, req.KotResetHourLocal, outletTimezone = req.OutletTimezone ?? "Asia/Kolkata" });
         });
 
         app.MapPost("/api/local-pos/payments/terminal-intent", async ([FromBody] InitiatePaymentIntentHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
 
-            var intent = await pg!.Payments.InitiateTerminalIntentWithQrAsync(
+            var intent = await pg.Payments.InitiateTerminalIntentWithQrAsync(
                 UuidV7.NewGuid(),
                 lic.OutletId,
                 req.InvoiceId,
@@ -551,31 +648,34 @@ public static class LocalPosPhase1Endpoints
 
         app.MapGet("/api/local-pos/payments/terminal-intent/{terminalTxnId:guid}", async (Guid terminalTxnId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var intent = await pg!.Payments.GetTerminalIntentStatusAsync(lic.OutletId, terminalTxnId, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var intent = await auth.Pg!.Payments.GetTerminalIntentStatusAsync(auth.Lic.OutletId, terminalTxnId, ct);
             return intent is null ? Results.NotFound() : Results.Ok(intent);
         });
 
         app.MapPost("/api/local-pos/payments/offline-utr", async ([FromBody] OfflineUtrFallbackHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var actor = auth.Actor!;
 
-            var effectiveShift = req.ShiftId ?? await ResolveOpenShiftIdAsync(pg!.ConnectionString, lic.OutletId, ct);
+            var effectiveShift = req.ShiftId ?? await ResolveOpenShiftIdAsync(pg.ConnectionString, lic.OutletId, ct);
             if (!effectiveShift.HasValue)
                 return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
 
             try
             {
-                var res = await pg!.Payments.RecordOfflineUtrFallbackAsync(new OfflineUtrFallbackRequest(
+                var res = await pg.Payments.RecordOfflineUtrFallbackAsync(new OfflineUtrFallbackRequest(
                     UuidV7.NewGuid(),
                     lic.TenantId,
                     lic.OutletId,
                     req.TerminalTxnId,
                     effectiveShift.Value,
-                    actor!,
-                    actor!.TerminalId ?? lic.OutletId,
+                    actor,
+                    actor.TerminalId ?? lic.OutletId,
                     req.UtrReference,
                     req.Reason,
                     DateTimeOffset.UtcNow), ct);
@@ -589,52 +689,56 @@ public static class LocalPosPhase1Endpoints
 
         app.MapGet("/api/local-pos/printers", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var (printers, routes) = await pg!.Printers.ListPrintersAndRoutesAsync(lic.OutletId, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogRead, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var (printers, routes) = await auth.Pg!.Printers.ListPrintersAndRoutesAsync(auth.Lic.OutletId, ct);
             return Results.Ok(new { printers, routes });
         });
 
         app.MapPut("/api/local-pos/printers", async ([FromBody] UpsertPrinterHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var actor = auth.Actor!;
+            if (actor.Role is not (StaffRole.Owner or StaffRole.Manager))
                 return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
 
-            var saved = await pg!.Printers.UpsertPrinterAsync(
-                lic.TenantId, lic.OutletId, actor.UserId, actor.TerminalId ?? lic.OutletId,
+            var saved = await auth.Pg!.Printers.UpsertPrinterAsync(
+                auth.Lic.TenantId, auth.Lic.OutletId, actor.UserId, actor.TerminalId ?? auth.Lic.OutletId,
                 new PrinterDeviceInput(req.PrinterId, req.FriendlyName, req.ConnectionType, req.IpAddress, req.Port, req.PaperWidthMm, req.PrinterProfile, req.IsEnabled), ct);
             return Results.Ok(saved);
         });
 
         app.MapPut("/api/local-pos/printers/routes", async ([FromBody] UpsertPrinterRouteHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
-            if (actor!.Role is not (StaffRole.Owner or StaffRole.Manager))
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var actor = auth.Actor!;
+            if (actor.Role is not (StaffRole.Owner or StaffRole.Manager))
                 return Results.Json(new { code = "MANAGER_OR_OWNER_REQUIRED" }, statusCode: 403);
 
-            var saved = await pg!.Printers.UpsertStationRouteAsync(
-                lic.TenantId, lic.OutletId, actor.UserId, actor.TerminalId ?? lic.OutletId,
+            var saved = await auth.Pg!.Printers.UpsertStationRouteAsync(
+                auth.Lic.TenantId, auth.Lic.OutletId, actor.UserId, actor.TerminalId ?? auth.Lic.OutletId,
                 new StationPrinterRouteInput(req.RouteType, req.StationOrCounterKey, req.PrimaryPrinterId, req.FallbackPrinterId, req.Copies, req.AutoCut), ct);
             return Results.Ok(saved);
         });
 
         app.MapPost("/api/local-pos/printers/{printerId:guid}/test-print", async (Guid printerId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var outcome = await pg!.Printers.RunTestPrintAsync(lic.OutletId, printerId, lic.OutletName, simulateOnly: false, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var outcome = await auth.Pg!.Printers.RunTestPrintAsync(auth.Lic.OutletId, printerId, auth.Lic.OutletName, simulateOnly: false, ct);
             return Results.Ok(outcome);
         });
 
         app.MapGet("/api/local-pos/reconciliation/summary", async ([FromQuery] Guid? shiftId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
 
-            var chains = await pg!.Ledger.VerifyAllSeriesHashChainsAsync(lic.OutletId, ct);
+            var chains = await pg.Ledger.VerifyAllSeriesHashChainsAsync(lic.OutletId, ct);
             var aging = await pg.Khata.GetAgingSummaryAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
             var targetShift = shiftId ?? await ResolveLatestShiftIdAsync(pg.ConnectionString, lic.OutletId, ct);
             ShiftRevenueAndDrawerReconciliation? recon = targetShift.HasValue
@@ -658,11 +762,13 @@ public static class LocalPosPhase1Endpoints
 
         app.MapGet("/api/local-pos/reconciliation/export.csv", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            // License invariant: Emergency CSV export remains allowed cleanly even when grace expired / revoked
-            var pg = ctx.RequestServices.GetService<OutletPgRegistry>();
-            if (pg is null) return Results.Json(new { code = "OUTLET_PG_NOT_CONFIGURED" }, statusCode: 503);
+            // License invariant: Emergency CSV export remains allowed cleanly even when grace expired / revoked,
+            // strictly for authenticated Owner/Manager roles (Permissions.ReportingView).
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ReportingView, checkLicense: false, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
 
-            var lic = licSync.GetStatusSnapshot();
             var sb = new StringBuilder("shift_id,status,opening_float_minor,cash_sales_minor,khata_cash_minor,cash_refunds_minor,petty_cash_minor,expected_cash_minor,counted_cash_minor,variance_minor,opened_at_utc,closed_at_utc\n");
             await using var conn = new NpgsqlConnection(pg.ConnectionString);
             await conn.OpenAsync(ct);
@@ -685,34 +791,37 @@ public static class LocalPosPhase1Endpoints
 
         app.MapGet("/api/local-pos/khata/aging", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var summary = await pg!.Khata.GetAgingSummaryAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
-            var accounts = await pg.Khata.GetMaskedKhataAgingAccountsAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, true, Permissions.KhataRepayment, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var summary = await auth.Pg!.Khata.GetAgingSummaryAsync(auth.Lic.OutletId, DateTimeOffset.UtcNow, ct);
+            var accounts = await auth.Pg.Khata.GetMaskedKhataAgingAccountsAsync(auth.Lic.OutletId, DateTimeOffset.UtcNow, ct);
             return Results.Ok(new { summary, accounts });
         });
 
         app.MapPost("/api/local-pos/khata/{accountId:guid}/repay", async (Guid accountId, [FromBody] KhataRepayHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, true, Permissions.KhataRepayment, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var actor = auth.Actor!;
 
-            var shiftId = req.ShiftId ?? await ResolveOpenShiftIdAsync(pg!.ConnectionString, lic.OutletId, ct);
+            var shiftId = req.ShiftId ?? await ResolveOpenShiftIdAsync(pg.ConnectionString, lic.OutletId, ct);
             if (!shiftId.HasValue) return Results.BadRequest(new { code = "NO_OPEN_SHIFT" });
 
-            var receipt = await pg!.Khata.RecordRepaymentAsync(
+            var receipt = await pg.Khata.RecordRepaymentAsync(
                 UuidV7.NewGuid(), lic.OutletId, accountId, shiftId.Value,
-                req.TenderMode, req.AmountPaidMinor, actor!, ct: ct);
+                req.TenderMode, req.AmountPaidMinor, actor, ct: ct);
             return Results.Ok(receipt);
         });
 
         app.MapPost("/api/local-pos/khata/unmask-phone", async ([FromBody] KhataUnmaskPhoneHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, true, Permissions.CustomerPiiReveal, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
             try
             {
-                var revealed = await pg!.Crm.RevealCustomerPiiAsync(lic.TenantId, lic.OutletId, req.CustomerId, actor!, req.ReasonCode, ct);
+                var revealed = await auth.Pg!.Crm.RevealCustomerPiiAsync(auth.Lic.TenantId, auth.Lic.OutletId, req.CustomerId, auth.Actor!, req.ReasonCode, ct);
                 return Results.Ok(revealed);
             }
             catch (UnauthorizedAccessException ex)
@@ -723,127 +832,211 @@ public static class LocalPosPhase1Endpoints
 
         app.MapGet("/api/local-pos/inventory/stock-items", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
-            var items = await pg!.StockCount.ListStockSnapshotAsync(lic.OutletId, ct);
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var items = await auth.Pg!.StockCount.ListStockSnapshotAsync(auth.Lic.OutletId, ct);
             return Results.Ok(items);
         });
 
         app.MapPost("/api/local-pos/inventory/physical-counts", async ([FromBody] SubmitPhysicalCountHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var actor = auth.Actor!;
 
-            var summary = await pg!.StockCount.SubmitPhysicalStockCountAsync(new SubmitStockCountRequest(
-                UuidV7.NewGuid(), lic.TenantId, lic.OutletId, actor!, actor!.TerminalId ?? lic.OutletId,
+            var summary = await auth.Pg!.StockCount.SubmitPhysicalStockCountAsync(new SubmitStockCountRequest(
+                UuidV7.NewGuid(), auth.Lic.TenantId, auth.Lic.OutletId, actor, actor.TerminalId ?? auth.Lic.OutletId,
                 req.Notes, DateTimeOffset.UtcNow, req.Lines), ct);
             return Results.Ok(summary);
         });
 
         app.MapGet("/api/local-pos/inventory/avt-variance", async ([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, requireStaffSubject: true, out var pg, out var lic, out _, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
             var end = toUtc ?? DateTimeOffset.UtcNow;
             var start = fromUtc ?? end.AddDays(-7);
-            var lines = await pg!.Inventory.ComputeAvTVarianceReportAsync(lic.OutletId, start, end, ct);
+            var lines = await auth.Pg!.Inventory.ComputeAvTVarianceReportAsync(auth.Lic.OutletId, start, end, ct);
             return Results.Ok(new { fromUtc = start, toUtc = end, lines });
         });
 
         app.MapPost("/api/local-pos/terminal-blocks/lease", async ([FromBody] LeaseTerminalBlockHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            if (!TryPrepare(ctx, licSync, ownerMenuPin, PlatformModuleFlags.LanMultiTerminalFailover, requireStaffSubject: true, out var pg, out var lic, out var actor, out var err))
-                return err!;
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.LanMultiTerminalFailover, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var actor = auth.Actor!;
 
-            var blk = await pg!.TerminalBlocks.LeaseOrResumeOfflineBlockAsync(
-                lic.OutletId,
-                req.TerminalId ?? actor!.TerminalId ?? Guid.NewGuid(),
+            var blk = await auth.Pg!.TerminalBlocks.LeaseOrResumeOfflineBlockAsync(
+                auth.Lic.OutletId,
+                req.TerminalId ?? actor.TerminalId ?? Guid.NewGuid(),
                 req.TerminalCode,
-                actor!.UserId,
+                actor.UserId,
                 req.BlockSize ?? 50,
                 ct: ct);
             return Results.Ok(blk);
         });
     }
 
-    internal static bool TryPrepare(
+    internal sealed record LocalPosAuthContext(
+        bool Allowed,
+        OutletPgRegistry? Pg,
+        LocalLicensePersistedState Lic,
+        AuthorizationSubject? Actor,
+        IResult? DenyResult);
+
+    internal static string? ExtractOperatorToken(HttpContext ctx)
+    {
+        var opToken = ctx.Request.Headers["x-pinnacle-operator-token"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(opToken))
+        {
+            return opToken.Trim();
+        }
+
+        var authHeader = ctx.Request.Headers["Authorization"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return authHeader["Bearer ".Length..].Trim();
+        }
+
+        return null;
+    }
+
+    internal static bool IsConstantTimePinMatch(string? suppliedPin, string? configuredPin)
+    {
+        if (string.IsNullOrWhiteSpace(configuredPin) || string.IsNullOrWhiteSpace(suppliedPin))
+        {
+            return false;
+        }
+
+        var expectedBytes = Encoding.UTF8.GetBytes(configuredPin.Trim());
+        var actualBytes = Encoding.UTF8.GetBytes(suppliedPin.Trim());
+        return expectedBytes.Length == actualBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+    }
+
+    internal static async Task<LocalPosAuthContext> AuthorizePosRequestAsync(
         HttpContext ctx,
         LocalLicenseAndSyncEngine licSync,
         string? ownerMenuPin,
         string requiredModule,
-        bool requireStaffSubject,
-        out OutletPgRegistry? pg,
-        out LocalLicensePersistedState lic,
-        out AuthorizationSubject? actor,
-        out IResult? denyResult)
+        bool requireStaffSubject = true,
+        string? requiredPermission = null,
+        string? alternatePermission = null,
+        bool checkLicense = true,
+        bool requirePg = true,
+        Guid? requestedOutletId = null,
+        Guid? requestedTenantId = null,
+        CancellationToken ct = default)
     {
-        lic = licSync.GetStatusSnapshot();
-        actor = null;
-        denyResult = null;
+        var lic = licSync.GetStatusSnapshot();
+        var pg = ctx.RequestServices.GetService<OutletPgRegistry>();
+        var tokenAuth = ctx.RequestServices.GetService<LocalHubTokenAuthority>();
+        AuthorizationSubject? actor = null;
 
-        var gate = licSync.EvaluateAccess(requiredModule);
-        if (!gate.Allowed)
+        if (requireStaffSubject)
         {
-            pg = null;
-            denyResult = Results.Json(new { code = gate.Code, message = gate.Message, licenseStatus = lic.LicenseStatus }, statusCode: gate.HttpStatus);
-            return false;
-        }
-
-        pg = ctx.RequestServices.GetService<OutletPgRegistry>();
-        if (pg is null)
-        {
-            denyResult = Results.Json(new { code = "OUTLET_PG_NOT_CONFIGURED", message = "Local store PostgreSQL connection (PINNACLE_OUTLET_PG_CONN) is not active." }, statusCode: 503);
-            return false;
-        }
-
-        if (!requireStaffSubject) return true;
-
-        var opToken = ctx.Request.Headers["x-pinnacle-operator-token"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(opToken))
-        {
-            actor = pg.Operators.TryValidateOperatorToken(opToken, lic.TenantId, lic.OutletId);
-            if (actor is null)
+            var rawToken = ExtractOperatorToken(ctx);
+            if (!string.IsNullOrWhiteSpace(rawToken))
             {
-                denyResult = Results.Json(new { code = "INVALID_OPERATOR_TOKEN", message = "Operator PIN session expired or invalid." }, statusCode: 401);
-                return false;
+                var tokenCheck = pg is not null
+                    ? await pg.Operators.ValidateOperatorTokenAsync(rawToken, lic.TenantId, lic.OutletId, null, DateTimeOffset.UtcNow, ct)
+                    : tokenAuth is not null
+                        ? tokenAuth.ValidateToken(rawToken, lic.TenantId, lic.OutletId, null, DateTimeOffset.UtcNow)
+                        : new OperatorTokenValidationResult(false, 401, "OPERATOR_AUTH_REQUIRED", "Cryptographic token authority unavailable.", null);
+
+                if (!tokenCheck.IsValid || tokenCheck.Subject is null)
+                {
+                    return new LocalPosAuthContext(false, pg, lic, null,
+                        Results.Json(new { code = tokenCheck.ErrorCode, message = tokenCheck.Message }, statusCode: tokenCheck.HttpStatusCode));
+                }
+
+                actor = tokenCheck.Subject;
             }
-            return true;
-        }
-
-        var pin = ctx.Request.Headers["X-Owner-Pin"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(ownerMenuPin) && string.Equals(pin?.Trim(), ownerMenuPin.Trim(), StringComparison.Ordinal))
-        {
-            actor = new AuthorizationSubject(
-                RbacPolicyEngine.StaffAudience,
-                lic.TenantId,
-                lic.TenantId,
-                StaffRole.Owner,
-                new HashSet<Guid> { lic.OutletId },
-                new HashSet<string>(),
-                TerminalId: lic.OutletId);
-            return true;
-        }
-
-        var aud = ctx.Request.Headers["X-Staff-Aud"].FirstOrDefault() ?? string.Empty;
-        var roleRaw = ctx.Request.Headers["X-Staff-Role"].FirstOrDefault() ?? string.Empty;
-        if (Enum.TryParse<StaffRole>(roleRaw, true, out var role))
-        {
-            var dec = RbacPolicyEngine.Evaluate(
-                new AuthorizationSubject(aud, lic.OutletId, lic.TenantId, role, new HashSet<Guid> { lic.OutletId }, new HashSet<string>(), TerminalId: lic.OutletId),
-                lic.OutletId,
-                Permissions.OrderCreateUpdate,
-                DateTimeOffset.UtcNow);
-            if (dec.Allowed)
+            else
             {
-                actor = new AuthorizationSubject(aud, lic.OutletId, lic.TenantId, role, new HashSet<Guid> { lic.OutletId }, new HashSet<string>(), TerminalId: lic.OutletId);
-                return true;
+                var pin = ctx.Request.Headers["X-Owner-Pin"].FirstOrDefault();
+                if (IsConstantTimePinMatch(pin, ownerMenuPin))
+                {
+                    actor = new AuthorizationSubject(
+                        RbacPolicyEngine.StaffAudience,
+                        lic.TenantId,
+                        lic.TenantId,
+                        StaffRole.Owner,
+                        new HashSet<Guid> { lic.OutletId },
+                        new HashSet<string>(),
+                        TerminalId: lic.OutletId);
+                }
+                else
+                {
+                    return new LocalPosAuthContext(false, pg, lic, null,
+                        Results.Json(new { code = "OPERATOR_AUTH_REQUIRED", message = "Sign in with a valid cryptographic Operator token or configured Owner PIN." }, statusCode: 401));
+                }
             }
-            denyResult = Results.Json(new { code = dec.DenialCode, message = dec.Message }, statusCode: 403);
-            return false;
+
+            if (requestedTenantId.HasValue && requestedTenantId.Value != Guid.Empty && requestedTenantId.Value != actor.TenantId)
+            {
+                return new LocalPosAuthContext(false, pg, lic, actor,
+                    Results.Json(new { code = "CROSS_TENANT_FORBIDDEN", message = "Request tenant does not match authenticated session." }, statusCode: 403));
+            }
+
+            if ((ctx.Request.Query.TryGetValue("tenantId", out var qTenantRaw) || ctx.Request.Headers.TryGetValue("X-Tenant-Id", out qTenantRaw))
+                && Guid.TryParse(qTenantRaw.FirstOrDefault(), out var qTenantId)
+                && qTenantId != Guid.Empty
+                && (qTenantId != actor.TenantId || qTenantId != lic.TenantId))
+            {
+                return new LocalPosAuthContext(false, pg, lic, actor,
+                    Results.Json(new { code = "CROSS_TENANT_FORBIDDEN", message = "Requested tenant parameter does not match authenticated session." }, statusCode: 403));
+            }
+
+            if (requestedOutletId.HasValue && requestedOutletId.Value != Guid.Empty &&
+                (!actor.AssignedOutletIds.Contains(requestedOutletId.Value) || requestedOutletId.Value != lic.OutletId))
+            {
+                return new LocalPosAuthContext(false, pg, lic, actor,
+                    Results.Json(new { code = "CROSS_OUTLET_FORBIDDEN", message = "Authenticated staff member cannot access another outlet." }, statusCode: 403));
+            }
+
+            if ((ctx.Request.Query.TryGetValue("outletId", out var qOutletRaw) || ctx.Request.Headers.TryGetValue("X-Outlet-Id", out qOutletRaw))
+                && Guid.TryParse(qOutletRaw.FirstOrDefault(), out var qOutletId)
+                && qOutletId != Guid.Empty
+                && (!actor.AssignedOutletIds.Contains(qOutletId) || qOutletId != lic.OutletId))
+            {
+                return new LocalPosAuthContext(false, pg, lic, actor,
+                    Results.Json(new { code = "CROSS_OUTLET_FORBIDDEN", message = "Authenticated staff member cannot access another outlet via request parameters." }, statusCode: 403));
+            }
+
+            if (!string.IsNullOrWhiteSpace(requiredPermission))
+            {
+                var dec = RbacPolicyEngine.Evaluate(actor, lic.OutletId, requiredPermission, DateTimeOffset.UtcNow);
+                if (!dec.Allowed && !string.IsNullOrWhiteSpace(alternatePermission))
+                {
+                    dec = RbacPolicyEngine.Evaluate(actor, lic.OutletId, alternatePermission, DateTimeOffset.UtcNow);
+                }
+
+                if (!dec.Allowed)
+                {
+                    return new LocalPosAuthContext(false, pg, lic, actor,
+                        Results.Json(new { code = dec.DenialCode, message = dec.Message }, statusCode: 403));
+                }
+            }
         }
 
-        denyResult = Results.Json(new { code = "OPERATOR_AUTH_REQUIRED", message = "Sign in with Operator 4-digit PIN, NFC badge, or Owner PIN." }, statusCode: 401);
-        return false;
+        if (checkLicense)
+        {
+            var gate = licSync.EvaluateAccess(requiredModule);
+            if (!gate.Allowed)
+            {
+                return new LocalPosAuthContext(false, pg, lic, actor,
+                    Results.Json(new { code = gate.Code, message = gate.Message, licenseStatus = lic.LicenseStatus }, statusCode: gate.HttpStatus));
+            }
+        }
+
+        if (requirePg && pg is null)
+        {
+            return new LocalPosAuthContext(false, null, lic, actor,
+                Results.Json(new { code = "OUTLET_PG_NOT_CONFIGURED", message = "Local store PostgreSQL connection (PINNACLE_OUTLET_PG_CONN) is not active." }, statusCode: 503));
+        }
+
+        return new LocalPosAuthContext(true, pg, lic, actor, null);
     }
 
     internal static async Task<Guid?> ResolveOpenShiftIdAsync(string connStr, Guid outletId, CancellationToken ct)

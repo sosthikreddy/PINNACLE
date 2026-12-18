@@ -175,6 +175,11 @@ public static class RbacPolicyEngine
         [StaffRole.Employee] = new HashSet<string>(StringComparer.Ordinal)
         {
             Permissions.AttendanceSelfPunch
+        },
+        [StaffRole.InventoryStaff] = new HashSet<string>(StringComparer.Ordinal)
+        {
+            Permissions.InventoryManage, Permissions.CatalogRead,
+            Permissions.CatalogToggle86, Permissions.AttendanceSelfPunch
         }
     };
 
