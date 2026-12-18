@@ -1,16 +1,17 @@
 # PINNACLE
 
-PINNACLE is a hospitality platform with a cloud control plane, local outlet hub, shared domain and security libraries, administrative portal, and governance tooling. The project currently implements the cloud control plane, local outlet service, PostgreSQL tenant isolation, offline licensing, device pairing, backup and restore drills, and the React admin portal. Later hospitality phases are tracked in `docs/feature-status.md`.
+PINNACLE is a hospitality platform with cloud and local services, shared libraries, browser and native clients, and governance tooling. See `docs/feature-status.md` for current implementation and verification status.
 
 ## Repository layout
 
 - `src/cloud/Pinnacle.ControlPlane` — ASP.NET Core cloud control plane and PostgreSQL migrations.
-- `src/cloud/admin-portal` — React, TypeScript, and Vite platform-admin portal.
-- `src/local-hub/Pinnacle.OutletService` — local outlet hub with mTLS and device trust.
-- `src/local-hub/Pinnacle.Data` — local data and migration support.
-- `src/shared` — contracts, domain, and security libraries.
+- `src/cloud` — SyncVault, SupportBroker, EdgeRelay, and React/TypeScript admin and client portals.
+- `src/local-hub` — OutletService, LocalQrHost, data, hardware, and media components.
+- `src/shared` — contracts, domain, and security libraries shared across services and clients.
+- `src/windows` and `src/android` — native desktop and Android applications.
+- `src/guest-qr` — React, TypeScript, and Vite guest ordering application.
 - `contracts/proto` — shared gRPC service definitions.
-- `tests/security` and `tests/integration` — .NET security and PostgreSQL integration tests.
+- `tests` — .NET security, PostgreSQL integration, hardware-simulation, chaos, and Windows view-model tests.
 - `scripts` and `tests/governance` — PostgreSQL setup and project governance checks.
 - `docs` — setup, architecture decisions, compatibility, threat-model, and verification status.
 
@@ -21,7 +22,7 @@ PINNACLE is a hospitality platform with a cloud control plane, local outlet hub,
 - PostgreSQL 16
 - PowerShell for the project setup and governance scripts
 
-The exact toolchain and current implementation status are recorded in `docs/AGENT_CHECKPOINT.md` and `docs/feature-status.md`.
+Android builds additionally require Java 17, Gradle 8.9, and the Android SDK; build Windows desktop apps on Windows. The current implementation status is recorded in `docs/feature-status.md`.
 
 ## Setup
 
@@ -48,6 +49,8 @@ npm ci
 npm run build
 ```
 
+The client portal and guest QR application use the same commands from `src/cloud/client-portal` and `src/guest-qr`, respectively.
+
 ## Usage
 
 Run the Control Plane from the project root after configuring the PostgreSQL connection variables:
@@ -63,6 +66,8 @@ cd src/cloud/admin-portal
 npm run dev
 ```
 
+Run the client portal or guest QR app with `npm run dev` from `src/cloud/client-portal` or `src/guest-qr`.
+
 Run the local outlet hub with:
 
 ```powershell
@@ -73,7 +78,7 @@ The hub binds to loopback HTTPS on port `5443` by default. Set `PINNACLE_HUB_POR
 
 ## Architecture
 
-The Control Plane uses PostgreSQL role separation and FORCE ROW LEVEL SECURITY to isolate tenant data. Administration uses a separate control-plane scope. The local hub uses a private certificate authority, mTLS, device pairing, and local RBAC. Shared protobuf contracts and compliance registries provide boundaries for jurisdiction, payment, and aggregator integrations.
+Cloud services provide control-plane, sync, support, and edge-relay capabilities; the admin and client portals are browser applications. The local hub includes outlet, guest-ordering, data, hardware, and media components. Shared domain, security, and protobuf contracts support cloud and local services, while native Windows and Android apps provide outlet and staff clients. The Control Plane uses PostgreSQL role separation and FORCE ROW LEVEL SECURITY to isolate tenant data; the local hub uses a private certificate authority, mTLS, device pairing, and local RBAC.
 
 Use `docs/DECISIONS_LOCKED.json` for architectural decisions and `docs/compatibility-matrix.md` for verified versus planned integrations. Preserve the project's copyright and license header conventions for source files.
 
@@ -91,7 +96,20 @@ Run the governance and license gate:
 ./tests/governance/Run-GovernanceGateTests.ps1
 ```
 
-CI also restores and builds the solution, runs all .NET tests, builds the admin portal, and executes the governance gate. See `.github/workflows/ci-governance-and-build.yml`.
+Build the Windows desktop solution on Windows:
+
+```powershell
+dotnet restore src/windows/Pinnacle.Windows.sln
+dotnet build src/windows/Pinnacle.Windows.sln --no-restore -c Release -p:Platform=x64 -m:1
+```
+
+From `src/android`, run the Android license check, unit tests, and debug assembly:
+
+```powershell
+gradle verifyNoCopyleftDeps testDebugUnitTest assembleDebug --no-daemon
+```
+
+CI restores, builds, and tests the .NET solution; builds the admin portal and Windows applications; runs the governance gate; and verifies, tests, and assembles Android apps. See `.github/workflows/ci-governance-and-build.yml`.
 
 ## Contributing
 
