@@ -18,14 +18,15 @@ import React from "react";
 interface IconProps {
   size?: number;
   className?: string;
+  color?: string;
 }
 
-const base = (size = 18): React.SVGProps<SVGSVGElement> => ({
+const base = (size = 18, color = "currentColor"): React.SVGProps<SVGSVGElement> => ({
   width: size,
   height: size,
   viewBox: "0 0 24 24",
   fill: "none",
-  stroke: "currentColor",
+  stroke: color,
   strokeWidth: 2,
   strokeLinecap: "round",
   strokeLinejoin: "round",
@@ -132,8 +133,8 @@ export const AlertIcon: React.FC<IconProps> = ({ size, className }) => (
   </svg>
 );
 
-export const ActivityIcon: React.FC<IconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
+export const ActivityIcon: React.FC<IconProps> = ({ size, className, color }) => (
+  <svg {...base(size, color)} className={className}>
     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
   </svg>
 );

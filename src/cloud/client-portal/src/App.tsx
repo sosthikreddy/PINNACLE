@@ -13,208 +13,261 @@
  * criminal law.
  */
 
-import { useEffect, useState } from "react";
-import { AuthView } from "./components/AuthView";
-import { LandingPitchView } from "./components/LandingPitchView";
-import { LicenseWizardView } from "./components/LicenseWizardView";
-import { SoftwareDownloadsView } from "./components/SoftwareDownloadsView";
-import type {
-  ClientAuthSession,
-  LicenseRequestRecord,
-  OwnerCloudDashboardPayload,
-  OwnerCloudPulsePayload,
-  PublicPlansCatalog,
-  SoftwareDownloadsPayload
-} from "./types";
+import React, { useEffect, useState } from "react";
+import {
+  clearClientSession,
+  loadClientSession,
+  registerUnauthorizedHandler,
+  saveClientSession
+} from "./api";
+import {
+  CustomerLoginPage,
+  CustomerSignupPage,
+  SignupSuccessPage,
+  VerifyAccountPage
+} from "./components/AuthPages";
+import { OnboardingWizardPage } from "./components/OnboardingWizardPage";
+import {
+  BillingPage,
+  DevicesPage,
+  DownloadsPage,
+  InvoicesPage,
+  LicensesPage,
+  SettingsPage,
+  SubscriptionPage,
+  SupportPage
+} from "./components/PortalBillingAndAccountPages";
+import { PortalLayout } from "./components/PortalLayout";
+import {
+  OutletsPage,
+  PortalDashboardPage,
+  RestaurantProfilePage
+} from "./components/PortalOperationsPages";
+import { PublicLayout } from "./components/PublicLayout";
+import {
+  AboutPage,
+  ContactPage,
+  FaqPage,
+  FeaturesPage,
+  HomePage,
+  IntegrationsPage,
+  PricingPage
+} from "./components/PublicMarketingPages";
+import { AppLink, CustomerRouterProvider, useCustomerRouter } from "./router";
+import type { ClientSession } from "./types";
 
-type ClientTab = "home" | "auth" | "apply" | "downloads";
-const SESSION_KEY = "pinnacle_client_session_v2";
-const THEME_KEY = "pinnacle_theme_mode";
-
-export function App() {
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"
-  );
-  const [session, setSession] = useState<ClientAuthSession | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(SESSION_KEY);
-      return raw ? (JSON.parse(raw) as ClientAuthSession) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [tab, setTab] = useState<ClientTab>(() => (session ? "apply" : "home"));
-  const [authMode, setAuthMode] = useState<"login" | "register">("register");
-  const [preselectedPos, setPreselectedPos] = useState<string | undefined>();
-  const [plans, setPlans] = useState<PublicPlansCatalog | null>(null);
-  const [licenseReq, setLicenseReq] = useState<LicenseRequestRecord | null>(null);
-  const [downloads, setDownloads] = useState<SoftwareDownloadsPayload | null>(null);
-  const [cloudDash, setCloudDash] = useState<OwnerCloudDashboardPayload | null>(null);
-  const [cloudPulse, setCloudPulse] = useState<OwnerCloudPulsePayload | null>(null);
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem(THEME_KEY, theme);
-  }, [theme]);
-
-  useEffect(() => {
-    void fetch("/api/v1/public/plans")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setPlans(d as PublicPlansCatalog))
-      .catch(() => null);
-  }, []);
-
-  async function refreshOwnerWorkspace(active = session) {
-    if (!active) return;
-    const h = { Authorization: `Bearer ${active.accessToken}` };
-    const [reqResp, dlResp, dashResp, pulseResp] = await Promise.all([
-      fetch("/api/v1/client/license-request", { headers: h }),
-      fetch("/api/v1/client/software-downloads", { headers: h }),
-      fetch("/api/v1/owner/cloud/dashboard", { headers: h }),
-      fetch("/api/v1/owner/cloud/pulse", { headers: h })
-    ]);
-
-    if (reqResp.status === 401) {
-      handleSignOut();
-      return;
-    }
-
-    if (reqResp.ok) {
-      const rJson = (await reqResp.json()) as { exists: boolean; request?: LicenseRequestRecord };
-      setLicenseReq(rJson.exists ? rJson.request ?? null : null);
-      if (rJson.request && (rJson.request.status === "APPROVED_AWAITING_ACTIVATION" || rJson.request.status === "ACTIVE")) {
-        setTab((cur) => (cur === "home" ? "downloads" : cur));
-      }
-    }
-    if (dlResp.ok) {
-      setDownloads((await dlResp.json()) as SoftwareDownloadsPayload);
-    }
-    if (dashResp.ok) {
-      setCloudDash((await dashResp.json()) as OwnerCloudDashboardPayload);
-    }
-    if (pulseResp.ok) {
-      setCloudPulse((await pulseResp.json()) as OwnerCloudPulsePayload);
-    }
-  }
-
-  useEffect(() => {
-    if (session) {
-      void refreshOwnerWorkspace(session);
-    }
-  }, [session?.accessToken]);
-
-  function handleAuthenticated(next: ClientAuthSession) {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-    setSession(next);
-    setTab("apply");
-  }
-
-  function handleSignOut() {
-    sessionStorage.removeItem(SESSION_KEY);
-    setSession(null);
-    setLicenseReq(null);
-    setDownloads(null);
-    setCloudDash(null);
-    setTab("home");
-  }
-
-  return (
-    <div className="app-shell">
-      <div className="container">
-        <header className="topbar">
-          <div className="brand-lockup" style={{ cursor: "pointer" }} onClick={() => setTab("home")}>
-            <img src="/pinnacle-wordmark-horizontal.svg" alt="PINNACLE Hospitality" className="brand-logo" />
-            <span className="pill accent">Restaurant POS Platform</span>
-          </div>
-
-          <nav className="nav-pills">
-            <button type="button" className={`nav-pill ${tab === "home" ? "active" : ""}`} onClick={() => setTab("home")}>
-              Solutions &amp; Pricing
-            </button>
-            {session ? (
-              <>
-                <button type="button" className={`nav-pill ${tab === "apply" ? "active" : ""}`} onClick={() => setTab("apply")}>
-                  POS Requirements &amp; Plan
-                </button>
-                <button type="button" className={`nav-pill ${tab === "downloads" ? "active" : ""}`} onClick={() => setTab("downloads")}>
-                  Software &amp; Outlets {downloads?.unlocked ? "✓" : ""}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className={`nav-pill ${tab === "auth" ? "active" : ""}`}
-                onClick={() => {
-                  setAuthMode("login");
-                  setTab("auth");
-                }}
-              >
-                Owner Sign In / Sign Up
-              </button>
-            )}
-          </nav>
-
-          <div className="toolbar-actions">
-            <button
-              type="button"
-              className="theme-btn"
-              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
-            >
-              {theme === "light" ? "Dark Mode" : "Light Mode"}
-            </button>
-            {session && (
-              <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
-                Sign Out ({session.restaurantBrandName})
-              </button>
-            )}
-          </div>
-        </header>
-
-        {tab === "home" && (
-          <LandingPitchView
-            plans={plans}
-            onRequestLicense={(posId) => {
-              setPreselectedPos(posId);
-              if (session) {
-                setTab("apply");
-              } else {
-                setAuthMode("register");
-                setTab("auth");
-              }
-            }}
-            onSignIn={() => {
-              if (session) setTab("apply");
-              else {
-                setAuthMode("login");
-                setTab("auth");
-              }
-            }}
-          />
-        )}
-
-        {tab === "auth" && <AuthView initialMode={authMode} onAuthenticated={handleAuthenticated} />}
-
-        {tab === "apply" && session && (
-          <LicenseWizardView
-            session={session}
-            plans={plans}
-            currentRequest={licenseReq}
-            preselectedPosId={preselectedPos}
-            onRefreshState={() => refreshOwnerWorkspace(session)}
-            onGoToDownloads={() => setTab("downloads")}
-          />
-        )}
-
-        {tab === "downloads" && session && (
-          <SoftwareDownloadsView
-            downloads={downloads}
-            cloudDashboard={cloudDash}
-            cloudPulse={cloudPulse}
-            accessToken={session.accessToken}
-            onRefresh={() => refreshOwnerWorkspace(session)}
-          />
-        )}
+const CustomerNotFoundPage: React.FC<{ session: ClientSession | null }> = ({ session }) => (
+  <PublicLayout session={session}>
+    <div className="pnc-container" style={{ paddingTop: 64, paddingBottom: 64, maxWidth: 600 }}>
+      <div className="pnc-card" style={{ padding: 28 }}>
+        <span className="pnc-badge pnc-badge-slate">404 • Route Not Found</span>
+        <h1 style={{ fontSize: 26, marginTop: 12 }}>Page not found in PINNACLE Customer App</h1>
+        <p style={{ color: "var(--pnc-muted)", marginTop: 8 }}>
+          The requested URL is outside the Customer Website &amp; Owner Portal route manifest.
+        </p>
+        <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+          <AppLink to="/" className="pnc-btn pnc-btn-primary">Return Home</AppLink>
+          {session && (
+            <AppLink to="/portal/dashboard" className="pnc-btn pnc-btn-secondary">
+              Owner Dashboard
+            </AppLink>
+          )}
+        </div>
       </div>
     </div>
-  );
-}
+  </PublicLayout>
+);
+
+const CustomerAppRoutes: React.FC = () => {
+  const { pathname, navigate } = useCustomerRouter();
+  const [session, setSession] = useState<ClientSession | null>(() => loadClientSession());
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      setSession(null);
+      setSessionExpired(true);
+      if (pathname.startsWith("/portal")) {
+        navigate("/login", { replace: true });
+      }
+    });
+    return () => registerUnauthorizedHandler(null);
+  }, [navigate, pathname]);
+
+  const handleAuthenticated = (nextSession: ClientSession) => {
+    setSessionExpired(false);
+    saveClientSession(nextSession);
+    setSession(nextSession);
+  };
+
+  const handleLogout = () => {
+    clearClientSession();
+    setSession(null);
+    setSessionExpired(false);
+    navigate("/login");
+  };
+
+  // Protected Customer Portal tree (/portal/*)
+  if (pathname === "/portal" || pathname.startsWith("/portal/")) {
+    if (!session) {
+      return (
+        <CustomerLoginPage
+          sessionExpiredBanner={sessionExpired}
+          onAuthenticated={handleAuthenticated}
+        />
+      );
+    }
+
+    const portalContent = (() => {
+      switch (pathname) {
+        case "/portal":
+        case "/portal/dashboard":
+          return <PortalDashboardPage session={session} />;
+        case "/portal/onboarding":
+          return <OnboardingWizardPage session={session} />;
+        case "/portal/restaurant":
+          return <RestaurantProfilePage session={session} onSessionUpdate={handleAuthenticated} />;
+        case "/portal/outlets":
+          return <OutletsPage session={session} />;
+        case "/portal/subscription":
+          return <SubscriptionPage session={session} />;
+        case "/portal/billing":
+          return <BillingPage session={session} />;
+        case "/portal/invoices":
+          return <InvoicesPage session={session} />;
+        case "/portal/licenses":
+          return <LicensesPage session={session} />;
+        case "/portal/devices":
+          return <DevicesPage session={session} />;
+        case "/portal/downloads":
+          return <DownloadsPage session={session} />;
+        case "/portal/settings":
+          return <SettingsPage session={session} />;
+        case "/portal/support":
+          return <SupportPage session={session} />;
+        default:
+          return (
+            <div className="pnc-card">
+              <h2>Portal section not found</h2>
+              <AppLink to="/portal/dashboard" className="pnc-btn pnc-btn-primary" style={{ marginTop: 12 }}>
+                Back to Owner Dashboard
+              </AppLink>
+            </div>
+          );
+      }
+    })();
+
+    return (
+      <PortalLayout session={session} onLogout={handleLogout}>
+        {portalContent}
+      </PortalLayout>
+    );
+  }
+
+  // Dedicated Auth Routes
+  if (pathname === "/login") {
+    return (
+      <CustomerLoginPage
+        sessionExpiredBanner={sessionExpired}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+  if (pathname === "/signup") {
+    return <CustomerSignupPage onAuthenticated={handleAuthenticated} />;
+  }
+  if (pathname === "/verify") {
+    return (
+      <PublicLayout session={session}>
+        <VerifyAccountPage session={session} />
+      </PublicLayout>
+    );
+  }
+  if (pathname === "/signup-success") {
+    return (
+      <PublicLayout session={session}>
+        <SignupSuccessPage session={session} />
+      </PublicLayout>
+    );
+  }
+
+  // Public Website Routes
+  switch (pathname) {
+    case "/":
+      return (
+        <PublicLayout session={session}>
+          <HomePage session={session} />
+        </PublicLayout>
+      );
+    case "/features":
+      return (
+        <PublicLayout session={session}>
+          <FeaturesPage focusSection="all" />
+        </PublicLayout>
+      );
+    case "/features/pos":
+      return (
+        <PublicLayout session={session}>
+          <FeaturesPage focusSection="pos" />
+        </PublicLayout>
+      );
+    case "/features/inventory":
+      return (
+        <PublicLayout session={session}>
+          <FeaturesPage focusSection="inventory" />
+        </PublicLayout>
+      );
+    case "/features/billing":
+      return (
+        <PublicLayout session={session}>
+          <FeaturesPage focusSection="billing" />
+        </PublicLayout>
+      );
+    case "/features/multi-outlet":
+      return (
+        <PublicLayout session={session}>
+          <FeaturesPage focusSection="multi-outlet" />
+        </PublicLayout>
+      );
+    case "/integrations":
+      return (
+        <PublicLayout session={session}>
+          <IntegrationsPage />
+        </PublicLayout>
+      );
+    case "/pricing":
+      return (
+        <PublicLayout session={session}>
+          <PricingPage session={session} />
+        </PublicLayout>
+      );
+    case "/about":
+      return (
+        <PublicLayout session={session}>
+          <AboutPage />
+        </PublicLayout>
+      );
+    case "/contact":
+      return (
+        <PublicLayout session={session}>
+          <ContactPage session={session} />
+        </PublicLayout>
+      );
+    case "/faq":
+      return (
+        <PublicLayout session={session}>
+          <FaqPage />
+        </PublicLayout>
+      );
+    default:
+      return <CustomerNotFoundPage session={session} />;
+  }
+};
+
+export const App: React.FC = () => (
+  <CustomerRouterProvider>
+    <CustomerAppRoutes />
+  </CustomerRouterProvider>
+);
+
+export default App;
