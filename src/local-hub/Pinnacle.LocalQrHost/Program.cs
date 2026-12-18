@@ -13,8 +13,11 @@
  * criminal law.
  */
 
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Pinnacle.Data.Importing;
@@ -22,6 +25,7 @@ using Pinnacle.Data.Migrations;
 using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Domain.Security;
+using Pinnacle.Security.Network;
 
 namespace Pinnacle.LocalQrHost;
 
@@ -409,12 +413,128 @@ public class Program
         builder.Services.AddHostedService<LicenseAndCloudSyncBackgroundService>();
         builder.Services.AddResponseCompression();
 
+        const long MaxLocalHubBodyBytes = 4 * 1024 * 1024;
+        builder.WebHost.ConfigureKestrel(k =>
+        {
+            k.AddServerHeader = false;
+            k.Limits.MaxRequestBodySize = MaxLocalHubBodyBytes;
+        });
+
+        var trustedProxiesRaw = GetCfg(builder.Configuration, "PINNACLE_TRUSTED_PROXIES");
+        builder.Services.Configure<ForwardedHeadersOptions>(opts =>
+        {
+            opts.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            opts.KnownNetworks.Clear();
+            opts.KnownProxies.Clear();
+            foreach (var proxyEntry in NetworkBoundaryPolicy.ParseList(trustedProxiesRaw))
+            {
+                if (NetworkBoundaryPolicy.TryParseCidr(proxyEntry, out var netIp, out var prefix))
+                {
+                    opts.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(netIp, prefix));
+                }
+                else if (IPAddress.TryParse(proxyEntry, out var singleIp))
+                {
+                    opts.KnownProxies.Add(singleIp);
+                }
+            }
+        });
+
+        var corsAllowedOriginsRaw = GetCfg(builder.Configuration, "PINNACLE_CORS_ALLOWED_ORIGINS");
+        builder.Services.AddCors(options =>
+        {
+            options.AddDefaultPolicy(policy =>
+            {
+                policy.SetIsOriginAllowed(origin =>
+                        NetworkBoundaryPolicy.IsCorsOriginAllowed(origin, corsAllowedOriginsRaw, builder.Environment.IsProduction()))
+                      .AllowAnyHeader()
+                      .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS");
+            });
+        });
+
+        var authRatePerMin = NetworkBoundaryPolicy.ParseRateLimitPerMinute(GetCfg(builder.Configuration, "PINNACLE_RATE_LIMIT_AUTH_PER_MIN"), 40);
+        var apiRatePerMin = NetworkBoundaryPolicy.ParseRateLimitPerMinute(GetCfg(builder.Configuration, "PINNACLE_RATE_LIMIT_API_PER_MIN"), 600);
+        builder.Services.AddRateLimiter(opts =>
+        {
+            opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            opts.OnRejected = async (ctx, ct) =>
+            {
+                ctx.HttpContext.Response.Headers["Retry-After"] = "60";
+                await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "RATE_LIMIT_EXCEEDED" }, ct);
+            };
+            opts.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpCtx =>
+            {
+                var resolvedIp = NetworkBoundaryPolicy.ResolveTrustedClientIp(
+                    httpCtx.Connection.RemoteIpAddress,
+                    httpCtx.Request.Headers["X-Real-IP"].FirstOrDefault(),
+                    httpCtx.Request.Headers["X-Forwarded-For"].FirstOrDefault(),
+                    trustedProxiesRaw)?.ToString() ?? "local-test";
+
+                var path = httpCtx.Request.Path.Value ?? string.Empty;
+                var isAuth = path.StartsWith("/api/local-pos/auth/", StringComparison.OrdinalIgnoreCase)
+                    || path.Equals("/api/outlet/menu/auth-check", StringComparison.OrdinalIgnoreCase);
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: $"{(isAuth ? "auth" : "api")}:{resolvedIp}",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = isAuth ? authRatePerMin : apiRatePerMin,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    });
+            });
+        });
+
         var app = builder.Build();
         if (!string.IsNullOrWhiteSpace(outletPgConn))
         {
             OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(outletPgConn).GetAwaiter().GetResult();
         }
+
+        var allowPublicDirectPos = string.Equals(GetCfg(builder.Configuration, "PINNACLE_ALLOW_PUBLIC_DIRECT_LOCAL_POS"), "true", StringComparison.OrdinalIgnoreCase);
+        app.Use(async (ctx, next) =>
+        {
+            foreach (var kv in NetworkBoundaryPolicy.BuildSecurityHeaders(
+                ctx.Request.IsHttps,
+                isStrictAdminOrigin: false,
+                ctx.Request.Path.StartsWithSegments("/api")))
+            {
+                ctx.Response.Headers[kv.Key] = kv.Value;
+            }
+
+            if (ctx.Request.ContentLength is > MaxLocalHubBodyBytes)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+                await ctx.Response.WriteAsJsonAsync(new { error = "PAYLOAD_TOO_LARGE" }, ctx.RequestAborted);
+                return;
+            }
+
+            // Internal operational boundary in Production: allow offline RFC1918 LAN, loopback, and trusted reverse proxies;
+            // block raw unproxied public internet access to internal POS/staff endpoints (signed payment webhooks excluded).
+            var p = ctx.Request.Path;
+            var isInternalPosRoute = (p.StartsWithSegments("/api/local-pos") && !p.StartsWithSegments("/api/local-pos/payments/webhooks"))
+                || p.StartsWithSegments("/api/outlet")
+                || p.StartsWithSegments("/api/staff");
+            if (app.Environment.IsProduction() && isInternalPosRoute && !allowPublicDirectPos)
+            {
+                var peer = ctx.Connection.RemoteIpAddress;
+                var allowedBoundary = NetworkBoundaryPolicy.IsPrivateOrLoopbackLanIp(peer)
+                    || NetworkBoundaryPolicy.IsTrustedProxyPeer(peer, trustedProxiesRaw);
+                if (!allowedBoundary)
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await ctx.Response.WriteAsJsonAsync(new { error = "DIRECT_INTERNAL_API_FORBIDDEN", message = "Internal outlet operational APIs must be accessed via store LAN or trusted TLS gateway." }, ctx.RequestAborted);
+                    return;
+                }
+            }
+
+            await next();
+        });
+
+        app.UseForwardedHeaders();
         app.UseResponseCompression();
+        app.UseCors();
+        app.UseRateLimiter();
         var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
         if (Directory.Exists(wwwrootDir))
         {

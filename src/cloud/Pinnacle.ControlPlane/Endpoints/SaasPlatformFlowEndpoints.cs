@@ -24,6 +24,7 @@ using Pinnacle.ControlPlane.Data;
 using Pinnacle.Domain.Compliance;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Security.Licensing;
+using Pinnacle.Security.Network;
 
 namespace Pinnacle.ControlPlane.Endpoints;
 
@@ -1639,134 +1640,35 @@ public static class SaasPlatformFlowEndpoints
         var envIps = config?["PINNACLE_ADMIN_ALLOWED_IPS"]
             ?? Environment.GetEnvironmentVariable("PINNACLE_ADMIN_ALLOWED_IPS");
         var effectiveList = !string.IsNullOrWhiteSpace(envIps)
-            ? envIps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            ? NetworkBoundaryPolicy.ParseList(envIps)
             : dbAllowlist;
 
         var isProduction = env?.IsProduction() ?? false;
-        var peerIp = NormalizeIp(ctx.Connection.RemoteIpAddress);
+        var peerIp = NetworkBoundaryPolicy.NormalizeIp(ctx.Connection.RemoteIpAddress);
 
         if (effectiveList.Length == 0)
         {
-            // Explicit environment policy: Production fails closed when IP allowlist is empty
             if (isProduction)
             {
                 return false;
             }
 
-            // Documented Development / Testing policy: allow TestServer (null RemoteIpAddress) or loopback only
             return peerIp is null || IPAddress.IsLoopback(peerIp);
         }
 
-        var clientIp = ResolveTrustedClientIp(ctx, peerIp, config);
+        var trustedProxiesRaw = config?["PINNACLE_TRUSTED_PROXIES"]
+            ?? Environment.GetEnvironmentVariable("PINNACLE_TRUSTED_PROXIES");
+        var clientIp = NetworkBoundaryPolicy.ResolveTrustedClientIp(
+            peerIp,
+            ctx.Request.Headers["X-Real-IP"].FirstOrDefault(),
+            ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault(),
+            trustedProxiesRaw);
         if (clientIp is null)
         {
             return false;
         }
 
-        return IsIpInAllowlist(clientIp, effectiveList);
-    }
-
-    private static IPAddress? ResolveTrustedClientIp(HttpContext ctx, IPAddress? normalizedPeerIp, IConfiguration? config)
-    {
-        if (normalizedPeerIp is null)
-        {
-            return null;
-        }
-
-        var trustedProxiesRaw = config?["PINNACLE_TRUSTED_PROXIES"]
-            ?? Environment.GetEnvironmentVariable("PINNACLE_TRUSTED_PROXIES");
-        var trustedProxies = !string.IsNullOrWhiteSpace(trustedProxiesRaw)
-            ? trustedProxiesRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            : [];
-
-        // NEVER trust X-Real-IP / X-Forwarded-For unless peer TCP connection matches configured trusted proxies
-        if (trustedProxies.Length > 0 && IsIpInAllowlist(normalizedPeerIp, trustedProxies))
-        {
-            var realIpHeader = ctx.Request.Headers["X-Real-IP"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(realIpHeader) && IPAddress.TryParse(realIpHeader.Trim(), out var realIp))
-            {
-                return NormalizeIp(realIp);
-            }
-
-            var xff = ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(xff))
-            {
-                var hops = xff.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                for (var i = hops.Length - 1; i >= 0; i--)
-                {
-                    if (IPAddress.TryParse(hops[i], out var hopIp))
-                    {
-                        var normHop = NormalizeIp(hopIp)!;
-                        if (!IsIpInAllowlist(normHop, trustedProxies))
-                        {
-                            return normHop;
-                        }
-                    }
-                }
-            }
-        }
-
-        return normalizedPeerIp;
-    }
-
-    private static IPAddress? NormalizeIp(IPAddress? ip)
-        => ip is null ? null : (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip);
-
-    private static bool IsIpInAllowlist(IPAddress ip, string[] entries)
-    {
-        foreach (var rawEntry in entries)
-        {
-            var entry = rawEntry.Trim();
-            if (string.IsNullOrEmpty(entry)) continue;
-
-            var slashIdx = entry.IndexOf('/');
-            if (slashIdx > 0 &&
-                IPAddress.TryParse(entry[..slashIdx], out var networkAddr) &&
-                int.TryParse(entry[(slashIdx + 1)..], out var prefixLen))
-            {
-                var normNet = NormalizeIp(networkAddr);
-                if (normNet is not null && normNet.AddressFamily == ip.AddressFamily)
-                {
-                    if (MatchesCidr(ip, normNet, prefixLen))
-                    {
-                        return true;
-                    }
-                }
-                continue;
-            }
-
-            if (IPAddress.TryParse(entry, out var exactIp))
-            {
-                var normExact = NormalizeIp(exactIp);
-                if (normExact is not null && normExact.Equals(ip))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static bool MatchesCidr(IPAddress ip, IPAddress network, int prefixLength)
-    {
-        var ipBytes = ip.GetAddressBytes();
-        var netBytes = network.GetAddressBytes();
-        var maxBits = ipBytes.Length * 8;
-        if (prefixLength < 0 || prefixLength > maxBits) return false;
-
-        var fullBytes = prefixLength / 8;
-        var remBits = prefixLength % 8;
-        for (var i = 0; i < fullBytes; i++)
-        {
-            if (ipBytes[i] != netBytes[i]) return false;
-        }
-        if (remBits > 0)
-        {
-            var mask = (byte)(0xFF << (8 - remBits));
-            if ((ipBytes[fullBytes] & mask) != (netBytes[fullBytes] & mask)) return false;
-        }
-        return true;
+        return NetworkBoundaryPolicy.IsIpInAllowlist(clientIp, effectiveList);
     }
 
     private static async Task<(string Mode, bool AutoPaid, bool AutoTrial, int TrialDays)> ReadApprovalSettingsAsync(TenantDbSessionFactory db, CancellationToken ct)

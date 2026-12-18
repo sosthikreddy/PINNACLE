@@ -13,9 +13,13 @@
  * criminal law.
  */
 
+using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -25,6 +29,7 @@ using Pinnacle.ControlPlane.Endpoints;
 using Pinnacle.Domain.Compliance;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Security.Licensing;
+using Pinnacle.Security.Network;
 
 if (args.Contains("--generate-ec256-pem", StringComparer.OrdinalIgnoreCase))
 {
@@ -80,6 +85,79 @@ builder.Services.AddSingleton(licenseKeyPair);
 builder.Services.AddSingleton(new SignedDownloadTokenService(licenseKeyPair));
 builder.Services.AddSingleton(_ => new TenantDbSessionFactory(appConn, adminConn));
 builder.Services.AddResponseCompression();
+
+const long MaxControlPlaneBodyBytes = 4 * 1024 * 1024;
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.AddServerHeader = false;
+    k.Limits.MaxRequestBodySize = MaxControlPlaneBodyBytes;
+});
+
+var trustedProxiesRaw = GetCfg("PINNACLE_TRUSTED_PROXIES");
+builder.Services.Configure<ForwardedHeadersOptions>(opts =>
+{
+    opts.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    opts.KnownNetworks.Clear();
+    opts.KnownProxies.Clear();
+    foreach (var proxyEntry in NetworkBoundaryPolicy.ParseList(trustedProxiesRaw))
+    {
+        if (NetworkBoundaryPolicy.TryParseCidr(proxyEntry, out var netIp, out var prefix))
+        {
+            opts.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(netIp, prefix));
+        }
+        else if (IPAddress.TryParse(proxyEntry, out var singleIp))
+        {
+            opts.KnownProxies.Add(singleIp);
+        }
+    }
+});
+
+var corsAllowedOriginsRaw = GetCfg("PINNACLE_CORS_ALLOWED_ORIGINS");
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.SetIsOriginAllowed(origin =>
+                NetworkBoundaryPolicy.IsCorsOriginAllowed(origin, corsAllowedOriginsRaw, builder.Environment.IsProduction()))
+              .AllowAnyHeader()
+              .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS");
+    });
+});
+
+var authRatePerMin = NetworkBoundaryPolicy.ParseRateLimitPerMinute(GetCfg("PINNACLE_RATE_LIMIT_AUTH_PER_MIN"), 40);
+var apiRatePerMin = NetworkBoundaryPolicy.ParseRateLimitPerMinute(GetCfg("PINNACLE_RATE_LIMIT_API_PER_MIN"), 300);
+builder.Services.AddRateLimiter(opts =>
+{
+    opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opts.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.Headers["Retry-After"] = "60";
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "RATE_LIMIT_EXCEEDED" }, ct);
+    };
+    opts.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpCtx =>
+    {
+        var resolvedIp = NetworkBoundaryPolicy.ResolveTrustedClientIp(
+            httpCtx.Connection.RemoteIpAddress,
+            httpCtx.Request.Headers["X-Real-IP"].FirstOrDefault(),
+            httpCtx.Request.Headers["X-Forwarded-For"].FirstOrDefault(),
+            trustedProxiesRaw)?.ToString() ?? "local-test";
+
+        var path = httpCtx.Request.Path.Value ?? string.Empty;
+        var isAuth = path.StartsWith("/api/v1/admin/auth/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/v1/client/auth/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/v1/owner/auth/", StringComparison.OrdinalIgnoreCase);
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"{(isAuth ? "auth" : "api")}:{resolvedIp}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = isAuth ? authRatePerMin : apiRatePerMin,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
 
 if (!string.IsNullOrWhiteSpace(adminConn))
 {
@@ -202,7 +280,31 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+app.Use(async (ctx, next) =>
+{
+    foreach (var kv in NetworkBoundaryPolicy.BuildSecurityHeaders(
+        ctx.Request.IsHttps,
+        ctx.Request.Path.StartsWithSegments("/api/v1/admin"),
+        ctx.Request.Path.StartsWithSegments("/api")))
+    {
+        ctx.Response.Headers[kv.Key] = kv.Value;
+    }
+
+    if (ctx.Request.ContentLength is > MaxControlPlaneBodyBytes)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        await ctx.Response.WriteAsJsonAsync(new { error = "PAYLOAD_TOO_LARGE" }, ctx.RequestAborted);
+        return;
+    }
+
+    await next();
+});
+
+app.UseForwardedHeaders();
 app.UseResponseCompression();
+app.UseCors();
+app.UseRateLimiter();
 
 // Hard Zone Isolation & IP Allowlist Enforcement on all Admin API routes
 app.Use(async (ctx, next) =>

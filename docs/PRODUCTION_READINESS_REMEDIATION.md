@@ -88,13 +88,20 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P0-04 — Exposed Internal Operational APIs & Network Boundaries
 - **Severity:** Critical (P0)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** `deploy/docker/docker-compose.yml` publishes `local-qr-host` directly on `0.0.0.0:5080:8080`, `nginx/default.conf` / Kestrel hosts need strict reverse proxy trust, CORS explicit origin allowlists, rate limiting, request-size caps, security headers, and guest-vs-staff origin separation without breaking offline LAN POS.
-- **Affected Files:** `deploy/docker/docker-compose.yml`, `deploy/docker/nginx/default.conf`, `src/local-hub/Pinnacle.LocalQrHost/Program.cs`, `src/cloud/Pinnacle.ControlPlane/Program.cs`.
-- **Changes Implemented:** Pending.
-- **Tests Added:** Pending.
-- **Build Result:** Pending.
-- **Remaining Risks:** Pending.
+- **Status:** `TESTED`
+- **Root Cause:** `deploy/docker/docker-compose.yml` published `local-qr-host` directly on `0.0.0.0:5080:8080`, `edge-relay` on `0.0.0.0:5090:8080`, and Admin HTTP `0.0.0.0:5500:5500`; `nginx/default.conf` omitted rate limiting and `/api/local-pos/`, `/api/direct-order/`, `/direct-order/` proxy blocks; ASP.NET Core hosts lacked Kestrel server-header removal, `ForwardedHeaders` trusted-proxy restriction, request body limits, non-wildcard CORS, per-IP rate limiting, security response headers, and public-vs-LAN boundary separation.
+- **Affected Files:**
+  - `src/shared/Pinnacle.Security/Network/NetworkBoundaryPolicy.cs` (shared CIDR/IP matching, RFC1918 LAN check, trusted-proxy extraction, non-wildcard CORS validation, security header builder, rate-limit parser)
+  - `src/cloud/Pinnacle.ControlPlane/Program.cs`, `Endpoints/SaasPlatformFlowEndpoints.cs` (4 MB request cap, trusted `ForwardedHeaders`, strict CORS, auth/API rate limiters, security headers, deduplicated IP policy)
+  - `src/local-hub/Pinnacle.LocalQrHost/Program.cs` (4 MB request cap, trusted `ForwardedHeaders`, strict CORS, auth/API rate limiters, security headers, Production internal API boundary allowing offline store RFC1918 LAN + trusted proxies while blocking unproxied public direct access)
+  - `src/cloud/Pinnacle.EdgeRelay/Program.cs` (1 MB request cap, strict CORS, rate limiter, security headers)
+  - `src/local-hub/Pinnacle.OutletService/OutletHubHostBuilder.cs` (Kestrel `AddServerHeader = false`, 2 MB request limit)
+  - `deploy/docker/docker-compose.yml`, `.env.example`, `deploy/docker/nginx/default.conf` (bound `5080`, `5090`, HTTP `5000`/`5500` to `127.0.0.1` forcing remote traffic through TLS `:8443`/`:8543` and mTLS `:5443`, added `limit_req_zone`, `server_tokens off`, TLS hardening, CSP/HSTS/security headers, complete API proxy locations)
+  - `tests/security/Pinnacle.SecurityTests/NetworkAndApiSecurityTests.cs`, `PaymentWebhookHttpSecurityTests.cs`, `Pinnacle.SecurityTests.csproj`
+- **Changes Implemented:** Eliminated `0.0.0.0` exposure of internal backends, configured gateway TLS + rate limits + security headers, added defense-in-depth CORS/rate-limit/size/proxy-trust/security-header enforcement across all 4 .NET services while preserving full offline RFC1918 store LAN operation.
+- **Tests Added:** `NetworkAndApiSecurityTests` verifying CIDR/LAN/CORS policy, `LocalQrHost`/`ControlPlane`/`EdgeRelay` security headers, explicit CORS allow/deny, 413 payload caps, 429 rate limiting, public-vs-LAN boundary (`403` vs `401`), and `docker-compose.yml`/`nginx/default.conf` port & TLS invariants.
+- **Build Result:** `dotnet test Pinnacle.sln` passed `107/107` (`SecurityTests: 64/64`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`, `0 Warnings`, `0 Errors`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** Gateway `server.crt` uses self-signed certificate generation in `99-gen-tls.sh` unless replaced with CA-signed/ACME TLS certificates in cloud deployments.
 
 ### ISSUE-P1-01 — Ephemeral Outlet Certificate Authority Key Generation on Restart
 - **Severity:** High (P1)

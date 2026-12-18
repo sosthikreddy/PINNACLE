@@ -51,7 +51,10 @@ services:
       PINNACLE_LICENSE_ED25519_PRIV_B64: ${PINNACLE_LICENSE_ED25519_PRIV_B64}
       PINNACLE_LICENSE_ED25519_PUB_B64: ${PINNACLE_LICENSE_ED25519_PUB_B64}
       PINNACLE_ARTIFACTS_DIR: /app/artifacts
+      PINNACLE_ADMIN_BOOTSTRAP_SECRET: ${PINNACLE_ADMIN_BOOTSTRAP_SECRET:-}
       PINNACLE_ADMIN_ALLOWED_IPS: ${PINNACLE_ADMIN_ALLOWED_IPS:-}
+      PINNACLE_TRUSTED_PROXIES: ${PINNACLE_TRUSTED_PROXIES:-172.16.0.0/12,127.0.0.1,::1}
+      PINNACLE_CORS_ALLOWED_ORIGINS: ${PINNACLE_CORS_ALLOWED_ORIGINS:-}
     volumes:
       - "${PINNACLE_SECRETS_HOST_DIR:-../keys}:/run/secrets:ro"
       - "${PINNACLE_APKS_HOST_DIR:-../android-apks/release-signed}:/app/artifacts/apks:ro"
@@ -95,8 +98,12 @@ services:
       PINNACLE_OWNER_PIN: ${PINNACLE_OWNER_PIN:-}
       PINNACLE_CONTROLPLANE_URL: "http://control-plane:8080"
       PINNACLE_CLOUD_SYNC_TOKEN: ${PINNACLE_CLOUD_SYNC_TOKEN:-}
+      PINNACLE_TRUSTED_PROXIES: ${PINNACLE_TRUSTED_PROXIES:-172.16.0.0/12,127.0.0.1,::1}
+      PINNACLE_CORS_ALLOWED_ORIGINS: ${PINNACLE_CORS_ALLOWED_ORIGINS:-}
+    # Bound to loopback only; external/guest/POS web traffic enters through nginx TLS gateway (:8443)
+    # while store LAN devices connect directly via outlet-hub mTLS (:5443) during offline operation.
     ports:
-      - "0.0.0.0:5080:8080"
+      - "127.0.0.1:5080:8080"
     volumes:
       - pinnacle_outlet_data:/app/data
     networks:
@@ -115,8 +122,11 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_URLS: http://+:8080
+      PINNACLE_TRUSTED_PROXIES: ${PINNACLE_TRUSTED_PROXIES:-172.16.0.0/12,127.0.0.1,::1}
+      PINNACLE_CORS_ALLOWED_ORIGINS: ${PINNACLE_CORS_ALLOWED_ORIGINS:-}
+    # Internal-only gateway route (/relay/); bind loopback for diagnostics, never 0.0.0.0
     ports:
-      - "0.0.0.0:5090:8080"
+      - "127.0.0.1:5090:8080"
     networks:
       - pinnacle_edge
 
@@ -136,10 +146,11 @@ services:
     volumes:
       - "${PINNACLE_APKS_HOST_DIR:-../android-apks/release-signed}:/usr/share/nginx/html/apks:ro"
       - "${PINNACLE_DOWNLOADS_HOST_DIR:-../downloads}:/usr/share/nginx/html/downloads:ro"
+    # External clients use TLS HTTPS (:8443 public app, :8543 isolated admin); HTTP listeners restricted to loopback.
     ports:
-      - "0.0.0.0:5000:80"
+      - "127.0.0.1:5000:80"
       - "0.0.0.0:8443:443"
-      - "0.0.0.0:5500:5500"
+      - "127.0.0.1:5500:5500"
       - "0.0.0.0:8543:8543"
     networks:
       - pinnacle_edge

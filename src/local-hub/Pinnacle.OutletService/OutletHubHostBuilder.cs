@@ -57,6 +57,8 @@ public static class OutletHubHostBuilder
         var bindAny = string.Equals(Environment.GetEnvironmentVariable("PINNACLE_HUB_BIND_ANY"), "true", StringComparison.OrdinalIgnoreCase);
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
+            kestrel.AddServerHeader = false;
+            kestrel.Limits.MaxRequestBodySize = 2 * 1024 * 1024;
             kestrel.Listen(bindAny ? IPAddress.Any : IPAddress.Loopback, listenPort, listenOpts =>
             {
                 listenOpts.Protocols = HttpProtocols.Http1AndHttp2;

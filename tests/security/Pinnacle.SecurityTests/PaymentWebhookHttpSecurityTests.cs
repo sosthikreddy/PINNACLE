@@ -19,6 +19,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -105,7 +106,8 @@ public sealed class PaymentWebhookHttpSecurityTests : IAsyncLifetime
                 .UseSetting("PINNACLE_OWNER_PIN", TestOwnerPin)
                 .UseSetting("PINNACLE_OUTLET_PG_CONN", _outletConn)
                 .UseSetting("PINNACLE_OUTLET_ID", _outletA.ToString("D"))
-                .UseSetting("PINNACLE_OUTLET_TENANT_ID", _tenantA.ToString("D")));
+                .UseSetting("PINNACLE_OUTLET_TENANT_ID", _tenantA.ToString("D"))
+                .ConfigureServices(s => s.AddSingleton<IStartupFilter>(new LoopbackPeerStartupFilter())));
         _client = _prodFactory.CreateClient();
 
         var lic = _prodFactory!.Services.GetRequiredService<LocalLicenseAndSyncEngine>();
@@ -119,6 +121,19 @@ public sealed class PaymentWebhookHttpSecurityTests : IAsyncLifetime
             CloudSyncToken: "sync-tok",
             EnabledModules: ["pos_core", "payments_dynamic_qr_edc", "qr_ordering", "qr_pay_at_table"],
             OfflineMaxDays: 7));
+    }
+
+    private sealed class LoopbackPeerStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (ctx, nxt) =>
+            {
+                ctx.Connection.RemoteIpAddress ??= IPAddress.Loopback;
+                await nxt();
+            });
+            next(app);
+        };
     }
 
     public async Task DisposeAsync()
