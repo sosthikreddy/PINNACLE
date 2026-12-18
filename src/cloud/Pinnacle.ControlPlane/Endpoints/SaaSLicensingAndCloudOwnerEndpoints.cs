@@ -348,7 +348,22 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             CancellationToken ct) =>
         {
             var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
+            var targetOutletId = req.OutletId == Guid.Empty && isOutletRestricted ? scopedOutletId : req.OutletId;
+            if (isOutletRestricted && targetOutletId != scopedOutletId)
+            {
+                return Results.Json(new { error = "CROSS_OUTLET_FORBIDDEN" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+            if (targetOutletId != Guid.Empty)
+            {
+                var access = await TenantDbSessionFactory.CheckOutletAccessAsync(session, user, tenantId, targetOutletId, ct);
+                if (!access.Allowed)
+                {
+                    return Results.Json(new { error = access.ErrorCode }, statusCode: access.StatusCode);
+                }
+            }
 
             string licenseStatus = "ACTIVE";
             string? revocationReason = null;
@@ -401,30 +416,30 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             bool isRevoked = bundleRevoked || !string.Equals(licenseStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase);
             var effectiveStatus = isRevoked ? "REVOKED" : (validUntil < DateTimeOffset.UtcNow ? "EXPIRED" : "ACTIVE");
 
-            var storeCfg = req.OutletId == Guid.Empty
+            var storeCfg = targetOutletId == Guid.Empty
                 ? StoreProfilePresetCatalog.DefaultFullDining
-                : await StoreProfileConfigEndpoints.ReadOrInitInSessionAsync(session.Connection, session.Transaction, tenantId, req.OutletId, ct);
+                : await StoreProfileConfigEndpoints.ReadOrInitInSessionAsync(session.Connection, session.Transaction, tenantId, targetOutletId, ct);
 
             await using (var hbCmd = new NpgsqlCommand(
-                "INSERT INTO public.license_heartbeats (heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode) SELECT @hid, @tid, @oid, @ver, t.data_boundary_mode FROM public.tenants t WHERE t.tenant_id = @tid AND EXISTS (SELECT 1 FROM public.outlets o WHERE o.outlet_id = @oid);",
+                "INSERT INTO public.license_heartbeats (heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode) SELECT @hid, @tid, @oid, @ver, t.data_boundary_mode FROM public.tenants t WHERE t.tenant_id = @tid AND EXISTS (SELECT 1 FROM public.outlets o WHERE o.outlet_id = @oid AND o.tenant_id = @tid);",
                 session.Connection, session.Transaction))
             {
                 hbCmd.Parameters.AddWithValue("hid", Guid.NewGuid());
                 hbCmd.Parameters.AddWithValue("tid", tenantId);
-                hbCmd.Parameters.AddWithValue("oid", req.OutletId);
+                hbCmd.Parameters.AddWithValue("oid", targetOutletId);
                 hbCmd.Parameters.AddWithValue("ver", string.IsNullOrWhiteSpace(req.AppVersion) ? "1.0.1-client" : req.AppVersion.Trim());
                 await hbCmd.ExecuteNonQueryAsync(ct);
             }
             await session.CommitAsync(ct);
 
             var checkedAtUtc = DateTimeOffset.UtcNow;
-            var proofBytes = Encoding.UTF8.GetBytes($"{tenantId:D}|{req.OutletId:D}|{effectiveStatus}|{posProfile}|{checkedAtUtc:O}");
+            var proofBytes = Encoding.UTF8.GetBytes($"{tenantId:D}|{targetOutletId:D}|{effectiveStatus}|{posProfile}|{checkedAtUtc:O}");
             var proofSig = Convert.ToBase64String(Ed25519LicenseAuthority.SignBytes(proofBytes, keys.PrivateKey32));
 
             return Results.Ok(new
             {
                 tenantId,
-                outletId = req.OutletId,
+                outletId = targetOutletId,
                 status = effectiveStatus,
                 revocationReason,
                 posProfile,
@@ -448,6 +463,11 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
         {
             var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+            var outletAccess = await TenantDbSessionFactory.CheckOutletAccessAsync(session, user, tenantId, req.OutletId, ct);
+            if (!outletAccess.Allowed)
+            {
+                return Results.Json(new { error = outletAccess.ErrorCode }, statusCode: outletAccess.StatusCode);
+            }
 
             await using (var chk = new NpgsqlCommand(
                 "SELECT license_status, revocation_reason FROM public.tenants WHERE tenant_id = @tid;",
@@ -533,6 +553,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             CancellationToken ct) =>
         {
             var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             object? tenantInfo = null;
@@ -573,10 +594,12 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                   FROM public.outlets o
                   LEFT JOIN public.cloud_outlet_live_status s ON s.outlet_id = o.outlet_id
                   WHERE o.tenant_id = @tid
+                    AND (@scoped = '00000000-0000-0000-0000-000000000000'::uuid OR o.outlet_id = @scoped)
                   ORDER BY o.created_at_utc;",
                 session.Connection, session.Transaction))
             {
                 oCmd.Parameters.AddWithValue("tid", tenantId);
+                oCmd.Parameters.AddWithValue("scoped", isOutletRestricted ? scopedOutletId : Guid.Empty);
                 await using var r = await oCmd.ExecuteReaderAsync(ct);
                 while (await r.ReadAsync(ct))
                 {
@@ -623,10 +646,12 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                   FROM public.cloud_synced_order_ledger l
                   LEFT JOIN public.outlets o ON o.outlet_id = l.outlet_id
                   WHERE l.tenant_id = @tid
+                    AND (@scoped = '00000000-0000-0000-0000-000000000000'::uuid OR l.outlet_id = @scoped)
                   ORDER BY l.occurred_at_utc DESC LIMIT 40;",
                 session.Connection, session.Transaction))
             {
                 lCmd.Parameters.AddWithValue("tid", tenantId);
+                lCmd.Parameters.AddWithValue("scoped", isOutletRestricted ? scopedOutletId : Guid.Empty);
                 await using var r = await lCmd.ExecuteReaderAsync(ct);
                 while (await r.ReadAsync(ct))
                 {
@@ -671,6 +696,26 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
         {
             var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+            var outletAccess = await TenantDbSessionFactory.CheckOutletAccessAsync(session, user, tenantId, req.OutletId, ct);
+            if (!outletAccess.Allowed)
+            {
+                return Results.Json(new { error = outletAccess.ErrorCode }, statusCode: outletAccess.StatusCode);
+            }
+
+            if (req.PendingApprovals is { Count: > 0 })
+            {
+                foreach (var distinctOid in req.PendingApprovals.Select(a => a.OutletId).Distinct())
+                {
+                    if (distinctOid != req.OutletId)
+                    {
+                        var subAccess = await TenantDbSessionFactory.CheckOutletAccessAsync(session, user, tenantId, distinctOid, ct);
+                        if (!subAccess.Allowed)
+                        {
+                            return Results.Json(new { error = subAccess.ErrorCode }, statusCode: subAccess.StatusCode);
+                        }
+                    }
+                }
+            }
 
             await using (var up = new NpgsqlCommand(
                 """
@@ -735,6 +780,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             CancellationToken ct) =>
         {
             var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             var metrics = new List<object>();
@@ -746,11 +792,13 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 FROM public.cloud_owner_pulse_metrics m
                 LEFT JOIN public.outlets o ON o.outlet_id = m.outlet_id
                 WHERE m.tenant_id = @tid
+                  AND (@scoped = '00000000-0000-0000-0000-000000000000'::uuid OR m.outlet_id = @scoped)
                 ORDER BY m.updated_at_utc DESC;
                 """,
                 session.Connection, session.Transaction))
             {
                 mCmd.Parameters.AddWithValue("tid", tenantId);
+                mCmd.Parameters.AddWithValue("scoped", isOutletRestricted ? scopedOutletId : Guid.Empty);
                 await using var r = await mCmd.ExecuteReaderAsync(ct);
                 while (await r.ReadAsync(ct))
                 {
@@ -777,11 +825,13 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 FROM public.cloud_remote_approval_queue a
                 LEFT JOIN public.outlets o ON o.outlet_id = a.outlet_id
                 WHERE a.tenant_id = @tid
+                  AND (@scoped = '00000000-0000-0000-0000-000000000000'::uuid OR a.outlet_id = @scoped)
                 ORDER BY a.created_at_utc DESC LIMIT 40;
                 """,
                 session.Connection, session.Transaction))
             {
                 aCmd.Parameters.AddWithValue("tid", tenantId);
+                aCmd.Parameters.AddWithValue("scoped", isOutletRestricted ? scopedOutletId : Guid.Empty);
                 await using var r = await aCmd.ExecuteReaderAsync(ct);
                 while (await r.ReadAsync(ct))
                 {
@@ -816,6 +866,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             CancellationToken ct) =>
         {
             var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+            var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
             Guid outletId;
@@ -831,6 +882,11 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
                 outletId = r.GetGuid(0);
                 permCode = r.GetString(1);
                 curStatus = r.GetString(2);
+            }
+
+            if (isOutletRestricted && outletId != scopedOutletId)
+            {
+                return Results.Json(new { error = "CROSS_OUTLET_FORBIDDEN" }, statusCode: StatusCodes.Status403Forbidden);
             }
 
             if (!string.Equals(curStatus, "PENDING", StringComparison.OrdinalIgnoreCase))
@@ -917,7 +973,7 @@ public static class SaaSLicensingAndCloudOwnerEndpoints
             ? httpCtx.Request.Scheme
             : httpCtx.Request.Headers["X-Forwarded-Proto"].FirstOrDefault()!;
         var cloudOrigin = $"{scheme}://{httpCtx.Request.Host}";
-        var syncToken = jwt.IssueTenantOwnerToken(tenantId, outletId, packId, TimeSpan.FromDays(365));
+        var syncToken = jwt.IssueOutletScopedToken(tenantId, outletId, packId, TimeSpan.FromDays(365));
 
         return Results.Ok(new
         {

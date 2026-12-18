@@ -71,22 +71,6 @@ public sealed class StaffAuthHttpSecurityTests : IAsyncLifetime
 
         await OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(_outletConn);
 
-        await using (var oConn = new NpgsqlConnection(_outletConn))
-        {
-            await oConn.OpenAsync();
-            await using var seedCmd = new NpgsqlCommand(
-                """
-                INSERT INTO public.tenants (tenant_id, legal_name, brand_name, country_code, state_or_region, jurisdiction_pack_id, compliance_accepted_at_utc)
-                VALUES (@tid, 'Security Bistro Pvt Ltd', 'Security Bistro', 'IN', 'KA', 'IN-GST-DPDP', NOW());
-                INSERT INTO public.outlets (outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id)
-                VALUES (@oid, @tid, 'SEC-01', 'Security Bistro Main', 'IN', 'KA', 'IN-GST-DPDP');
-                """,
-                oConn);
-            seedCmd.Parameters.AddWithValue("tid", _tenantId);
-            seedCmd.Parameters.AddWithValue("oid", _outletId);
-            await seedCmd.ExecuteNonQueryAsync();
-        }
-
         _factory = new WebApplicationFactory<Pinnacle.LocalQrHost.Program>()
             .WithWebHostBuilder(b => b
                 .UseSetting("PINNACLE_MENU_DATA_DIR", _tempDir)

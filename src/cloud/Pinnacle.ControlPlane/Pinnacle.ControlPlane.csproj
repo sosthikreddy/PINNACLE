@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Content Include="Migrations\*.sql">
+      <Link>Migrations\ControlPlane\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

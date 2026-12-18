@@ -73,31 +73,11 @@ public sealed class PaymentWebhookHttpSecurityTests : IAsyncLifetime
         await using (var mConn = new NpgsqlConnection(_adminConn))
         {
             await mConn.OpenAsync();
-            await using var cmd = new NpgsqlCommand($"CREATE DATABASE \"{_dbName}\";", mConn);
+            await using var cmd = new NpgsqlCommand($"CREATE DATABASE \"{_dbName}\" TEMPLATE template0 ENCODING 'UTF8';", mConn);
             await cmd.ExecuteNonQueryAsync();
         }
 
         await OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(_outletConn);
-
-        await using (var oConn = new NpgsqlConnection(_outletConn))
-        {
-            await oConn.OpenAsync();
-            await using var seed = new NpgsqlCommand(
-                """
-                INSERT INTO public.tenants (tenant_id, legal_name, brand_name, country_code, state_or_region, jurisdiction_pack_id, compliance_accepted_at_utc)
-                VALUES (@ta, 'Pay Bistro A', 'Brand A', 'IN', 'KA', 'IN-GST-DPDP', NOW()),
-                       (@tb, 'Pay Bistro B', 'Brand B', 'IN', 'MH', 'IN-GST-DPDP', NOW());
-                INSERT INTO public.outlets (outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id)
-                VALUES (@oa, @ta, 'PAY-A', 'Pay Bistro A', 'IN', 'KA', 'IN-GST-DPDP'),
-                       (@ob, @tb, 'PAY-B', 'Pay Bistro B', 'IN', 'MH', 'IN-GST-DPDP');
-                """,
-                oConn);
-            seed.Parameters.AddWithValue("ta", _tenantA);
-            seed.Parameters.AddWithValue("tb", _tenantB);
-            seed.Parameters.AddWithValue("oa", _outletA);
-            seed.Parameters.AddWithValue("ob", _outletB);
-            await seed.ExecuteNonQueryAsync();
-        }
 
         _prodFactory = new WebApplicationFactory<Pinnacle.LocalQrHost.Program>()
             .WithWebHostBuilder(b => b

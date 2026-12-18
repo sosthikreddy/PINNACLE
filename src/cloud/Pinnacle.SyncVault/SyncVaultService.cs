@@ -159,7 +159,7 @@ public sealed partial class ZeroKnowledgeSyncVaultService
         ReadOnlyMemory<byte> plaintextSnapshot,
         CancellationToken ct = default)
     {
-        var (mode, paused, dekKeyId) = await ReadConsentStateAsync(outletId, ct);
+        var (mode, paused, dekKeyId) = await ReadConsentStateAsync(tenantId, outletId, ct);
         if (mode == DataBoundaryMode.ModeA_StrictLocalOnly || paused || mode < DataBoundaryMode.ModeB_ZeroKnowledgeCloudDr)
         {
             return new SyncPushOutcome(false, 403, "SYNC_BLOCKED_MODE_A_OR_PAUSED", null, null, "Outbound sync refused under Mode A strict local-only or Paused state.");
@@ -229,7 +229,7 @@ public sealed partial class ZeroKnowledgeSyncVaultService
         DateTimeOffset syncedAtUtc,
         CancellationToken ct = default)
     {
-        var (mode, paused, _) = await ReadConsentStateAsync(outletId, ct);
+        var (mode, paused, _) = await ReadConsentStateAsync(tenantId, outletId, ct);
         if (mode < DataBoundaryMode.ModeC_OptInAggregatedSync || paused)
         {
             return new SyncPushOutcome(false, 403, "MODE_C_REQUIRED_OR_PAUSED", null, null, "Mode C opt-in consent is required for cloud financial summary sync.");
@@ -285,7 +285,7 @@ public sealed partial class ZeroKnowledgeSyncVaultService
         string maskedPhone,
         CancellationToken ct = default)
     {
-        var (mode, paused, _) = await ReadConsentStateAsync(outletId, ct);
+        var (mode, paused, _) = await ReadConsentStateAsync(tenantId, outletId, ct);
         if (mode < DataBoundaryMode.ModeD_OptInFullAndLoyaltySync || paused)
         {
             return new SyncPushOutcome(false, 403, "MODE_D_REQUIRED", null, null, "Mode D consent required to sync multi-outlet CRM/loyalty records.");
@@ -406,9 +406,10 @@ public sealed partial class ZeroKnowledgeSyncVaultService
         await using (var lc = new NpgsqlConnection(_localHubConnStr))
         {
             await lc.OpenAsync(ct);
-            await using (var readCmd = new NpgsqlCommand("SELECT dek_key_id FROM public.sync_consent_contracts WHERE outlet_id = @oid;", lc))
+            await using (var readCmd = new NpgsqlCommand("SELECT dek_key_id FROM public.sync_consent_contracts WHERE outlet_id = @oid AND tenant_id = @tid;", lc))
             {
                 readCmd.Parameters.AddWithValue("oid", outletId);
+                readCmd.Parameters.AddWithValue("tid", ownerActor.TenantId);
                 existingDekId = (await readCmd.ExecuteScalarAsync(ct)) as string;
             }
 
@@ -421,10 +422,11 @@ public sealed partial class ZeroKnowledgeSyncVaultService
                 """
                 UPDATE public.sync_consent_contracts
                 SET data_boundary_mode = 0, is_paused = FALSE, dek_shredded_at_utc = @now, signed_at_utc = @now
-                WHERE outlet_id = @oid;
+                WHERE outlet_id = @oid AND tenant_id = @tid;
                 """,
                 lc);
             updCmd.Parameters.AddWithValue("oid", outletId);
+            updCmd.Parameters.AddWithValue("tid", ownerActor.TenantId);
             updCmd.Parameters.AddWithValue("now", utcNow);
             await updCmd.ExecuteNonQueryAsync(ct);
         }
@@ -496,14 +498,15 @@ public sealed partial class ZeroKnowledgeSyncVaultService
         }
     }
 
-    private async Task<(DataBoundaryMode Mode, bool Paused, string? DekKeyId)> ReadConsentStateAsync(Guid outletId, CancellationToken ct)
+    private async Task<(DataBoundaryMode Mode, bool Paused, string? DekKeyId)> ReadConsentStateAsync(Guid tenantId, Guid outletId, CancellationToken ct)
     {
         await using var conn = new NpgsqlConnection(_localHubConnStr);
         await conn.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand(
-            "SELECT data_boundary_mode, is_paused, dek_key_id FROM public.sync_consent_contracts WHERE outlet_id = @oid;",
+            "SELECT data_boundary_mode, is_paused, dek_key_id FROM public.sync_consent_contracts WHERE outlet_id = @oid AND tenant_id = @tid;",
             conn);
         cmd.Parameters.AddWithValue("oid", outletId);
+        cmd.Parameters.AddWithValue("tid", tenantId);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct))
         {

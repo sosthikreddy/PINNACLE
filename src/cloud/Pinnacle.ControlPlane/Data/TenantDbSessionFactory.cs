@@ -42,11 +42,68 @@ public sealed class TenantDbSessionFactory : IAsyncDisposable, IDisposable
     public static Guid GetAuthenticatedTenantId(ClaimsPrincipal user)
     {
         var raw = user.FindFirstValue("tenant_id");
-        return Guid.TryParse(raw, out var tid) ? tid : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
+        return Guid.TryParse(raw, out var tid) && tid != Guid.Empty
+            ? tid
+            : throw new UnauthorizedAccessException("Missing valid tenant_id claim.");
+    }
+
+    public static (bool IsOutletRestricted, Guid ScopedOutletId) GetAuthenticatedOutletScope(ClaimsPrincipal user)
+    {
+        var scope = user.FindFirstValue("token_scope");
+        if (!string.Equals(scope, "outlet_only", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, Guid.Empty);
+        }
+
+        var rawOutlet = user.FindFirstValue("outlet_id");
+        if (!Guid.TryParse(rawOutlet, out var oid) || oid == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Outlet-scoped token is missing a valid outlet_id claim.");
+        }
+
+        return (true, oid);
+    }
+
+    public static async Task<(bool Allowed, int StatusCode, string ErrorCode)> CheckOutletAccessAsync(
+        TenantDbSession session,
+        ClaimsPrincipal user,
+        Guid tenantId,
+        Guid targetOutletId,
+        CancellationToken ct = default)
+    {
+        if (targetOutletId == Guid.Empty)
+        {
+            return (false, StatusCodes.Status400BadRequest, "OUTLET_ID_REQUIRED");
+        }
+
+        var (isOutletRestricted, scopedOutletId) = GetAuthenticatedOutletScope(user);
+        if (isOutletRestricted && scopedOutletId != targetOutletId)
+        {
+            return (false, StatusCodes.Status403Forbidden, "CROSS_OUTLET_FORBIDDEN");
+        }
+
+        await using var cmd = new NpgsqlCommand(
+            "SELECT 1 FROM public.outlets WHERE tenant_id = @tid AND outlet_id = @oid;",
+            session.Connection,
+            session.Transaction);
+        cmd.Parameters.AddWithValue("tid", tenantId);
+        cmd.Parameters.AddWithValue("oid", targetOutletId);
+        var exists = await cmd.ExecuteScalarAsync(ct);
+        if (exists is null)
+        {
+            return (false, StatusCodes.Status404NotFound, "OUTLET_NOT_FOUND_OR_FORBIDDEN");
+        }
+
+        return (true, StatusCodes.Status200OK, "OK");
     }
 
     public async Task<TenantDbSession> OpenTenantSessionAsync(Guid tenantId, CancellationToken ct = default)
     {
+        if (tenantId == Guid.Empty)
+        {
+            throw new ArgumentException("Authenticated tenant_id must be a non-empty UUID.", nameof(tenantId));
+        }
+
         var conn = await _appDataSource.OpenConnectionAsync(ct);
         var tx = await conn.BeginTransactionAsync(ct);
 

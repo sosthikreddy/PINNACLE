@@ -42,13 +42,25 @@ public sealed class ControlPlaneJwtService
         SigningCredentials = new SigningCredentials(ValidationKey, SecurityAlgorithms.EcdsaSha256);
     }
 
-    public string IssueTenantOwnerToken(Guid tenantId, Guid primaryOutletId, string jurisdictionPackId, TimeSpan? lifetime = null)
+    public string IssueTenantOwnerToken(Guid tenantId, Guid primaryOutletId, string jurisdictionPackId, TimeSpan? lifetime = null) =>
+        IssueTenantScopedToken(tenantId, primaryOutletId, jurisdictionPackId, tokenScope: "tenant_owner", lifetime);
+
+    public string IssueOutletScopedToken(Guid tenantId, Guid outletId, string jurisdictionPackId, TimeSpan? lifetime = null) =>
+        IssueTenantScopedToken(tenantId, outletId, jurisdictionPackId, tokenScope: "outlet_only", lifetime);
+
+    private string IssueTenantScopedToken(
+        Guid tenantId,
+        Guid outletId,
+        string jurisdictionPackId,
+        string tokenScope,
+        TimeSpan? lifetime = null)
     {
         var claims = new[]
         {
             new Claim("tenant_id", tenantId.ToString("D")),
-            new Claim("outlet_id", primaryOutletId.ToString("D")),
+            new Claim("outlet_id", outletId.ToString("D")),
             new Claim("jurisdiction_pack_id", jurisdictionPackId),
+            new Claim("token_scope", tokenScope),
             new Claim(ClaimTypes.Role, "Owner")
         };
 

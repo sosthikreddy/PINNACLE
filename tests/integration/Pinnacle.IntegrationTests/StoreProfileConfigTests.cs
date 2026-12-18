@@ -217,8 +217,8 @@ public sealed class StoreProfileConfigTests
 
             await using var adminConn = new NpgsqlConnection(dbConn);
             await adminConn.OpenAsync();
-            // Apply migrations 001..005 first, insert a legacy outlet, THEN apply 006 to prove safe backfill!
-            foreach (var f in sqlFiles.Where(p => !Path.GetFileName(p).StartsWith("006_", StringComparison.Ordinal)))
+            // Apply migrations 001..005 first, insert a legacy outlet, THEN apply 006+ to prove safe backfill!
+            foreach (var f in sqlFiles.Where(p => string.CompareOrdinal(Path.GetFileName(p), "006_") < 0))
             {
                 await using var cmd = new NpgsqlCommand(await File.ReadAllTextAsync(f), adminConn);
                 await cmd.ExecuteNonQueryAsync();
@@ -247,10 +247,10 @@ public sealed class StoreProfileConfigTests
                 await seed.ExecuteNonQueryAsync();
             }
 
-            // Now apply 006_StoreProfileConfig.sql
-            var mig006 = sqlFiles.Single(p => Path.GetFileName(p).StartsWith("006_", StringComparison.Ordinal));
-            await using (var mCmd = new NpgsqlCommand(await File.ReadAllTextAsync(mig006), adminConn))
+            // Now apply 006_StoreProfileConfig.sql (and subsequent migrations 007+)
+            foreach (var postFile in sqlFiles.Where(p => string.CompareOrdinal(Path.GetFileName(p), "006_") >= 0))
             {
+                await using var mCmd = new NpgsqlCommand(await File.ReadAllTextAsync(postFile), adminConn);
                 await mCmd.ExecuteNonQueryAsync();
             }
 

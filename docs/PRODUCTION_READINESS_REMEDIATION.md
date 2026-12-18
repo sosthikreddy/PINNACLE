@@ -134,8 +134,21 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P1-03 — Multi-Tenant Database RLS, Constraints & Least-Privilege Verification
 - **Severity:** High (P1)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** Audit all tenant tables, `TenantDbSessionFactory`, background jobs, indexes, constraints, and `pinnacle_app_runtime` privileges to guarantee strict RLS isolation and zero cross-tenant leaks.
+- **Status:** `TESTED`
+- **Root Cause:** (1) `005_CloudOwnerPulseAndApprovals.sql` omitted `pinnacle_app_runtime` grants; (2) outlet-owned tables had single-column `outlet_id` FKs allowing cross-tenant `tenant_id`+`outlet_id` mismatches at the FK layer; (3) `lease-check`, `cloud/sync`, `cloud/pulse-sync`, `heartbeats`, `dashboard`, and `remote-approvals/resolve` lacked same-tenant cross-outlet scope enforcement (`outlet_only` vs `tenant_owner`) and outlet ownership checks; (4) ControlPlane and Local-Hub SQL migrations both copied into `Migrations\` allowing outlet operational tables (`attendance_qr_delegations`, etc.) to collide in combined test outputs; (5) forged `X-Tenant-Id` / `tenantId` overrides were ignored rather than explicitly rejected.
+- **Affected Files:**
+  - `src/cloud/Pinnacle.ControlPlane/Migrations/008_MultiTenantConstraintsIndexesAndGrants.sql` *(new)*
+  - `src/cloud/Pinnacle.ControlPlane/Pinnacle.ControlPlane.csproj`, `Program.cs` (isolated `Migrations\ControlPlane\`, forged tenant/outlet override rejection middleware, outlet scope enforcement on `tenants/me/outlets*` and `heartbeats`)
+  - `src/cloud/Pinnacle.ControlPlane/Auth/ControlPlaneJwtService.cs` (`token_scope = "tenant_owner"` vs `IssueOutletScopedToken` `"outlet_only"`)
+  - `src/cloud/Pinnacle.ControlPlane/Data/TenantDbSessionFactory.cs` (`Guid.Empty` tenant guard, `GetAuthenticatedOutletScope`, `CheckOutletAccessAsync`)
+  - `src/cloud/Pinnacle.ControlPlane/Endpoints/SaaSLicensingAndCloudOwnerEndpoints.cs`, `SaasPlatformFlowEndpoints.cs` (outlet ownership + `outlet_only` scope filtering on `lease-check`, `cloud/sync`, `pulse-sync`, `dashboard`, `pulse`, `remote-approvals/resolve`; outlet-scoped `cloudSyncToken` on activation)
+  - `src/cloud/Pinnacle.SyncVault/SyncVaultService.cs` (tenant + outlet scoped `ReadConsentStateAsync` and `CryptographicCloudPurgeAsync` consent reset)
+  - `tests/security/Pinnacle.SecurityTests/MultiTenantIsolationAuditTests.cs` *(new)*, `PaymentWebhookHttpSecurityTests.cs`, `StaffAuthHttpSecurityTests.cs`
+  - `tests/integration/Pinnacle.IntegrationTests/StoreProfileConfigTests.cs`
+- **Changes Implemented:** Enforced composite `(tenant_id, outlet_id)` foreign keys across all 13 outlet-scoped ControlPlane tables + trigger on `license_requests`, swept `ENABLE + FORCE RLS` across all 16 tenant-scoped tables, repaired `pinnacle_app_runtime` least-privilege grants, isolated ControlPlane migration directory from Local-Hub schemas, added composite query indexes, enforced `outlet_only` vs `tenant_owner` JWT boundaries across all ControlPlane endpoints, and rejected forged tenant/outlet override headers/query params with `403`.
+- **Tests Added:** `MultiTenantIsolationAuditTests.Section8_Enforces_LeastPrivilege_CompositeFks_Rls_TenantAndOutletIsolation` (covering `pinnacle_app_runtime` `NOSUPERUSER`/`NOBYPASSRLS` + `42501` blocks, all 16+ tenant tables `FORCE RLS`, 13 composite FKs, 0 leaked local-hub tables, 2 tenants + 3 outlets HTTP & direct SQL read/update/delete/report/same-tenant-cross-outlet isolation, and forged header/query rejections).
+- **Build Result:** `dotnet test Pinnacle.sln` passed `109/109` (`SecurityTests: 66/66`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** None in ControlPlane/SyncVault tenant boundaries; per-outlet local PostgreSQL databases remain single-outlet physically isolated at store level.
 
 ### ISSUE-P1-04 — Financial & Offline Transactional Integrity Verification
 - **Severity:** High (P1)

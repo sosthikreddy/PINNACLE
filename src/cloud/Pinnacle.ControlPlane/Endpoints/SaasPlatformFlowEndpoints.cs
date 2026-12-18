@@ -1554,7 +1554,7 @@ public static class SaasPlatformFlowEndpoints
 
             var scheme = httpCtx.Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? httpCtx.Request.Scheme;
             var cloudOrigin = $"{scheme}://{httpCtx.Request.Host}";
-            var syncToken = jwt.IssueTenantOwnerToken(tenantId, outletId, packId, TimeSpan.FromDays(365));
+            var syncToken = jwt.IssueOutletScopedToken(tenantId, outletId, packId, TimeSpan.FromDays(365));
 
             return Results.Ok(new
             {

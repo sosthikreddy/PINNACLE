@@ -162,7 +162,10 @@ builder.Services.AddRateLimiter(opts =>
 if (!string.IsNullOrWhiteSpace(adminConn))
 {
     var migrator = new ControlPlaneMigrator(adminConn);
-    var migrationsDir = Path.Combine(AppContext.BaseDirectory, "Migrations");
+    var isolatedControlPlaneDir = Path.Combine(AppContext.BaseDirectory, "Migrations", "ControlPlane");
+    var migrationsDir = Directory.Exists(isolatedControlPlaneDir)
+        ? isolatedControlPlaneDir
+        : Path.Combine(AppContext.BaseDirectory, "Migrations");
     await migrator.ApplyMigrationsAsync(migrationsDir);
 }
 
@@ -349,6 +352,64 @@ if (Directory.Exists(wwwrootDir))
 }
 
 app.UseAuthentication();
+
+// Reject forged tenant / cross-outlet header or query overrides on authenticated TenantOwner sessions
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.Identity?.IsAuthenticated == true
+        && ctx.User.HasClaim("aud", ControlPlaneJwtService.TenantOwnerAudience))
+    {
+        var claimTenantRaw = ctx.User.FindFirstValue("tenant_id");
+        if (Guid.TryParse(claimTenantRaw, out var claimTenantId) && claimTenantId != Guid.Empty)
+        {
+            foreach (var hdr in new[] { "X-Tenant-Id", "X-Tenant", "X-Pinnacle-Tenant-Id" })
+            {
+                var supplied = ctx.Request.Headers[hdr].FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(supplied)
+                    && (!Guid.TryParse(supplied.Trim(), out var parsedTid) || parsedTid != claimTenantId))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await ctx.Response.WriteAsJsonAsync(new { error = "FORGED_TENANT_IDENTIFIER", message = "Tenant identifier override does not match authenticated tenant context." }, ctx.RequestAborted);
+                    return;
+                }
+            }
+
+            if (ctx.Request.Query.TryGetValue("tenantId", out var qTidRaw)
+                && !string.IsNullOrWhiteSpace(qTidRaw.FirstOrDefault())
+                && (!Guid.TryParse(qTidRaw.FirstOrDefault()!.Trim(), out var qTid) || qTid != claimTenantId))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = "FORGED_TENANT_IDENTIFIER", message = "Query tenantId does not match authenticated tenant context." }, ctx.RequestAborted);
+                return;
+            }
+        }
+
+        var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(ctx.User);
+        if (isOutletRestricted)
+        {
+            var hdrOutlet = ctx.Request.Headers["X-Outlet-Id"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(hdrOutlet)
+                && (!Guid.TryParse(hdrOutlet.Trim(), out var parsedOid) || parsedOid != scopedOutletId))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = "CROSS_OUTLET_FORBIDDEN", message = "Outlet-scoped token cannot target another outlet." }, ctx.RequestAborted);
+                return;
+            }
+
+            if (ctx.Request.Query.TryGetValue("outletId", out var qOidRaw)
+                && !string.IsNullOrWhiteSpace(qOidRaw.FirstOrDefault())
+                && (!Guid.TryParse(qOidRaw.FirstOrDefault()!.Trim(), out var qOid) || qOid != scopedOutletId))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = "CROSS_OUTLET_FORBIDDEN", message = "Outlet-scoped token cannot query another outlet." }, ctx.RequestAborted);
+                return;
+            }
+        }
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.ControlPlane", status = "healthy" }));
@@ -530,11 +591,19 @@ app.MapPost("/api/v1/onboarding/signup", async (
 app.MapGet("/api/v1/tenants/me/outlets", async (ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
 {
     var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+    var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+    var sql = isOutletRestricted
+        ? "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets WHERE outlet_id = @oid ORDER BY created_at_utc;"
+        : "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets ORDER BY created_at_utc;";
     await using var cmd = new NpgsqlCommand(
-        "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets ORDER BY created_at_utc;",
+        sql,
         session.Connection,
         session.Transaction);
+    if (isOutletRestricted)
+    {
+        cmd.Parameters.AddWithValue("oid", scopedOutletId);
+    }
 
     await using var reader = await cmd.ExecuteReaderAsync(ct);
     var outlets = new List<object>();
@@ -559,6 +628,12 @@ app.MapGet("/api/v1/tenants/me/outlets", async (ClaimsPrincipal user, TenantDbSe
 app.MapGet("/api/v1/tenants/me/outlets/{outletId:guid}", async (Guid outletId, ClaimsPrincipal user, TenantDbSessionFactory db, CancellationToken ct) =>
 {
     var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+    var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
+    if (isOutletRestricted && scopedOutletId != outletId)
+    {
+        return Results.Json(new { error = "CROSS_OUTLET_FORBIDDEN" }, statusCode: StatusCodes.Status403Forbidden);
+    }
+
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
     await using var cmd = new NpgsqlCommand(
         "SELECT outlet_id, tenant_id, outlet_code, display_name, country_code, state_or_region, jurisdiction_pack_id, status FROM public.outlets WHERE outlet_id = @oid;",
@@ -598,6 +673,12 @@ app.MapPost("/api/v1/tenants/me/outlets/{outletId:guid}/payment-providers", asyn
     }
 
     var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
+    var (isOutletRestricted, scopedOutletId) = TenantDbSessionFactory.GetAuthenticatedOutletScope(user);
+    if (isOutletRestricted && scopedOutletId != outletId)
+    {
+        return Results.Json(new { error = "CROSS_OUTLET_FORBIDDEN" }, statusCode: StatusCodes.Status403Forbidden);
+    }
+
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
     string? outletPackId = null;
@@ -937,6 +1018,12 @@ app.MapPost("/api/v1/heartbeats", async (
 {
     var tenantId = TenantDbSessionFactory.GetAuthenticatedTenantId(user);
     await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+    var outletAccess = await TenantDbSessionFactory.CheckOutletAccessAsync(session, user, tenantId, req.OutletId, ct);
+    if (!outletAccess.Allowed)
+    {
+        return Results.Json(new { error = outletAccess.ErrorCode }, statusCode: outletAccess.StatusCode);
+    }
+
     await using var cmd = new NpgsqlCommand(
         @"INSERT INTO public.license_heartbeats (heartbeat_id, tenant_id, outlet_id, app_version, data_boundary_mode)
           VALUES (@hid, @tid, @oid, @ver, @mode);",
