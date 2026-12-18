@@ -77,10 +77,13 @@ services:
     environment:
       PINNACLE_HUB_BIND_ANY: "true"
       PINNACLE_HUB_PORT: "5443"
+      PINNACLE_HUB_DATA_DIR: /app/data/hub-pki
       PINNACLE_OUTLET_TENANT_ID: ${PINNACLE_OUTLET_TENANT_ID}
       PINNACLE_OUTLET_ID: ${PINNACLE_OUTLET_ID}
     ports:
       - "0.0.0.0:5443:5443"
+    volumes:
+      - pinnacle_outlet_data:/app/data
     networks:
       - pinnacle_edge
 

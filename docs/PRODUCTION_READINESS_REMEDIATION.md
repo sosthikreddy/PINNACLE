@@ -105,13 +105,32 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P1-01 — Ephemeral Outlet Certificate Authority Key Generation on Restart
 - **Severity:** High (P1)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** `OutletCertificateAuthority.Create(...)` generates a brand-new ECDSA P-256 CA keypair on every `Pinnacle.OutletService` startup instead of persisting and reloading the encrypted CA PFX + PFX protection envelope using platform-appropriate DPAPI (Windows) / persistent key protector (Linux).
+- **Status:** `TESTED`
+- **Root Cause:** `OutletCertificateAuthority.Create(...)` generated a brand-new ECDSA P-256 CA keypair on every `Pinnacle.OutletService` startup instead of persisting and reloading an encrypted CA PFX + PFX PIN envelope using platform-appropriate DPAPI (`Windows`) or `0600` key protector (`Linux`).
+- **Affected Files:**
+  - `src/shared/Pinnacle.Security/Certificates/KeyProtector.cs` (`PersistentKeyProtectorFactory.CreateForStore` selecting DPAPI on Windows, env secret / `0600` key file on Linux)
+  - `src/shared/Pinnacle.Security/Certificates/OutletCertificateAuthority.cs` (`LoadOrCreate`, `Load`, `SaveToFile`, `ExportEncryptedBackup` / `RestoreFromEncryptedBackup` PBKDF2-SHA256 210k + AES-256-GCM, `ReWrapWithNewProtector`, `RotateCaAuthority`, `PreviousCaPublicCertificates` rollover validation, `utcNow` expiration check)
+  - `src/local-hub/Pinnacle.OutletService/Program.cs`, `OutletHubHostBuilder.cs` (persist `hub-identity.json` + encrypted `outlet-ca.pfx.enc` under `PINNACLE_HUB_DATA_DIR`)
+  - `deploy/docker/docker-compose.yml` (`pinnacle_outlet_data:/app/data` volume + `PINNACLE_HUB_DATA_DIR=/app/data/hub-pki`)
+  - `tests/security/Pinnacle.SecurityTests/PersistentCaAndDeviceTrustTests.cs`
+- **Changes Implemented:** Persisted outlet identity and DPAPI/key-sealed ECDSA P-256 CA material across restarts, added password-protected encrypted CA backup/restore, key-protector re-wrapping, zero-downtime CA rollover with previous CA cert trust, and certificate expiration enforcement.
+- **Tests Added:** `PersistentCaAndDeviceTrustTests.Section6_CaAndDeviceTrust_SurviveMultipleRestarts_EnforceRevocationExpirationUnknownCa_And_SupportBackupRotationRenewal`.
+- **Build Result:** `dotnet test Pinnacle.sln` passed `108/108` (`SecurityTests: 65/65`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** Operator must supply strong password (>= 12 chars) for offline CA backup exports (`PCA1`) stored safely off-host.
 
 ### ISSUE-P1-02 — In-Memory Device Trust Registry Lost on Restart
 - **Severity:** High (P1)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** `DeviceTrustRegistry` in `OutletCertificateAuthority.cs` stores paired devices and revocations in an in-memory `ConcurrentDictionary` with no durable backing store, losing pairing and revocation state on restart.
+- **Status:** `TESTED`
+- **Root Cause:** `DeviceTrustRegistry` stored paired device records and revocation state in an in-memory `ConcurrentDictionary` with no durable backing store, losing device trust and revocations on restart.
+- **Affected Files:**
+  - `src/shared/Pinnacle.Security/Certificates/OutletCertificateAuthority.cs` (`DeviceTrustRegistry.OpenPersistent` atomic encrypted JSON store protected via `IKeyProtector`, revoked certificate thumbprint blocklist, `TryRenewDeviceCertificate`, `ExpiresAtUtc`)
+  - `src/shared/Pinnacle.Security/Certificates/OutletPairingManager.cs` (`RenewPairedDevice`, persistent expiration tracking)
+  - `src/local-hub/Pinnacle.OutletService/Program.cs`, `OutletHubHostBuilder.cs` (durable `device-trust.enc` store, owner device inventory `/hub/v1/owner/devices`, certificate renewal `/hub/v1/device/renew`, revocation persistence)
+  - `tests/security/Pinnacle.SecurityTests/PersistentCaAndDeviceTrustTests.cs`
+- **Changes Implemented:** Replaced transient RAM-only trust store with crash-safe atomic sealed persistence (`device-trust.enc`) preserving paired devices, revocations, thumbprint blacklists, and certificate renewals across multiple host restarts.
+- **Tests Added:** Covered end-to-end over live Kestrel HTTPS + mTLS across two full host restarts in `PersistentCaAndDeviceTrustTests` (paired device remains trusted after Restart #1, renewed cert succeeds while old cert is rejected immediately, expired & unknown CA certs rejected, revoked device remains blocked after Restart #2).
+- **Build Result:** `dotnet test Pinnacle.sln` passed `108/108`; `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** None for local store PKI persistence; cloud-side `device_certificates_meta` sync continues via Control Plane when online.
 
 ### ISSUE-P1-03 — Multi-Tenant Database RLS, Constraints & Least-Privilege Verification
 - **Severity:** High (P1)

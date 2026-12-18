@@ -91,3 +91,79 @@ public sealed class AesGcmKeyProtector : IKeyProtector
         return plaintext;
     }
 }
+
+/// <summary>
+/// Platform-appropriate persistent master key protector factory:
+/// Windows uses DPAPI (CurrentUser); Linux/Docker uses a persistent 256-bit key file with 0600 permissions or explicit secret mount.
+/// </summary>
+public static class PersistentKeyProtectorFactory
+{
+    public static IKeyProtector CreateForStore(
+        string storeDirectory,
+        byte[]? explicitMasterKey32 = null,
+        bool preferDpapiOnWindows = true)
+    {
+        if (explicitMasterKey32 is { Length: >= 32 })
+        {
+            return new AesGcmKeyProtector(explicitMasterKey32[..32]);
+        }
+
+        if (preferDpapiOnWindows && OperatingSystem.IsWindows())
+        {
+            return new DpapiKeyProtector();
+        }
+
+        var envKeyB64 = Environment.GetEnvironmentVariable("PINNACLE_CA_MASTER_KEY_B64");
+        if (!string.IsNullOrWhiteSpace(envKeyB64))
+        {
+            var raw = Convert.FromBase64String(envKeyB64.Trim());
+            if (raw.Length < 32)
+            {
+                throw new CryptographicException("PINNACLE_CA_MASTER_KEY_B64 must decode to at least 32 bytes.");
+            }
+            return new AesGcmKeyProtector(raw[..32]);
+        }
+
+        var keyFilePath = Environment.GetEnvironmentVariable("PINNACLE_CA_MASTER_KEY_FILE");
+        if (string.IsNullOrWhiteSpace(keyFilePath))
+        {
+            if (string.IsNullOrWhiteSpace(storeDirectory))
+            {
+                throw new ArgumentException("Persistent key storeDirectory is required when using file-backed master keys.", nameof(storeDirectory));
+            }
+            Directory.CreateDirectory(storeDirectory);
+            keyFilePath = Path.Combine(storeDirectory, "ca-master.key");
+        }
+        else
+        {
+            var parent = Path.GetDirectoryName(keyFilePath);
+            if (!string.IsNullOrWhiteSpace(parent))
+            {
+                Directory.CreateDirectory(parent);
+            }
+        }
+
+        byte[] masterKey;
+        if (File.Exists(keyFilePath))
+        {
+            masterKey = File.ReadAllBytes(keyFilePath);
+            if (masterKey.Length != 32)
+            {
+                throw new CryptographicException($"Corrupt CA master key length ({masterKey.Length}) at {keyFilePath}.");
+            }
+        }
+        else
+        {
+            masterKey = RandomNumberGenerator.GetBytes(32);
+            var tmp = $"{keyFilePath}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllBytes(tmp, masterKey);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+            File.Move(tmp, keyFilePath, overwrite: true);
+        }
+
+        return new AesGcmKeyProtector(masterKey);
+    }
+}

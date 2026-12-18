@@ -15,6 +15,7 @@
 
 using System.Net;
 using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
@@ -150,8 +151,41 @@ public static class OutletHubHostBuilder
                 deviceId = claims.DeviceId,
                 tenantId = claims.TenantId,
                 outletId = claims.OutletId,
-                role = claims.Role.ToString()
+                role = claims.Role.ToString(),
+                caThumbprint = ca.CaSha256Thumbprint
             });
+        });
+
+        app.MapGet("/hub/v1/owner/devices", (HttpContext ctx, DeviceTrustRegistry reg) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            if (claims.Role != StaffRole.Owner)
+            {
+                return Results.Json(new { error = "OWNER_ROLE_REQUIRED" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return Results.Ok(reg.ListDevices());
+        });
+
+        app.MapPost("/hub/v1/device/renew", (HttpContext ctx, OutletCertificateAuthority authority, DeviceTrustRegistry reg) =>
+        {
+            var claims = (DeviceCertificateClaims)ctx.Items["DeviceClaims"]!;
+            if (!reg.IsCertificateActive(claims.ThumbprintSha256))
+            {
+                return Results.Json(new { error = "DEVICE_REVOKED_OR_INACTIVE" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            using var renewed = authority.IssueDeviceClientCertificate(claims.DeviceId, claims.Role);
+            var newThumb = renewed.GetCertHashString(HashAlgorithmName.SHA256);
+            var newExp = new DateTimeOffset(renewed.NotAfter.ToUniversalTime(), TimeSpan.Zero);
+            if (!reg.TryRenewDeviceCertificate(claims.DeviceId, newThumb, newExp))
+            {
+                return Results.Json(new { error = "DEVICE_RENEWAL_DENIED" }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            var exportPin = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            var pfxB64 = Convert.ToBase64String(renewed.Export(X509ContentType.Pfx, exportPin));
+            return Results.Ok(new { deviceId = claims.DeviceId, thumbprintSha256 = newThumb, expiresAtUtc = newExp, pfxBase64 = pfxB64, pfxPin = exportPin });
         });
 
         app.MapPost("/hub/v1/owner/devices/{deviceId:guid}/revoke", (Guid deviceId, HttpContext ctx, DeviceTrustRegistry reg) =>

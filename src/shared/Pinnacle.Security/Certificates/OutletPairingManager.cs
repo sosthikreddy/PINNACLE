@@ -99,8 +99,33 @@ public sealed class OutletPairingManager
             thumbprint,
             nowUtc,
             IsRevoked: false,
-            RevokedAtUtc: null));
+            RevokedAtUtc: null,
+            ExpiresAtUtc: new DateTimeOffset(cert.NotAfter.ToUniversalTime(), TimeSpan.Zero)));
 
         return new PairingCompletionResult(true, null, deviceId, cert);
+    }
+
+    public PairingCompletionResult RenewPairedDevice(DeviceCertificateClaims currentClaims, TimeSpan? validity = null)
+    {
+        if (currentClaims.TenantId != _ca.TenantId || currentClaims.OutletId != _ca.OutletId)
+        {
+            return new PairingCompletionResult(false, "OUTLET_IDENTITY_MISMATCH", null, null);
+        }
+
+        if (!_registry.IsCertificateActive(currentClaims.ThumbprintSha256))
+        {
+            return new PairingCompletionResult(false, "DEVICE_REVOKED_OR_INACTIVE", null, null);
+        }
+
+        var renewed = _ca.IssueDeviceClientCertificate(currentClaims.DeviceId, currentClaims.Role, validity);
+        var newThumb = renewed.GetCertHashString(HashAlgorithmName.SHA256);
+        var newExp = new DateTimeOffset(renewed.NotAfter.ToUniversalTime(), TimeSpan.Zero);
+        if (!_registry.TryRenewDeviceCertificate(currentClaims.DeviceId, newThumb, newExp))
+        {
+            renewed.Dispose();
+            return new PairingCompletionResult(false, "DEVICE_REVOKED_OR_UNKNOWN", null, null);
+        }
+
+        return new PairingCompletionResult(true, null, currentClaims.DeviceId, renewed);
     }
 }
