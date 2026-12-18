@@ -7,6 +7,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
+    [switch]$Wait,
     [string]$RuntimeRoot = ""
 )
 
@@ -22,7 +23,7 @@ $nodeExe = if (Get-Command node -ErrorAction SilentlyContinue) { "node" } else {
 $psqlExe = if (Get-Command psql -ErrorAction SilentlyContinue) { "psql" } else { "C:\Program Files\PostgreSQL\16\bin\psql.exe" }
 
 if (-not (Test-Path $psqlExe)) {
-    throw "PostgreSQL 16 psql.exe not found at $psqlExe. Please install PostgreSQL 16 first."
+    throw "PostgreSQL 16 psql.exe not found at $psqlExe."
 }
 
 # Load persisted User environment variables if current session lacks them
@@ -42,38 +43,56 @@ if ([string]::IsNullOrWhiteSpace($pgAdminConn) -or [string]::IsNullOrWhiteSpace(
     throw "PINNACLE_PG_ADMIN_CONN and PINNACLE_PG_APP_CONN are not set. Run './scripts/setup-postgres.ps1' first."
 }
 
-# Normalize Control Plane connections to pinnacle_control (instead of test DB) while preserving credentials
-$adminBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
-$adminBuilder.ConnectionString = $pgAdminConn
-$adminBuilder["Database"] = "pinnacle_control"
-$cpAdminConn = $adminBuilder.ConnectionString
+function Parse-PgConn([string]$connStr) {
+    $map = @{}
+    foreach ($part in ($connStr -split ';')) {
+        if ([string]::IsNullOrWhiteSpace($part)) { continue }
+        $idx = $part.IndexOf('=')
+        if ($idx -gt 0) {
+            $k = $part.Substring(0, $idx).Trim().ToLowerInvariant()
+            $v = $part.Substring($idx + 1).Trim()
+            $map[$k] = $v
+        }
+    }
+    return $map
+}
 
-$appBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
-$appBuilder.ConnectionString = $pgAppConn
-$appBuilder["Database"] = "pinnacle_control"
-$cpAppConn = $appBuilder.ConnectionString
+function Build-PgConn([hashtable]$map, [string]$dbName) {
+    $copy = @{}
+    foreach ($k in $map.Keys) { $copy[$k] = $map[$k] }
+    $copy["database"] = $dbName
+    $hostVal = if ($copy.ContainsKey("host")) { $copy["host"] } else { "localhost" }
+    $portVal = if ($copy.ContainsKey("port")) { $copy["port"] } else { "5432" }
+    $userVal = if ($copy.ContainsKey("username")) { $copy["username"] } elseif ($copy.ContainsKey("user id")) { $copy["user id"] } else { "postgres" }
+    $passVal = if ($copy.ContainsKey("password")) { $copy["password"] } else { "" }
+    return "Host=$hostVal;Port=$portVal;Database=$dbName;Username=$userVal;Password=$passVal"
+}
 
-# Ensure pinnacle_outlet DB exists for LocalQrHost / OutletService Phase 1-3 + Vertical POS features
-$pgUser = [string]$adminBuilder["Username"]
-$pgPass = [string]$adminBuilder["Password"]
-$pgHost = if ($adminBuilder.ContainsKey("Host")) { [string]$adminBuilder["Host"] } else { "localhost" }
-$pgPort = if ($adminBuilder.ContainsKey("Port")) { [string]$adminBuilder["Port"] } else { "5432" }
+$adminParts = Parse-PgConn $pgAdminConn
+$appParts = Parse-PgConn $pgAppConn
+$cpAdminConn = Build-PgConn $adminParts "pinnacle_control"
+$cpAppConn = Build-PgConn $appParts "pinnacle_control"
+$outletPgConn = Build-PgConn $adminParts "pinnacle_outlet"
 
+$pgHost = if ($adminParts.ContainsKey("host") -and -not [string]::IsNullOrWhiteSpace($adminParts["host"])) { $adminParts["host"] } else { "localhost" }
+$pgPort = if ($adminParts.ContainsKey("port") -and -not [string]::IsNullOrWhiteSpace($adminParts["port"])) { $adminParts["port"] } else { "5432" }
+$pgUser = if ($adminParts.ContainsKey("username") -and -not [string]::IsNullOrWhiteSpace($adminParts["username"])) { $adminParts["username"] } else { "postgres" }
+$pgPass = if ($adminParts.ContainsKey("password")) { $adminParts["password"] } else { "" }
+
+# Ensure pinnacle_outlet DB exists for LocalQrHost / OutletService
 $env:PGPASSWORD = $pgPass
 try {
-    $existsOutlet = & $psqlExe -h $pgHost -p $pgPort -U $pgUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'pinnacle_outlet'"
-    if ($existsOutlet -ne "1") {
+    $existsOutlet = & $psqlExe -h $pgHost -p $pgPort -U $pgUser -d postgres -t -A -c "SELECT 1 FROM pg_database WHERE datname = 'pinnacle_outlet'"
+    if ($LASTEXITCODE -ne 0) { throw "Failed checking PostgreSQL database pinnacle_outlet." }
+    if (($existsOutlet -join "").Trim() -ne "1") {
         & $psqlExe -h $pgHost -p $pgPort -U $pgUser -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE pinnacle_outlet;" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed creating PostgreSQL database pinnacle_outlet." }
+        Write-Host "Created PostgreSQL database 'pinnacle_outlet'." -ForegroundColor Cyan
     }
 }
 finally {
     $env:PGPASSWORD = $null
 }
-
-$outletBuilder = New-Object System.Data.Common.DbConnectionStringBuilder
-$outletBuilder.ConnectionString = $pgAdminConn
-$outletBuilder["Database"] = "pinnacle_outlet"
-$outletPgConn = $outletBuilder.ConnectionString
 
 # Stop any prior live PINNACLE processes
 $stopScript = Join-Path $PSScriptRoot "stop-pinnacle-live.ps1"
@@ -163,27 +182,16 @@ Remove-Item -Recurse -Force $zipStage
 # Persist Control Plane EC-256 JWT PEM + Ed25519 licensing keypair across restarts
 $jwtPemPath = Join-Path $keysDir "controlplane-jwt-ec256.pem"
 if (-not (Test-Path $jwtPemPath)) {
-    $ec = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve]::CreateFromFriendlyName("nistP256"))
-    try {
-        $pem = $ec.ExportECPrivateKeyPem()
-        [System.IO.File]::WriteAllText($jwtPemPath, $pem, [System.Text.Encoding]::ASCII)
-    } finally {
-        $ec.Dispose()
-    }
+    $pemOut = & $nodeExe -e "const c=require('node:crypto'); const ec=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'}); process.stdout.write(ec.privateKey.export({type:'sec1',format:'pem'}));"
+    if ($LASTEXITCODE -ne 0) { throw "Failed generating EC-256 JWT PEM." }
+    [System.IO.File]::WriteAllText($jwtPemPath, ($pemOut -join "`n"), [System.Text.Encoding]::ASCII)
 }
 
 $edKeysFile = Join-Path $keysDir "ed25519-license.json"
 if (-not (Test-Path $edKeysFile)) {
-    $secDll = Join-Path $cpBin "Pinnacle.Security.dll"
-    $bcDll = Join-Path $cpBin "BouncyCastle.Cryptography.dll"
-    Add-Type -Path $bcDll
-    Add-Type -Path (Join-Path $cpBin "Pinnacle.Domain.dll")
-    Add-Type -Path $secDll
-    $kp = [Pinnacle.Security.Licensing.Ed25519LicenseAuthority]::GenerateKeyPair()
-    @{
-        priv = [Convert]::ToBase64String($kp.PrivateKey32)
-        pub  = [Convert]::ToBase64String($kp.PublicKey32)
-    } | ConvertTo-Json | Set-Content -Path $edKeysFile -Encoding UTF8
+    $edJson = & $nodeExe -e "const c=require('node:crypto'); const ed=c.generateKeyPairSync('ed25519'); const priv=ed.privateKey.export({type:'pkcs8',format:'der'}).subarray(-32); const pub=ed.publicKey.export({type:'spki',format:'der'}).subarray(-32); process.stdout.write(JSON.stringify({priv:priv.toString('base64'),pub:pub.toString('base64')}));"
+    if ($LASTEXITCODE -ne 0) { throw "Failed generating Ed25519 license keypair." }
+    [System.IO.File]::WriteAllText($edKeysFile, $edJson, [System.Text.Encoding]::UTF8)
 }
 $edKeys = Get-Content -Path $edKeysFile -Raw | ConvertFrom-Json
 
@@ -308,3 +316,25 @@ Write-Host "  Local Hub mTLS gRPC Endpoint:     https://localhost:5443" -Foregro
 Write-Host "  Edge Relay Service:               http://localhost:5090" -ForegroundColor Cyan
 Write-Host "  Logs & Runtime State:             $RuntimeRoot" -ForegroundColor DarkGray
 Write-Host "  Stop all services:                powershell -ExecutionPolicy Bypass -File ./scripts/stop-pinnacle-live.ps1" -ForegroundColor DarkGray
+
+if ($Wait) {
+    Write-Host "Running in foreground supervisor mode (-Wait). Press Ctrl+C or run stop-pinnacle-live.ps1 to stop." -ForegroundColor DarkGray
+    try {
+        while ($true) {
+            Start-Sleep -Seconds 2
+            $alive = $false
+            foreach ($entry in $pids) {
+                if (Get-Process -Id ([int]$entry.pid) -ErrorAction SilentlyContinue) {
+                    $alive = $true
+                    break
+                }
+            }
+            if (-not $alive) { break }
+        }
+    }
+    finally {
+        foreach ($entry in $pids) {
+            Stop-Process -Id ([int]$entry.pid) -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
