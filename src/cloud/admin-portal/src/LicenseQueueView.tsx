@@ -13,261 +13,145 @@
  * criminal law.
  */
 
-import { useState } from "react";
-import type { AdminLicenseRequestItem, PlatformSettingsSpec, PosProfileDefinition } from "./types";
+import { useMemo, useState } from "react";
+import { LicenseRequestCard, type RequestAction } from "./LicenseRequestCard";
+import { errorMessage, readJson, type AdminFetch, type Notify } from "./api";
+import { EmptyState, PageHeader, SearchField } from "./ui";
+import type { AdminLicenseRequestItem, PosProfileDefinition } from "./types";
 
 interface Props {
-  adminToken: string;
-  settings: PlatformSettingsSpec;
+  adminFetch: AdminFetch;
   requests: AdminLicenseRequestItem[];
   posProfiles: PosProfileDefinition[];
+  approvalMode: "MANUAL" | "AUTO";
+  onOpenPolicy: () => void;
+  notify: Notify;
   onRefresh: () => Promise<void>;
 }
 
-export function LicenseQueueView({ adminToken, settings, requests, posProfiles, onRefresh }: Props) {
-  const [filterStatus, setFilterStatus] = useState<string>("ALL");
-  const [localSettings, setLocalSettings] = useState<PlatformSettingsSpec>(settings);
-  const [rejectDraft, setRejectDraft] = useState<Record<string, string>>({});
-  const [overridePos, setOverridePos] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
+const FILTERS: Array<{ id: string; label: string }> = [
+  { id: "PENDING_APPROVAL", label: "Pending" },
+  { id: "APPROVED_AWAITING_ACTIVATION", label: "Awaiting activation" },
+  { id: "ACTIVE", label: "Active" },
+  { id: "SUSPENDED", label: "Suspended" },
+  { id: "REJECTED", label: "Rejected" },
+  { id: "ALL", label: "All" }
+];
 
-  const headers = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${adminToken}`
-  };
+export function LicenseQueueView({ adminFetch, requests, posProfiles, approvalMode, onOpenPolicy, notify, onRefresh }: Props) {
+  const [filterStatus, setFilterStatus] = useState("PENDING_APPROVAL");
+  const [query, setQuery] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  async function saveApprovalSettings(next: PlatformSettingsSpec) {
-    setErr("");
-    setMsg("");
-    try {
-      const resp = await fetch("/api/v1/admin/settings", {
-        method: "PUT",
-        headers,
-        body: JSON.stringify(next)
-      });
-      if (!resp.ok) throw new Error("Failed updating approval settings.");
-      setLocalSettings(next);
-      setMsg(`Approval Mode updated to ${next.approvalMode}.`);
-      await onRefresh();
-    } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : String(ex));
-    }
-  }
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { ALL: requests.length };
+    for (const r of requests) c[r.status] = (c[r.status] ?? 0) + 1;
+    return c;
+  }, [requests]);
 
-  async function handleAction(requestId: string, action: "approve" | "reject" | "suspend" | "restore") {
-    setErr("");
-    setMsg("");
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return requests
+      .filter((r) => filterStatus === "ALL" || r.status === filterStatus)
+      .filter(
+        (r) =>
+          !q ||
+          [r.brandName, r.outletName, r.ownerFullName, r.ownerEmail, r.requestId, r.licenseKey ?? ""].some((v) =>
+            v.toLowerCase().includes(q)
+          )
+      )
+      .sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc));
+  }, [requests, filterStatus, query]);
+
+  async function handleAction(requestId: string, action: RequestAction, payload: { posProfile?: string; reason?: string }) {
+    setBusyId(requestId);
     try {
       let body: unknown = {};
       if (action === "approve") {
-        body = { overridePosProfile: overridePos[requestId] || null, reviewNotes: "Approved via Isolated Ops Console" };
+        body = { overridePosProfile: payload.posProfile || null, reviewNotes: "Approved via Isolated Ops Console" };
       } else if (action === "reject") {
-        const reason = (rejectDraft[requestId] || "").trim();
+        const reason = (payload.reason ?? "").trim();
         if (!reason) throw new Error("Enter a rejection reason before rejecting.");
         body = { reason };
       } else if (action === "suspend") {
-        body = { reason: "Suspended by Platform SUPER_ADMIN" };
+        body = { reason: payload.reason?.trim() || "Suspended by Platform SUPER_ADMIN" };
       }
 
-      const resp = await fetch(`/api/v1/admin/license-requests/${requestId}/${action}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body)
-      });
-      const json = (await resp.json()) as { status?: string; licenseKey?: string; error?: string };
+      const resp = await adminFetch(`/api/v1/admin/license-requests/${requestId}/${action}`, { method: "POST", body });
+      const json = await readJson<{ status?: string; licenseKey?: string; error?: string }>(resp);
       if (!resp.ok) throw new Error(json.error || `Action '${action}' failed.`);
-      setMsg(
+      notify(
+        "ok",
         action === "approve"
-          ? `Approved! License Key generated: ${json.licenseKey}`
-          : `Request updated to status ${json.status}.`
+          ? `Approved. License key issued: ${json.licenseKey ?? "—"}`
+          : `Request moved to ${(json.status ?? action).replaceAll("_", " ").toLowerCase()}.`
       );
       await onRefresh();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : String(ex));
+      notify("danger", errorMessage(ex));
+    } finally {
+      setBusyId(null);
     }
   }
 
-  const visibleRequests = requests.filter((r) => filterStatus === "ALL" || r.status === filterStatus);
-  const pendingCount = requests.filter((r) => r.status === "PENDING_APPROVAL").length;
-  const activeCount = requests.filter((r) => r.status === "ACTIVE").length;
-
   return (
-    <div style={{ display: "grid", gap: 18 }}>
-      {msg && <div className="alert ok">{msg}</div>}
-      {err && <div className="alert error">{err}</div>}
+    <div className="view">
+      <PageHeader
+        eyebrow="Onboarding pipeline"
+        title="License approvals"
+        description={
+          <>
+            {approvalMode === "AUTO"
+              ? "Automated approval is on — eligible requests are approved without review."
+              : "Manual review is on — every request waits for an operator decision."}{" "}
+            <button type="button" className="link-btn" onClick={onOpenPolicy}>
+              Change policy
+            </button>
+          </>
+        }
+      />
 
-      <div className="glass-card glass-card-strong">
-        <div className="split-header">
-          <div>
-            <span className="eyebrow">Stage 5 — Approval Engine Control</span>
-            <h2 className="section-title">Manual vs Automated Approval &amp; Security Policy</h2>
-          </div>
-          <div className="nav-pills">
+      <div className="toolbar">
+        <div className="segmented" role="tablist" aria-label="Filter by status">
+          {FILTERS.map((f) => (
             <button
+              key={f.id}
               type="button"
-              className={`nav-pill ${localSettings.approvalMode === "MANUAL" ? "active" : ""}`}
-              onClick={() => void saveApprovalSettings({ ...localSettings, approvalMode: "MANUAL" })}
+              role="tab"
+              aria-selected={filterStatus === f.id}
+              className={`seg ${filterStatus === f.id ? "is-active" : ""}`}
+              onClick={() => setFilterStatus(f.id)}
             >
-              Manual Verification Mode
+              {f.label}
+              <span className="seg-count">{counts[f.id] ?? 0}</span>
             </button>
-            <button
-              type="button"
-              className={`nav-pill ${localSettings.approvalMode === "AUTO" ? "active" : ""}`}
-              onClick={() => void saveApprovalSettings({ ...localSettings, approvalMode: "AUTO" })}
-            >
-              Automated Approval Mode
-            </button>
-          </div>
+          ))}
         </div>
-
-        <div className="grid-3" style={{ marginTop: 14 }}>
-          <label className="glass-card" style={{ padding: 12, display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={localSettings.autoApprovePaid}
-              onChange={(e) => void saveApprovalSettings({ ...localSettings, autoApprovePaid: e.target.checked })}
-            />
-            <span style={{ fontSize: 13 }}>Auto-approve Verified Paid Requests (in AUTO mode)</span>
-          </label>
-          <label className="glass-card" style={{ padding: 12, display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={localSettings.autoApproveTrial}
-              onChange={(e) => void saveApprovalSettings({ ...localSettings, autoApproveTrial: e.target.checked })}
-            />
-            <span style={{ fontSize: 13 }}>Auto-approve Free Trials (in AUTO mode)</span>
-          </label>
-          <div className="glass-card" style={{ padding: 12, display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 13 }}>Trial Days:</span>
-            <input
-              type="number"
-              min={1}
-              max={90}
-              value={localSettings.defaultTrialDays}
-              onChange={(e) => setLocalSettings((p) => ({ ...p, defaultTrialDays: Number(e.target.value) || 14 }))}
-              style={{ width: 70 }}
-            />
-            <button type="button" className="btn btn-secondary" onClick={() => void saveApprovalSettings(localSettings)}>
-              Save
-            </button>
-          </div>
-        </div>
+        <SearchField value={query} onChange={setQuery} label="Search requests" placeholder="Search brand, owner, key…" />
       </div>
 
-      <div className="glass-card">
-        <div className="split-header" style={{ marginBottom: 12 }}>
-          <div>
-            <span className="eyebrow">Incoming Client Onboarding Pipeline</span>
-            <h2 className="section-title">License Requests ({pendingCount} awaiting review • {activeCount} active)</h2>
-          </div>
-          <div className="nav-pills">
-            {["ALL", "PENDING_APPROVAL", "APPROVED_AWAITING_ACTIVATION", "ACTIVE", "REJECTED", "SUSPENDED"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`nav-pill ${filterStatus === st ? "active" : ""}`}
-                onClick={() => setFilterStatus(st)}
-              >
-                {st.replaceAll("_", " ")}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {visibleRequests.length === 0 ? (
-          <p className="subtitle">No license requests in this filter.</p>
-        ) : (
-          <div style={{ display: "grid", gap: 14 }}>
-            {visibleRequests.map((req) => (
-              <div key={req.requestId} className="glass-card" style={{ padding: 16 }}>
-                <div className="split-header">
-                  <div>
-                    <div className="badge-row" style={{ marginBottom: 6 }}>
-                      <span className={`pill ${req.status === "ACTIVE" ? "ok" : req.status === "PENDING_APPROVAL" ? "warn" : req.status === "REJECTED" || req.status === "SUSPENDED" ? "error" : "accent"}`}>
-                        {req.status}
-                      </span>
-                      <span className="pill muted">{req.planType}</span>
-                      <span className="pill muted">{req.paymentStatus} {req.paymentGateway ? `(${req.paymentGateway})` : ""}</span>
-                      {req.refundStatus !== "NONE" && <span className="pill warn">{req.refundStatus}</span>}
-                    </div>
-                    <h3 style={{ margin: 0 }}>{req.brandName} — {req.outletName}</h3>
-                    <div className="subtitle" style={{ fontSize: 13 }}>
-                      Owner: <strong>{req.ownerFullName}</strong> ({req.ownerEmail} • {req.ownerPhone})
-                    </div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div><strong>POS: {req.posProfile}</strong></div>
-                    {req.licenseKey && (
-                      <div style={{ fontFamily: "ui-monospace, monospace", fontSize: 13, fontWeight: 700, marginTop: 4 }}>
-                        {req.licenseKey}
-                      </div>
-                    )}
-                    {req.boundDeviceName && (
-                      <div className="subtitle" style={{ fontSize: 12 }}>PC Bound: {req.boundDeviceName}</div>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
-                  {req.requestedModules.map((m) => (
-                    <span key={m} className="pill muted" style={{ fontSize: 11 }}>{m}</span>
-                  ))}
-                </div>
-
-                {req.requirementsNotes && (
-                  <p className="subtitle" style={{ fontSize: 12.5, margin: "4px 0 10px" }}>Notes: {req.requirementsNotes}</p>
-                )}
-                {req.rejectionReason && (
-                  <p style={{ color: "var(--danger)", fontSize: 12.5, margin: "4px 0 10px" }}>Rejection/Suspend Reason: {req.rejectionReason}</p>
-                )}
-
-                {req.status === "PENDING_APPROVAL" && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginTop: 8 }}>
-                    <select
-                      value={overridePos[req.requestId] ?? req.posProfile}
-                      onChange={(e) => setOverridePos((p) => ({ ...p, [req.requestId]: e.target.value }))}
-                      style={{ maxWidth: 240 }}
-                    >
-                      {posProfiles.map((p) => (
-                        <option key={p.id} value={p.id}>{p.displayName}</option>
-                      ))}
-                    </select>
-                    <button type="button" className="btn btn-primary" onClick={() => void handleAction(req.requestId, "approve")}>
-                      Approve &amp; Issue License Key
-                    </button>
-                    <input
-                      placeholder="Rejection reason..."
-                      value={rejectDraft[req.requestId] ?? ""}
-                      onChange={(e) => setRejectDraft((p) => ({ ...p, [req.requestId]: e.target.value }))}
-                      style={{ maxWidth: 220 }}
-                    />
-                    <button type="button" className="btn btn-danger" onClick={() => void handleAction(req.requestId, "reject")}>
-                      Reject
-                    </button>
-                  </div>
-                )}
-
-                {(req.status === "APPROVED_AWAITING_ACTIVATION" || req.status === "ACTIVE") && (
-                  <div className="btn-row" style={{ marginTop: 8 }}>
-                    <button type="button" className="btn btn-danger" onClick={() => void handleAction(req.requestId, "suspend")}>
-                      Suspend / Revoke License (Kill-Switch)
-                    </button>
-                  </div>
-                )}
-
-                {req.status === "SUSPENDED" && (
-                  <div className="btn-row" style={{ marginTop: 8 }}>
-                    <button type="button" className="btn btn-primary" onClick={() => void handleAction(req.requestId, "restore")}>
-                      Restore License Access
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {visible.length === 0 ? (
+        <EmptyState title={query ? "No matching requests" : "Nothing here"}>
+          {query
+            ? "Try a different brand, owner email, or license key."
+            : filterStatus === "PENDING_APPROVAL"
+              ? "The review queue is clear. New onboarding requests will appear here."
+              : "No license requests in this status."}
+        </EmptyState>
+      ) : (
+        <ul className="req-list">
+          {visible.map((req) => (
+            <li key={req.requestId}>
+              <LicenseRequestCard
+                request={req}
+                posProfiles={posProfiles}
+                busy={busyId === req.requestId}
+                onAction={(action, payload) => void handleAction(req.requestId, action, payload)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -13,10 +13,15 @@
  * criminal law.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, X } from "lucide-react";
 import { AdminAuthGate } from "./AdminAuthGate";
 import { LicenseQueueView } from "./LicenseQueueView";
-import { ReleasesAndTenantsView } from "./ReleasesAndTenantsView";
+import { PolicyView } from "./PolicyView";
+import { ReleasesView } from "./ReleasesView";
+import { Sidebar, type OpsTab } from "./Sidebar";
+import { TenantsView } from "./TenantsView";
+import { createAdminFetch, readJson, type Notify } from "./api";
 import type {
   AdminLicenseRequestItem,
   BusinessProfilePresetDefinition,
@@ -27,26 +32,36 @@ import type {
   ThemeMode
 } from "./types";
 
-type OpsTab = "queue" | "releases";
 const THEME_KEY = "pinnacle_ops_theme_mode";
+
+const DEFAULT_SETTINGS: PlatformSettingsSpec = {
+  approvalMode: "MANUAL",
+  autoApprovePaid: true,
+  autoApproveTrial: true,
+  defaultTrialDays: 14,
+  sessionTimeoutMinutes: 20,
+  adminIpAllowlist: []
+};
+
+interface Toast {
+  id: number;
+  tone: "ok" | "danger";
+  text: string;
+}
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() =>
     localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"
   );
-  const [adminToken, setAdminToken] = useState<string>("");
-  const [adminUser, setAdminUser] = useState<string>("");
-  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState<number>(20);
+  const [adminToken, setAdminToken] = useState("");
+  const [adminUser, setAdminUser] = useState("");
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(20);
   const [tab, setTab] = useState<OpsTab>("queue");
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
 
-  const [settings, setSettings] = useState<PlatformSettingsSpec>({
-    approvalMode: "MANUAL",
-    autoApprovePaid: true,
-    autoApproveTrial: true,
-    defaultTrialDays: 14,
-    sessionTimeoutMinutes: 20,
-    adminIpAllowlist: []
-  });
+  const [settings, setSettings] = useState<PlatformSettingsSpec>(DEFAULT_SETTINGS);
   const [requests, setRequests] = useState<AdminLicenseRequestItem[]>([]);
   const [releases, setReleases] = useState<SoftwareReleaseCatalogItem[]>([]);
   const [tenants, setTenants] = useState<TenantMetadata[]>([]);
@@ -58,114 +73,160 @@ export function App() {
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
+  const signOut = useCallback(() => {
+    setAdminToken("");
+    setAdminUser("");
+    setRequests([]);
+    setTenants([]);
+    setReleases([]);
+    setSettings(DEFAULT_SETTINGS);
+    setLastSyncedAt(null);
+  }, []);
+
   useEffect(() => {
     if (!adminToken) return;
     const ms = Math.max(5, sessionTimeoutMinutes) * 60 * 1000;
-    const timer = setTimeout(() => {
-      setAdminToken("");
-      setAdminUser("");
-    }, ms);
+    const timer = setTimeout(signOut, ms);
     return () => clearTimeout(timer);
-  }, [adminToken, sessionTimeoutMinutes]);
-
-  async function loadOpsWorkspace(token = adminToken) {
-    if (!token) return;
-    const h = { Authorization: `Bearer ${token}` };
-    const [setR, reqR, relR, tenR, posR, bpR] = await Promise.all([
-      fetch("/api/v1/admin/settings", { headers: h }),
-      fetch("/api/v1/admin/license-requests", { headers: h }),
-      fetch("/api/v1/admin/software-releases", { headers: h }),
-      fetch("/api/v1/admin/tenants", { headers: h }),
-      fetch("/api/v1/catalog/pos-profiles"),
-      fetch("/api/v1/catalog/business-profiles")
-    ]);
-
-    if (setR.status === 401 || reqR.status === 401) {
-      setAdminToken("");
-      return;
-    }
-
-    if (setR.ok) setSettings((await setR.json()) as PlatformSettingsSpec);
-    if (reqR.ok) setRequests((await reqR.json()) as AdminLicenseRequestItem[]);
-    if (relR.ok) setReleases((await relR.json()) as SoftwareReleaseCatalogItem[]);
-    if (tenR.ok) setTenants((await tenR.json()) as TenantMetadata[]);
-    if (posR.ok) setPosProfiles((await posR.json()) as PosProfileDefinition[]);
-    if (bpR.ok) setBusinessProfiles((await bpR.json()) as BusinessProfilePresetDefinition[]);
-  }
+  }, [adminToken, sessionTimeoutMinutes, signOut]);
 
   useEffect(() => {
-    if (adminToken) {
-      void loadOpsWorkspace(adminToken);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.tone === "danger" ? 7000 : 4500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const notify: Notify = useCallback((tone, text) => setToast({ id: Date.now(), tone, text }), []);
+
+  const adminFetch = useMemo(() => createAdminFetch(adminToken, signOut), [adminToken, signOut]);
+
+  const loadOpsWorkspace = useCallback(async () => {
+    if (!adminToken) return;
+    setSyncing(true);
+    try {
+      const [setR, reqR, relR, tenR, posR, bpR] = await Promise.all([
+        adminFetch("/api/v1/admin/settings"),
+        adminFetch("/api/v1/admin/license-requests"),
+        adminFetch("/api/v1/admin/software-releases"),
+        adminFetch("/api/v1/admin/tenants"),
+        fetch("/api/v1/catalog/pos-profiles"),
+        fetch("/api/v1/catalog/business-profiles")
+      ]);
+      if (setR.status === 401 || reqR.status === 401) return;
+      if (setR.ok) setSettings(await readJson<PlatformSettingsSpec>(setR));
+      if (reqR.ok) setRequests(await readJson<AdminLicenseRequestItem[]>(reqR));
+      if (relR.ok) setReleases(await readJson<SoftwareReleaseCatalogItem[]>(relR));
+      if (tenR.ok) setTenants(await readJson<TenantMetadata[]>(tenR));
+      if (posR.ok) setPosProfiles(await readJson<PosProfileDefinition[]>(posR));
+      if (bpR.ok) setBusinessProfiles(await readJson<BusinessProfilePresetDefinition[]>(bpR));
+      setLastSyncedAt(new Date());
+    } catch {
+      notify("danger", "Could not reach the control plane. Check that the API is running.");
+    } finally {
+      setSyncing(false);
     }
-  }, [adminToken]);
+  }, [adminToken, adminFetch, notify]);
+
+  useEffect(() => {
+    void loadOpsWorkspace();
+  }, [loadOpsWorkspace]);
+
+  const toggleTheme = () => setTheme((p) => (p === "light" ? "dark" : "light"));
+
+  if (!adminToken) {
+    return (
+      <AdminAuthGate
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onAuthenticated={(tok, uname, timeoutMin) => {
+          setAdminToken(tok);
+          setAdminUser(uname);
+          setSessionTimeoutMinutes(timeoutMin);
+        }}
+      />
+    );
+  }
+
+  const counts = {
+    pending: requests.filter((r) => r.status === "PENDING_APPROVAL").length,
+    tenants: tenants.length,
+    revoked: tenants.filter((t) => t.licenseStatus === "REVOKED").length,
+    releases: releases.filter((r) => r.isActive).length
+  };
 
   return (
-    <div className="app-shell">
-      <div className="container">
-        <header className="topbar">
-          <div className="brand-lockup">
-            <img src="/pinnacle-wordmark-horizontal.svg" alt="PINNACLE Ops" className="brand-logo" />
-            <span className="pill warn">Isolated Admin Operations</span>
-          </div>
+    <div className="shell">
+      <Sidebar
+        tab={tab}
+        onTab={setTab}
+        counts={counts}
+        adminUser={adminUser}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onSignOut={signOut}
+        approvalMode={settings.approvalMode}
+      />
 
-          {adminToken && (
-            <nav className="nav-pills">
-              <button type="button" className={`nav-pill ${tab === "queue" ? "active" : ""}`} onClick={() => setTab("queue")}>
-                Approvals &amp; Licenses ({requests.filter((r) => r.status === "PENDING_APPROVAL").length})
-              </button>
-              <button type="button" className={`nav-pill ${tab === "releases" ? "active" : ""}`} onClick={() => setTab("releases")}>
-                Releases &amp; Tenants
-              </button>
-            </nav>
+      <main className="main" id="main">
+        <div className="sync-bar">
+          <span className="sync-status">
+            <span className={`sync-dot ${syncing ? "is-syncing" : ""}`} aria-hidden="true" />
+            {syncing
+              ? "Syncing with control plane…"
+              : lastSyncedAt
+                ? `Synced ${lastSyncedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                : "Not synced yet"}
+          </span>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => void loadOpsWorkspace()} disabled={syncing}>
+            <RefreshCw size={14} aria-hidden="true" className={syncing ? "spin" : ""} />
+            Refresh
+          </button>
+        </div>
+
+        <div className="page">
+          {tab === "queue" && (
+            <LicenseQueueView
+              adminFetch={adminFetch}
+              requests={requests}
+              posProfiles={posProfiles}
+              approvalMode={settings.approvalMode}
+              onOpenPolicy={() => setTab("policy")}
+              notify={notify}
+              onRefresh={loadOpsWorkspace}
+            />
           )}
+          {tab === "tenants" && (
+            <TenantsView
+              adminFetch={adminFetch}
+              tenants={tenants}
+              businessProfiles={businessProfiles}
+              notify={notify}
+              onRefresh={loadOpsWorkspace}
+            />
+          )}
+          {tab === "releases" && (
+            <ReleasesView adminFetch={adminFetch} releases={releases} notify={notify} onRefresh={loadOpsWorkspace} />
+          )}
+          {tab === "policy" && (
+            <PolicyView
+              key={settings.updatedAtUtc ?? "initial"}
+              adminFetch={adminFetch}
+              settings={settings}
+              notify={notify}
+              onRefresh={loadOpsWorkspace}
+            />
+          )}
+        </div>
+      </main>
 
-          <div className="toolbar-actions">
-            <button
-              type="button"
-              className="theme-btn"
-              onClick={() => setTheme((p) => (p === "light" ? "dark" : "light"))}
-            >
-              {theme === "light" ? "Dark Mode" : "Light Mode"}
+      <div className="toast-region" role="status" aria-live="polite">
+        {toast && (
+          <div key={toast.id} className={`toast toast-${toast.tone}`}>
+            <p>{toast.text}</p>
+            <button type="button" className="icon-btn" aria-label="Dismiss notification" onClick={() => setToast(null)}>
+              <X size={15} aria-hidden="true" />
             </button>
-            {adminToken && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setAdminToken("");
-                  setAdminUser("");
-                }}
-              >
-                Lock &amp; Sign Out ({adminUser})
-              </button>
-            )}
           </div>
-        </header>
-
-        {!adminToken ? (
-          <AdminAuthGate
-            onAuthenticated={(tok, uname, timeoutMin) => {
-              setAdminToken(tok);
-              setAdminUser(uname);
-              setSessionTimeoutMinutes(timeoutMin);
-            }}
-          />
-        ) : tab === "queue" ? (
-          <LicenseQueueView
-            adminToken={adminToken}
-            settings={settings}
-            requests={requests}
-            posProfiles={posProfiles}
-            onRefresh={() => loadOpsWorkspace(adminToken)}
-          />
-        ) : (
-          <ReleasesAndTenantsView
-            adminToken={adminToken}
-            releases={releases}
-            tenants={tenants}
-            businessProfiles={businessProfiles}
-            onRefresh={() => loadOpsWorkspace(adminToken)}
-          />
         )}
       </div>
     </div>
