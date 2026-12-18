@@ -29,6 +29,7 @@ import type {
   PosProfileDefinition,
   SoftwareReleaseCatalogItem,
   TenantMetadata,
+  TenantUsageReport,
   ThemeMode
 } from "./types";
 
@@ -65,6 +66,7 @@ export function App() {
   const [requests, setRequests] = useState<AdminLicenseRequestItem[]>([]);
   const [releases, setReleases] = useState<SoftwareReleaseCatalogItem[]>([]);
   const [tenants, setTenants] = useState<TenantMetadata[]>([]);
+  const [usage, setUsage] = useState<TenantUsageReport | null>(null);
   const [posProfiles, setPosProfiles] = useState<PosProfileDefinition[]>([]);
   const [businessProfiles, setBusinessProfiles] = useState<BusinessProfilePresetDefinition[]>([]);
 
@@ -78,6 +80,7 @@ export function App() {
     setAdminUser("");
     setRequests([]);
     setTenants([]);
+    setUsage(null);
     setReleases([]);
     setSettings(DEFAULT_SETTINGS);
     setLastSyncedAt(null);
@@ -104,11 +107,12 @@ export function App() {
     if (!adminToken) return;
     setSyncing(true);
     try {
-      const [setR, reqR, relR, tenR, posR, bpR] = await Promise.all([
+      const [setR, reqR, relR, tenR, useR, posR, bpR] = await Promise.all([
         adminFetch("/api/v1/admin/settings"),
         adminFetch("/api/v1/admin/license-requests"),
         adminFetch("/api/v1/admin/software-releases"),
         adminFetch("/api/v1/admin/tenants"),
+        adminFetch("/api/v1/admin/tenant-usage?days=14"),
         fetch("/api/v1/catalog/pos-profiles"),
         fetch("/api/v1/catalog/business-profiles")
       ]);
@@ -117,6 +121,10 @@ export function App() {
       if (reqR.ok) setRequests(await readJson<AdminLicenseRequestItem[]>(reqR));
       if (relR.ok) setReleases(await readJson<SoftwareReleaseCatalogItem[]>(relR));
       if (tenR.ok) setTenants(await readJson<TenantMetadata[]>(tenR));
+      if (useR.ok) {
+        const report = await readJson<TenantUsageReport>(useR);
+        setUsage(Array.isArray(report.daily) && Array.isArray(report.outlets) ? report : null);
+      }
       if (posR.ok) setPosProfiles(await readJson<PosProfileDefinition[]>(posR));
       if (bpR.ok) setBusinessProfiles(await readJson<BusinessProfilePresetDefinition[]>(bpR));
       setLastSyncedAt(new Date());
@@ -199,6 +207,7 @@ export function App() {
             <TenantsView
               adminFetch={adminFetch}
               tenants={tenants}
+              usage={usage}
               businessProfiles={businessProfiles}
               notify={notify}
               onRefresh={loadOpsWorkspace}

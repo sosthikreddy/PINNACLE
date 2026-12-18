@@ -513,6 +513,58 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .ver { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--accent); }
 .tenant-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
+.bars { display: block; width: 100%; height: 100%; overflow: visible; }
+.bar-track { fill: var(--surface-2); }
+.bar { fill: var(--info); opacity: 0.55; }
+.bar.is-today { fill: var(--accent); opacity: 1; }
+.bars g:hover .bar { opacity: 1; }
+
+.usage { gap: 18px; }
+.usage-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; }
+.usage-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.usage-stats { display: flex; gap: 24px; }
+.usage-stats dt { font-size: 12px; font-weight: 600; color: var(--muted); }
+.usage-stats dd { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.usage-of { font-size: 14px; font-weight: 500; color: var(--muted); }
+.usage-body { display: flex; flex-direction: column; gap: 20px; }
+.usage-chart { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.usage-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.usage-plot { position: relative; height: 100px; padding-left: 28px; }
+.usage-axis {
+  position: absolute; left: 0; top: -2px;
+  font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.usage-ticks { display: flex; justify-content: space-between; padding-left: 28px; font-size: 12px; color: var(--muted); }
+.usage-versions { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.usage-versions ul { display: flex; flex-direction: column; gap: 8px; }
+.usage-versions li { display: grid; grid-template-columns: minmax(96px, auto) 1fr 28px; align-items: center; gap: 10px; font-size: 13px; }
+.usage-ver { font-family: "IBM Plex Mono", monospace; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.usage-tag {
+  font-family: inherit; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--ok); background: var(--ok-soft); border-radius: 999px; padding: 1px 6px;
+}
+.usage-meter { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.usage-meter span { display: block; height: 100%; background: var(--info); opacity: 0.55; border-radius: inherit; }
+.usage-versions li.is-latest .usage-meter span { background: var(--ok); opacity: 1; }
+.usage-count { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.usage-empty { font-size: 14px; color: var(--muted); }
+
+.activity {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+}
+.activity-plot { width: 140px; height: 28px; flex-shrink: 0; }
+.bars-sm .bar-track { fill: var(--line); opacity: 0.5; }
+.activity-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--ink-2); }
+.activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.activity-dot.is-online { background: var(--ok); }
+.activity-dot.is-silent { background: var(--danger); }
+
+@media (min-width: 900px) {
+  .usage-body { flex-direction: row; gap: 32px; }
+  .usage-versions { width: 280px; flex-shrink: 0; }
+}
+
 .panel {
   border-top: 1px solid var(--line);
   padding-top: 14px;

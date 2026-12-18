@@ -127,6 +127,26 @@ export interface TenantMetadata {
   ownerUsername?: string | null;
 }
 
+export interface TenantUsageDay {
+  tenantId: string;
+  day: string;
+  heartbeats: number;
+  activeOutlets: number;
+}
+
+export interface TenantUsageOutlet {
+  tenantId: string;
+  outletId: string;
+  appVersion: string;
+  lastSeenUtc: string;
+}
+
+export interface TenantUsageReport {
+  windowDays: number;
+  daily: TenantUsageDay[];
+  outlets: TenantUsageOutlet[];
+}
+
 export interface BootstrapCreatedResponse {
   adminId: string;
   username: string;

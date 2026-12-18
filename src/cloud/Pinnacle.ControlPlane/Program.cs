@@ -794,6 +794,59 @@ app.MapGet("/api/v1/admin/heartbeats", async (TenantDbSessionFactory db, Cancell
     return Results.Ok(items);
 }).RequireAuthorization("PlatformAdmin");
 
+// Aggregated per-tenant heartbeat activity for the Ops Console usage charts (anonymized: no sales data).
+app.MapGet("/api/v1/admin/tenant-usage", async (int? days, TenantDbSessionFactory db, CancellationToken ct) =>
+{
+    var windowDays = Math.Clamp(days ?? 14, 1, 90);
+    await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
+
+    var daily = new List<object>();
+    await using (var cmd = new NpgsqlCommand(
+        @"SELECT tenant_id, (received_at_utc AT TIME ZONE 'UTC')::date AS day, COUNT(*)::int, COUNT(DISTINCT outlet_id)::int
+          FROM public.license_heartbeats
+          WHERE received_at_utc >= NOW() - make_interval(days => @days)
+          GROUP BY tenant_id, day
+          ORDER BY day;",
+        conn))
+    {
+        cmd.Parameters.AddWithValue("days", windowDays);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            daily.Add(new
+            {
+                tenantId = reader.GetGuid(0),
+                day = reader.GetDateTime(1).ToString("yyyy-MM-dd"),
+                heartbeats = reader.GetInt32(2),
+                activeOutlets = reader.GetInt32(3)
+            });
+        }
+    }
+
+    var outlets = new List<object>();
+    await using (var cmd = new NpgsqlCommand(
+        @"SELECT DISTINCT ON (outlet_id) tenant_id, outlet_id, app_version, received_at_utc
+          FROM public.license_heartbeats
+          WHERE received_at_utc >= NOW() - INTERVAL '90 days'
+          ORDER BY outlet_id, received_at_utc DESC;",
+        conn))
+    {
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            outlets.Add(new
+            {
+                tenantId = reader.GetGuid(0),
+                outletId = reader.GetGuid(1),
+                appVersion = reader.GetString(2),
+                lastSeenUtc = reader.GetDateTime(3)
+            });
+        }
+    }
+
+    return Results.Ok(new { windowDays, daily, outlets });
+}).RequireAuthorization("PlatformAdmin");
+
 // Signed OTA Release Artifacts
 app.MapPost("/api/v1/admin/releases", async (
     PublishReleaseRequest req,

@@ -16,13 +16,15 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { TenantFeatureEditor, TenantPresetEditor } from "./TenantEditors";
+import { FleetUsagePanel, TenantActivity, buildUsageIndex } from "./TenantUsage";
 import { errorMessage, type AdminFetch, type Notify } from "./api";
 import { EmptyState, PageHeader, SearchField, StatusBadge, formatDate, humanize } from "./ui";
-import type { BusinessProfilePresetDefinition, TenantMetadata } from "./types";
+import type { BusinessProfilePresetDefinition, TenantMetadata, TenantUsageReport } from "./types";
 
 interface Props {
   adminFetch: AdminFetch;
   tenants: TenantMetadata[];
+  usage: TenantUsageReport | null;
   businessProfiles: BusinessProfilePresetDefinition[];
   notify: Notify;
   onRefresh: () => Promise<void>;
@@ -30,7 +32,8 @@ interface Props {
 
 type Panel = "preset" | "features";
 
-export function TenantsView({ adminFetch, tenants, businessProfiles, notify, onRefresh }: Props) {
+export function TenantsView({ adminFetch, tenants, usage, businessProfiles, notify, onRefresh }: Props) {
+  const usageIndex = useMemo(() => buildUsageIndex(usage), [usage]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<{ id: string; panel: Panel } | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
@@ -73,6 +76,8 @@ export function TenantsView({ adminFetch, tenants, businessProfiles, notify, onR
         title="Tenants"
         description={`${tenants.length} provisioned restaurant ${tenants.length === 1 ? "tenant" : "tenants"}. Config and feature changes re-sign the license bundle.`}
       />
+
+      {tenants.length > 0 && <FleetUsagePanel usage={usageIndex} tenants={tenants} />}
 
       <div className="toolbar">
         <SearchField value={query} onChange={setQuery} label="Search tenants" placeholder="Search brand, legal name, ID…" />
@@ -122,6 +127,8 @@ export function TenantsView({ adminFetch, tenants, businessProfiles, notify, onR
                     <dd>{formatDate(t.validUntilUtc)}</dd>
                   </div>
                 </dl>
+
+                <TenantActivity usage={usageIndex} tenant={t} />
 
                 {revoked && t.revocationReason && <p className="req-note req-note-danger">{t.revocationReason}</p>}
 
