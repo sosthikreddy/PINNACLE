@@ -12,5 +12,6 @@
     <ProjectReference Include="..\Pinnacle.Data\Pinnacle.Data.csproj" />
     <ProjectReference Include="..\Pinnacle.Hal\Pinnacle.Hal.csproj" />
     <ProjectReference Include="..\Pinnacle.Media\Pinnacle.Media.csproj" />
+    <ProjectReference Include="..\..\shared\Pinnacle.Hosting\Pinnacle.Hosting.csproj" />
   </ItemGroup>
 </Project>

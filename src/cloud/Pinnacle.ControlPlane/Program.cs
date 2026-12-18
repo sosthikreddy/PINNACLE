@@ -13,6 +13,7 @@
  * criminal law.
  */
 
+using Pinnacle.Hosting;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
@@ -283,6 +284,7 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+app.UseGlobalExceptionBoundary();
 
 app.Use(async (ctx, next) =>
 {

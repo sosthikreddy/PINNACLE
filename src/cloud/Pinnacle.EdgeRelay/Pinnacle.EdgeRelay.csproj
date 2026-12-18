@@ -9,5 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\shared\Pinnacle.Domain\Pinnacle.Domain.csproj" />
     <ProjectReference Include="..\..\shared\Pinnacle.Security\Pinnacle.Security.csproj" />
+    <ProjectReference Include="..\..\shared\Pinnacle.Hosting\Pinnacle.Hosting.csproj" />
   </ItemGroup>
 </Project>

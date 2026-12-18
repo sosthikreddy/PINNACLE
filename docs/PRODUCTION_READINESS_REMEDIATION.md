@@ -1,4 +1,4 @@
-# PINNACLE Production Readiness Remediation Tracker
+﻿# PINNACLE Production Readiness Remediation Tracker
 
 **Branch:** `codex/pinnacle-production-readiness`  
 **Baseline Commit (`main`):** `b0c3cd17f6284bb3035b2fac4df179afeaafec74`  
@@ -191,7 +191,11 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P2-01 — Architecture Separation & Endpoint Modularization
 - **Severity:** Medium (P2)
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` (centralized error boundary done and tested; splitting the 1,000-1,800 line endpoint files is NOT done)
+- **Done:** New shared `src/shared/Pinnacle.Hosting` project with `GlobalExceptionMiddleware` wired first in the pipeline of ControlPlane, LocalQrHost, EdgeRelay and OutletService. Unhandled exceptions are logged server-side and return `{error, message, traceId}` with `X-Correlation-Id`; no exception text or stack trace reaches the client.
+- **Tests Added:** `GlobalExceptionBoundaryTests` (2 tests).
+- **Verification:** `dotnet test Pinnacle.sln -c Release`: Security 69/69, Integration 33/33, HardwareSim 2/2, WindowsViewModels 4/4; Chaos failed 1 of 5 once in the full run (message not captured), then passed 5/5 in 4 separate reruns - treat as an intermittent test, cause unknown. Governance gate passed (536 deps).
+- **Remaining:** Endpoint files not split. Many handlers still return `ex.Message` for validation errors (e.g. LocalPosPhase1Endpoints); `CancellationToken` already flows through the async handlers.
 
 ### ISSUE-P2-02 — Database Privilege Hardening & Observability / Structured Error Handling
 - **Severity:** Medium (P2)
@@ -204,3 +208,4 @@ Tracked under P0-P3 below.
 ### ISSUE-P3-01 — Performance, Scalability, Developer Experience & Deployment Docs
 - **Severity:** Low (P3)
 - **Status:** `NOT_STARTED`
+

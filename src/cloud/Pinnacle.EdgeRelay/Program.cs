@@ -15,6 +15,7 @@
 
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Pinnacle.Hosting;
 using Pinnacle.Security.Network;
 
 namespace Pinnacle.EdgeRelay;
@@ -93,6 +94,7 @@ public class Program
         });
 
         var app = builder.Build();
+        app.UseGlobalExceptionBoundary();
         app.Use(async (ctx, next) =>
         {
             foreach (var kv in NetworkBoundaryPolicy.BuildSecurityHeaders(ctx.Request.IsHttps, isStrictAdminOrigin: false, ctx.Request.Path.StartsWithSegments("/api")))

@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.Data\Pinnacle.Data.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.Hal\Pinnacle.Hal.csproj" />
     <ProjectReference Include="..\..\..\src\local-hub\Pinnacle.LocalQrHost\Pinnacle.LocalQrHost.csproj" />
+    <ProjectReference Include="..\..\..\src\shared\Pinnacle.Hosting\Pinnacle.Hosting.csproj" />
   </ItemGroup>
 
   <ItemGroup>

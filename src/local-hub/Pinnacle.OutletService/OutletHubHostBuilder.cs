@@ -24,6 +24,7 @@ using Pinnacle.Data.Payments;
 using Pinnacle.Data.Pos;
 using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
+using Pinnacle.Hosting;
 using Pinnacle.OutletService.Lan;
 using Pinnacle.OutletService.Security;
 using Pinnacle.Security.Certificates;
@@ -113,6 +114,7 @@ public static class OutletHubHostBuilder
         });
 
         var app = builder.Build();
+        app.UseGlobalExceptionBoundary();
 
         // Defense-in-depth per-request certificate + CRL + outlet identity verification
         app.Use(async (ctx, next) =>

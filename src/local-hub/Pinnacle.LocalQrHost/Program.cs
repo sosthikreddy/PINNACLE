@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Pinnacle.Data.Importing;
+using Pinnacle.Hosting;
 using Pinnacle.Data.Migrations;
 using Pinnacle.Data.Security;
 using Pinnacle.Domain.Enums;
@@ -486,6 +487,7 @@ public class Program
         });
 
         var app = builder.Build();
+        app.UseGlobalExceptionBoundary();
         if (!string.IsNullOrWhiteSpace(outletPgConn))
         {
             OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(outletPgConn).GetAwaiter().GetResult();
