@@ -87,31 +87,14 @@ public sealed class StaffAuthHttpSecurityTests : IAsyncLifetime
             await seedCmd.ExecuteNonQueryAsync();
         }
 
-        var prevDataDir = Environment.GetEnvironmentVariable("PINNACLE_MENU_DATA_DIR");
-        var prevOwnerPin = Environment.GetEnvironmentVariable("PINNACLE_OWNER_PIN");
-        var prevPgConn = Environment.GetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN");
-        var prevOutletId = Environment.GetEnvironmentVariable("PINNACLE_OUTLET_ID");
-        var prevTenantId = Environment.GetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID");
-
-        try
-        {
-            Environment.SetEnvironmentVariable("PINNACLE_MENU_DATA_DIR", _tempDir);
-            Environment.SetEnvironmentVariable("PINNACLE_OWNER_PIN", TestOwnerPin);
-            Environment.SetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN", _outletConn);
-            Environment.SetEnvironmentVariable("PINNACLE_OUTLET_ID", _outletId.ToString("D"));
-            Environment.SetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID", _tenantId.ToString("D"));
-
-            _factory = new WebApplicationFactory<Pinnacle.LocalQrHost.Program>();
-            _client = _factory.CreateClient();
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("PINNACLE_MENU_DATA_DIR", prevDataDir);
-            Environment.SetEnvironmentVariable("PINNACLE_OWNER_PIN", prevOwnerPin);
-            Environment.SetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN", prevPgConn);
-            Environment.SetEnvironmentVariable("PINNACLE_OUTLET_ID", prevOutletId);
-            Environment.SetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID", prevTenantId);
-        }
+        _factory = new WebApplicationFactory<Pinnacle.LocalQrHost.Program>()
+            .WithWebHostBuilder(b => b
+                .UseSetting("PINNACLE_MENU_DATA_DIR", _tempDir)
+                .UseSetting("PINNACLE_OWNER_PIN", TestOwnerPin)
+                .UseSetting("PINNACLE_OUTLET_PG_CONN", _outletConn)
+                .UseSetting("PINNACLE_OUTLET_ID", _outletId.ToString("D"))
+                .UseSetting("PINNACLE_OUTLET_TENANT_ID", _tenantId.ToString("D")));
+        _client = _factory.CreateClient();
 
         var lic = _factory.Services.GetRequiredService<LocalLicenseAndSyncEngine>();
         lic.ActivateWithKit(new ActivationKitPayload(

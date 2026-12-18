@@ -384,24 +384,22 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense, onOpenTok
     }
   }
 
-  async function handleSimulateWebhookCapture() {
+  async function handleRefreshPaymentStatus() {
     if (!activeIntent) return;
     setErrorMsg("");
     try {
-      const resp = await fetch("/api/local-pos/payments/simulate-webhook", {
-        method: "POST",
-        headers: buildPosAuthHeaders(ownerPin, operatorSession?.operatorToken),
-        body: JSON.stringify({
-          outletId: license?.outletId,
-          terminalTxnId: activeIntent.terminalTxnId,
-          providerId: activeIntent.providerId,
-          maskedLast4: activeIntent.providerId === "MANUAL_DYNAMIC_UPI" ? null : "4821"
-        })
+      const resp = await fetch(`/api/local-pos/payments/terminal-intent/${activeIntent.terminalTxnId}`, {
+        method: "GET",
+        headers: buildPosAuthHeaders(ownerPin, operatorSession?.operatorToken)
       });
       const json = await resp.json();
-      if (!resp.ok) throw new Error(json.message || "Webhook settle failed.");
+      if (!resp.ok) throw new Error(json.message || "Payment status lookup failed.");
       setActiveIntent({ ...activeIntent, status: json.status, gatewayReference: json.gatewayReference });
-      setStatusMsg(`Webhook Auto-Settled (${json.gatewayReference}) • Invoice Settled: ${json.autoSettledInvoice ? "YES" : "PARTIAL"}`);
+      if (json.status === "CAPTURED" || json.status === "CAPTURED_OFFLINE_UTR") {
+        setStatusMsg(`Verified Payment Settled (${json.gatewayReference}) • Status: ${json.status}`);
+      } else {
+        setStatusMsg(`Intent status is ${json.status}. Awaiting verified provider webhook callback or audited Offline UTR Fallback.`);
+      }
     } catch (ex) {
       setErrorMsg(ex instanceof Error ? ex.message : String(ex));
     }
@@ -629,7 +627,7 @@ export function PosAndLicenseView({ license, outbox, onRefreshLicense, onOpenTok
           activeIntent={activeIntent}
           onSaveKotResetHour={handleSaveKotResetHour}
           onTableOrderCheckout={handleTableOrderCheckout}
-          onSimulateWebhookCapture={handleSimulateWebhookCapture}
+          onRefreshPaymentStatus={handleRefreshPaymentStatus}
           onOfflineUtrSubmit={handleOfflineUtrSubmit}
           onOpenTokenBoard={onOpenTokenBoard}
           onRefreshAfterSale={async () => {

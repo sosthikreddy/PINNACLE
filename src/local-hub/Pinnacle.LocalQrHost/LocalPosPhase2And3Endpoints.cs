@@ -21,6 +21,7 @@ using Pinnacle.Data.Customers;
 using Pinnacle.Data.Inventory;
 using Pinnacle.Data.Ledger;
 using Pinnacle.Data.Orders;
+using Pinnacle.Data.Payments;
 using Pinnacle.Data.Pos;
 using Pinnacle.Data.Reporting;
 using Pinnacle.Data.Security;
@@ -52,7 +53,7 @@ public sealed record CreateRemoteApprovalHttpRequest(string RequestType, string 
 public sealed record ResolveRemoteApprovalHttpRequest(bool Approve);
 public sealed record RegisterExpoPacingHttpRequest(Guid OrderId, string TableLabel, int CourseNumber, int LongestItemPrepSeconds, int FastItemHoldWindowSeconds = 120);
 public sealed record StationThrottleHttpRequest(string StationId, int MaxPendingKots, int ExtraPrepMinutes, bool AutoThrottleAggregators);
-public sealed record PayAtTableHttpRequest(Guid OrderId, string? GuestB2bGstin, string? GuestB2bLegalName, IReadOnlyList<SplitTenderAllocation> Tenders, Guid? ReservationId = null);
+public sealed record PayAtTableHttpRequest(Guid OrderId, string? GuestB2bGstin, string? GuestB2bLegalName, IReadOnlyList<SplitTenderAllocation> Tenders, Guid? ReservationId = null, IReadOnlyList<Guid>? VerifiedTerminalTxnIds = null);
 public sealed record WhatsAppAutomationHttpRequest(Guid CustomerId, string CampaignType, string MessageText, bool OwnerOptInEnabled = true);
 public sealed record DirectCheckoutHttpRequest(string FulfillmentMode, string CustomerPhone, string? DeliveryAddress, string RiderProvider, IReadOnlyList<DirectWebOrderLineInput> Lines);
 public sealed record JoinWaitlistHttpRequest(string GuestName, int PartySize, DateTimeOffset? ReservedForUtc, int QuotedWaitMinutes, long DepositAmountMinor = 0, string? DepositPaymentRef = null, bool IsWaitlistWalkIn = true);
@@ -656,10 +657,30 @@ public static class LocalPosPhase2And3Endpoints
             if (!shiftId.HasValue) return Results.Json(new { code = "SHIFT_CLOSED", message = "Counter register shift must be open." }, statusCode: 400);
 
             var lic = licSync.GetStatusSnapshot();
+            var onlineClaimedMinor = body.Tenders.Where(t => !string.Equals(t.TenderMode, "ADVANCE_DEPOSIT", StringComparison.OrdinalIgnoreCase)).Sum(t => t.AmountMinor);
+            var proposedInvoiceId = UuidV7.NewGuid();
+            if (onlineClaimedMinor > 0)
+            {
+                try
+                {
+                    await pg.Payments.VerifyCapturedIntentsForGuestCheckoutAsync(
+                        lic.TenantId,
+                        session.OutletId,
+                        body.VerifiedTerminalTxnIds ?? Array.Empty<Guid>(),
+                        onlineClaimedMinor,
+                        proposedInvoiceId,
+                        ct);
+                }
+                catch (WebhookSecurityException wex)
+                {
+                    return Results.Json(new { code = wex.ErrorCode, message = wex.Message }, statusCode: wex.HttpStatusCode);
+                }
+            }
+
             B2bGstinDetails? b2b = string.IsNullOrWhiteSpace(body.GuestB2bGstin) ? null : new B2bGstinDetails(body.GuestB2bGstin, body.GuestB2bLegalName ?? "Guest Corporate");
             var res = await pg.Growth.SelfCheckoutPayAtTableAsync(
                 new PayAtTableSelfCheckoutRequest(
-                    UuidV7.NewGuid(),
+                    proposedInvoiceId,
                     lic.TenantId,
                     session.OutletId,
                     body.OrderId,

@@ -62,7 +62,8 @@ public static class WebhookSignatureValidator
         byte[] sharedSecret,
         string? signatureHeader,
         byte[] rawBody,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        TimeSpan? maxReplayWindow = null)
     {
         if (sharedSecret.Length < 16)
         {
@@ -74,10 +75,11 @@ public static class WebhookSignatureValidator
             return WebhookValidationOutcome.Reject(401, "WEBHOOK_SIGNATURE_MALFORMED", "Missing or malformed HMAC signature header.");
         }
 
+        var effectiveWindow = maxReplayWindow ?? MaxReplayWindow;
         var age = (utcNow - DateTimeOffset.FromUnixTimeSeconds(tsUnix)).Duration();
-        if (age >= MaxReplayWindow)
+        if (age >= effectiveWindow)
         {
-            return WebhookValidationOutcome.Reject(401, "WEBHOOK_TIMESTAMP_EXPIRED", "Webhook timestamp falls outside 5-minute anti-replay window.");
+            return WebhookValidationOutcome.Reject(401, "WEBHOOK_TIMESTAMP_EXPIRED", $"Webhook timestamp falls outside {(int)effectiveWindow.TotalSeconds}-second anti-replay window.");
         }
 
         var expected = ComputeHmacDigest(sharedSecret, tsUnix, rawBody);
@@ -94,17 +96,19 @@ public static class WebhookSignatureValidator
         long timestampUnixSeconds,
         string? signatureBase64,
         byte[] rawBody,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        TimeSpan? maxReplayWindow = null)
     {
         if (ed25519PublicKey32.Length != 32 || string.IsNullOrWhiteSpace(signatureBase64))
         {
             return WebhookValidationOutcome.Reject(401, "WEBHOOK_SIGNATURE_MALFORMED", "Missing Ed25519 signature or public key.");
         }
 
+        var effectiveWindow = maxReplayWindow ?? MaxReplayWindow;
         var age = (utcNow - DateTimeOffset.FromUnixTimeSeconds(timestampUnixSeconds)).Duration();
-        if (age >= MaxReplayWindow)
+        if (age >= effectiveWindow)
         {
-            return WebhookValidationOutcome.Reject(401, "WEBHOOK_TIMESTAMP_EXPIRED", "Webhook timestamp falls outside 5-minute anti-replay window.");
+            return WebhookValidationOutcome.Reject(401, "WEBHOOK_TIMESTAMP_EXPIRED", $"Webhook timestamp falls outside {(int)effectiveWindow.TotalSeconds}-second anti-replay window.");
         }
 
         byte[] sigBytes;

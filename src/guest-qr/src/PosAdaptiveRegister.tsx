@@ -46,7 +46,7 @@ interface Props {
     b2bLegalName: string;
     cart: Record<string, number>;
   }) => Promise<void>;
-  onSimulateWebhookCapture: () => Promise<void>;
+  onRefreshPaymentStatus: () => Promise<void>;
   onOfflineUtrSubmit: (utr: string, reason: string) => Promise<void>;
   onOpenTokenBoard: () => void;
   onRefreshAfterSale: () => Promise<void>;
@@ -84,7 +84,7 @@ export function PosAdaptiveRegister({
   activeIntent,
   onSaveKotResetHour,
   onTableOrderCheckout,
-  onSimulateWebhookCapture,
+  onRefreshPaymentStatus,
   onOfflineUtrSubmit,
   onOpenTokenBoard,
   onRefreshAfterSale,
@@ -682,8 +682,8 @@ export function PosAdaptiveRegister({
               )}
               {activeIntent.status === "PENDING" && (
                 <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-                  <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void onSimulateWebhookCapture()}>
-                    Confirm Payment Webhook (Auto-Settle)
+                  <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void onRefreshPaymentStatus()}>
+                    Check Verified Payment Status
                   </button>
                   <form onSubmit={handleUtrFormSubmit} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <input className="pnc-input" style={{ flex: 1, minWidth: 160 }} placeholder="Offline Fallback UTR (min 8 chars)" value={utrInput} onChange={(e) => setUtrInput(e.target.value)} required />

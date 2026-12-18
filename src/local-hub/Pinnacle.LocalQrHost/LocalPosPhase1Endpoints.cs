@@ -44,6 +44,7 @@ public sealed record IssuePettyCashHttpRequest(Guid? ShiftId, string ExpenseCate
 public sealed record KotPolicyHttpRequest(int KotResetHourLocal, string? OutletTimezone);
 public sealed record InitiatePaymentIntentHttpRequest(Guid InvoiceId, Guid? ShiftId, string ProviderId, long AmountMinor, string? CurrencyCode, bool AwaitWebhook = true);
 public sealed record OfflineUtrFallbackHttpRequest(Guid TerminalTxnId, Guid? ShiftId, string UtrReference, string Reason);
+public sealed record ConfigureProviderWebhookHttpRequest(string MerchantVpaOrMid, string SignatureScheme, string? HmacSecretUtf8, string? Ed25519PublicKeyBase64, int ReplayWindowSeconds = 300, bool IsEnabled = true);
 public sealed record SimulateWebhookHttpRequest(Guid OutletId, Guid TerminalTxnId, string ProviderId, string? MaskedLast4);
 public sealed record LocalOrderCreateKotHttpRequest(Guid? OrderId, string? TableLabel, string Channel, IReadOnlyList<LocalOrderLineSimpleInput> Lines, int DiscountBps = 0, string? B2bGstin = null, string? B2bLegalName = null);
 public sealed record LocalOrderLineSimpleInput(string ItemName, long UnitPriceMinor, int Quantity, string KitchenStation, int TaxRateBps = 500, string HsnSacCode = "996331");
@@ -88,7 +89,7 @@ public static class LocalPosPhase1Endpoints
         public CloudKitchenAndFoodCourtService CloudKitchenAndCourt { get; }
         public BarAndCateringService BarAndCatering { get; }
 
-        public OutletPgRegistry(string connectionString, string dataDir, LocalHubTokenAuthority? tokenAuthority = null)
+        public OutletPgRegistry(string connectionString, string dataDir, LocalHubTokenAuthority? tokenAuthority = null, bool isProduction = false)
         {
             ConnectionString = connectionString;
             var hmacKey = tokenAuthority?.SigningKeyCopy() ?? LoadOrCreateSecret(Path.Combine(dataDir, "outlet-secret.bin"), 32);
@@ -97,10 +98,11 @@ public static class LocalPosPhase1Endpoints
 
             Ledger = new InvoiceLedgerService(connectionString);
             Pos = new PosOrderLifecycleService(connectionString, Ledger);
-            Payments = new PaymentWebhookService(connectionString);
-            TerminalRegistry = PaymentTerminalRegistry.CreateDefaultWithTransport(
+            Payments = new PaymentWebhookService(connectionString, hmacKey);
+            TerminalRegistry = PaymentTerminalRegistry.CreateForEnvironment(
                 Environment.GetEnvironmentVariable("PINNACLE_UPI_VPA") ?? "pinnacle@okaxis",
-                Environment.GetEnvironmentVariable("PINNACLE_MERCHANT_NAME") ?? "PINNACLE Restaurant");
+                Environment.GetEnvironmentVariable("PINNACLE_MERCHANT_NAME") ?? "PINNACLE Restaurant",
+                isProduction);
             PettyCash = new PettyCashService(connectionString);
             Khata = new KhataLedgerService(connectionString);
             Crm = new CustomerCrmAndLoyaltyService(connectionString, pepper, piiKey);
@@ -596,23 +598,124 @@ public static class LocalPosPhase1Endpoints
             return Results.Ok(new { orderId, orderNumber = ordNum, shiftId, kot, invoice = inv });
         });
 
-        app.MapPost("/api/local-pos/payments/simulate-webhook", async ([FromBody] SimulateWebhookHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        // Real cryptographically-verified provider webhook endpoint (provider secret NEVER supplied by client)
+        app.MapPost("/api/local-pos/payments/webhooks/{providerId}", async (string providerId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
-            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, requestedOutletId: req.OutletId, ct: ct);
-            if (!auth.Allowed) return auth.DenyResult!;
-            var pg = auth.Pg!;
-            var lic = auth.Lic;
+            var lic = licSync.GetStatusSnapshot();
+            var gate = licSync.EvaluateAccess(PlatformModuleFlags.PaymentsDynamicQrEdc);
+            if (!gate.Allowed) return Results.Json(new { code = gate.Code, message = gate.Message }, statusCode: gate.HttpStatus);
 
-            var secret = RandomNumberGenerator.GetBytes(32);
-            var now = DateTimeOffset.UtcNow;
-            var body = Encoding.UTF8.GetBytes($"{{\"event\":\"payment.captured\",\"txn\":\"{req.TerminalTxnId:D}\"}}");
-            var sig = Pinnacle.Security.Webhooks.WebhookSignatureValidator.ComputeHmacSha256SignatureHeader(secret, now.ToUnixTimeSeconds(), body);
-            var gwRef = $"{req.ProviderId}-{Guid.NewGuid():N}"[..18].ToUpperInvariant();
-            var res = await pg.Payments.ProcessHmacWebhookAsync(
-                req.ProviderId, lic.OutletId, $"evt_{Guid.NewGuid():N}", secret, sig, body,
-                req.TerminalTxnId, gwRef, req.MaskedLast4, now, ct);
-            return Results.Ok(res);
+            var pg = ctx.RequestServices.GetService<OutletPgRegistry>();
+            if (pg is null)
+                return Results.Json(new { code = "OUTLET_PG_NOT_CONFIGURED" }, statusCode: 503);
+
+            const int MaxWebhookBytes = 256 * 1024;
+            if (ctx.Request.ContentLength > MaxWebhookBytes)
+                return Results.Json(new { code = "WEBHOOK_PAYLOAD_TOO_LARGE" }, statusCode: 413);
+
+            using var ms = new MemoryStream();
+            var buffer = new byte[8192];
+            int totalRead = 0;
+            int bytesRead;
+            while ((bytesRead = await ctx.Request.Body.ReadAsync(buffer.AsMemory(0, buffer.Length), ct)) > 0)
+            {
+                totalRead += bytesRead;
+                if (totalRead > MaxWebhookBytes)
+                    return Results.Json(new { code = "WEBHOOK_PAYLOAD_TOO_LARGE" }, statusCode: 413);
+                ms.Write(buffer, 0, bytesRead);
+            }
+
+            var rawBody = ms.ToArray();
+            var sigHeader = ctx.Request.Headers["X-Pinnacle-Signature"].FirstOrDefault()
+                ?? ctx.Request.Headers["X-Razorpay-Signature"].FirstOrDefault()
+                ?? ctx.Request.Headers["X-Webhook-Signature"].FirstOrDefault()
+                ?? ctx.Request.Headers["X-Signature"].FirstOrDefault();
+            var eventIdHeader = ctx.Request.Headers["X-Webhook-Event-Id"].FirstOrDefault()
+                ?? ctx.Request.Headers["X-Event-Id"].FirstOrDefault();
+            long? tsHeader = long.TryParse(ctx.Request.Headers["X-Webhook-Timestamp"].FirstOrDefault(), out var tsVal) ? tsVal : null;
+            var gwHint = ctx.Request.Headers["X-Gateway-Reference"].FirstOrDefault();
+
+            try
+            {
+                var res = await pg.Payments.ProcessVerifiedProviderWebhookAsync(
+                    new VerifiedProviderWebhookRequest(
+                        providerId,
+                        lic.TenantId,
+                        lic.OutletId,
+                        eventIdHeader,
+                        sigHeader,
+                        tsHeader,
+                        rawBody,
+                        DateTimeOffset.UtcNow,
+                        gwHint),
+                    ct);
+                return Results.Ok(res);
+            }
+            catch (WebhookSecurityException ex)
+            {
+                return Results.Json(new { code = ex.ErrorCode, message = ex.Message }, statusCode: ex.HttpStatusCode);
+            }
         });
+
+        app.MapPost("/api/local-pos/payments/providers/{providerId}/webhook-config", async (string providerId, [FromBody] ConfigureProviderWebhookHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            if (auth.Actor!.Role != StaffRole.Owner)
+                return Results.Json(new { code = "OWNER_ROLE_REQUIRED" }, statusCode: 403);
+
+            try
+            {
+                var secretBytes = string.IsNullOrWhiteSpace(req.HmacSecretUtf8) ? null : Encoding.UTF8.GetBytes(req.HmacSecretUtf8);
+                await auth.Pg!.Payments.ConfigureProviderWebhookAsync(
+                    new ProviderWebhookConfigInput(
+                        auth.Lic.OutletId,
+                        providerId,
+                        req.MerchantVpaOrMid,
+                        req.SignatureScheme,
+                        secretBytes,
+                        req.Ed25519PublicKeyBase64,
+                        req.ReplayWindowSeconds,
+                        req.IsEnabled),
+                    ct);
+                return Results.Ok(new { configured = true, providerId = providerId.Trim().ToUpperInvariant(), req.SignatureScheme, req.ReplayWindowSeconds, req.IsEnabled });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { code = "INVALID_PROVIDER_CONFIG", message = ex.Message });
+            }
+        });
+
+        app.MapGet("/api/local-pos/payments/webhooks/history", async ([FromQuery] Guid? terminalTxnId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var history = await auth.Pg!.Payments.ListWebhookHistoryAsync(auth.Lic.OutletId, terminalTxnId, ct: ct);
+            return Results.Ok(history);
+        });
+
+        // Development-only webhook simulator: NEVER registered in Production
+        if (!app.Environment.IsProduction() &&
+            (app.Environment.IsDevelopment() || string.Equals(Environment.GetEnvironmentVariable("PINNACLE_ENABLE_DEV_PAYMENT_SIMULATOR"), "true", StringComparison.OrdinalIgnoreCase)))
+        {
+            app.MapPost("/api/local-pos/payments/simulate-webhook", async ([FromBody] SimulateWebhookHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+            {
+                var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PaymentsDynamicQrEdc, true, Permissions.OrderSettleInvoice, requestedOutletId: req.OutletId, ct: ct);
+                if (!auth.Allowed) return auth.DenyResult!;
+                var pg = auth.Pg!;
+                var lic = auth.Lic;
+
+                var secret = RandomNumberGenerator.GetBytes(32);
+                var now = DateTimeOffset.UtcNow;
+                var body = Encoding.UTF8.GetBytes($"{{\"event\":\"payment.captured\",\"txn\":\"{req.TerminalTxnId:D}\"}}");
+                var sig = Pinnacle.Security.Webhooks.WebhookSignatureValidator.ComputeHmacSha256SignatureHeader(secret, now.ToUnixTimeSeconds(), body);
+                var gwRef = $"{req.ProviderId}-{Guid.NewGuid():N}"[..18].ToUpperInvariant();
+                var res = await pg.Payments.ProcessHmacWebhookAsync(
+                    req.ProviderId, lic.OutletId, $"evt_{Guid.NewGuid():N}", secret, sig, body,
+                    req.TerminalTxnId, gwRef, req.MaskedLast4, now, ct);
+                return Results.Ok(res);
+            });
+        }
 
         app.MapPut("/api/local-pos/kot/policy", async ([FromBody] KotPolicyHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
@@ -631,19 +734,44 @@ public static class LocalPosPhase1Endpoints
             if (!auth.Allowed) return auth.DenyResult!;
             var pg = auth.Pg!;
             var lic = auth.Lic;
+            if (req.AmountMinor <= 0)
+                return Results.BadRequest(new { code = "INVALID_AMOUNT", message = "Payment amount must be positive." });
 
-            var intent = await pg.Payments.InitiateTerminalIntentWithQrAsync(
-                UuidV7.NewGuid(),
-                lic.OutletId,
-                req.InvoiceId,
-                req.ProviderId,
-                req.AmountMinor,
-                string.IsNullOrWhiteSpace(req.CurrencyCode) ? "INR" : req.CurrencyCode,
-                pg.TerminalRegistry,
-                req.ShiftId,
-                req.AwaitWebhook,
-                ct: ct);
-            return Results.Ok(intent);
+            await using (var invConn = new NpgsqlConnection(pg.ConnectionString))
+            {
+                await invConn.OpenAsync(ct);
+                await using var invCmd = new NpgsqlCommand("SELECT outlet_id FROM public.invoices WHERE invoice_id = @iid;", invConn);
+                invCmd.Parameters.AddWithValue("iid", req.InvoiceId);
+                var invOutletObj = await invCmd.ExecuteScalarAsync(ct);
+                if (invOutletObj is null)
+                    return Results.NotFound(new { code = "INVOICE_NOT_FOUND", message = "Target invoice not found on this outlet." });
+                if ((Guid)invOutletObj != lic.OutletId)
+                    return Results.Json(new { code = "CROSS_OUTLET_FORBIDDEN", message = "Invoice belongs to another outlet." }, statusCode: 403);
+            }
+
+            var forceAwaitWebhook = app.Environment.IsProduction()
+                || req.ProviderId.Equals("MANUAL_DYNAMIC_UPI", StringComparison.OrdinalIgnoreCase)
+                || req.AwaitWebhook;
+
+            try
+            {
+                var intent = await pg.Payments.InitiateTerminalIntentWithQrAsync(
+                    UuidV7.NewGuid(),
+                    lic.OutletId,
+                    req.InvoiceId,
+                    req.ProviderId,
+                    req.AmountMinor,
+                    string.IsNullOrWhiteSpace(req.CurrencyCode) ? "INR" : req.CurrencyCode,
+                    pg.TerminalRegistry,
+                    req.ShiftId,
+                    forceAwaitWebhook,
+                    ct: ct);
+                return Results.Ok(intent);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Json(new { code = "PAYMENT_GATEWAY_ERROR", message = ex.Message }, statusCode: 400);
+            }
         });
 
         app.MapGet("/api/local-pos/payments/terminal-intent/{terminalTxnId:guid}", async (Guid terminalTxnId, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>

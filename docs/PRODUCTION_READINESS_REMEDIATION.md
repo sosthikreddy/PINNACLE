@@ -52,17 +52,24 @@ Tracked under P0-P3 below.
 - **Changes Implemented:** Replaced all spoofable `X-Staff-Aud` / `X-Staff-Role` / `X-Token-Audience` fallbacks with cryptographic HMAC-SHA256 operator JWTs (`LocalHubTokenAuthority`) + PostgreSQL token revocation & authoritative DB role/cap re-binding + strict escalation and cross-outlet guards.
 - **Tests Added:** `StaffAuthHttpSecurityTests.Section5_1_AllMandatoryStaffAuthSecurityScenarios_EnforcedOverHttp` covering all 11 mandatory Section 5.1 HTTP scenarios against isolated PostgreSQL 16 + `LocalQrHost`; updated `BulkMenuHostTests` & `RateLimitFloodTests` to assert raw spoofed headers return `401 Unauthorized` while signed JWTs enforce RBAC.
 - **Build Result:** `dotnet test Pinnacle.sln` passed `100/100` (`SecurityTests: 57/57`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`, `0 Warnings`, `0 Errors`); `scripts/verify-governance.ps1` passed (`536` dependencies).
-- **Remaining Risks:** Unaudited `GET /api/outlet/license/status` visibility (handled under Section 5.2 / Phase 3 network & endpoint hardening).
+- **Remaining Risks:** `/api/outlet/license/status` sensitive outbox redaction resolved in `ISSUE-P0-02` below.
 
 ### ISSUE-P0-02 — Production Payment Simulation & Unverified Webhook Settlement
 - **Severity:** Critical (P0)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** `POST /api/local-pos/payments/simulate-webhook` generates an ephemeral random HMAC secret at request time and self-signs a `payment.captured` payload into `PaymentWebhookService`; `SimulatedP2peGatewayTransport` is registered as default transport; `PaymentWebhookService.ProcessHmacWebhookAsync` trusts `gatewayReference`, does not enforce invoice/amount/currency/tenant/outlet equality against the webhook JSON payload and terminal intent, and simulation endpoints are exposed unconditionally regardless of `ASPNETCORE_ENVIRONMENT`.
-- **Affected Files:** `src/local-hub/Pinnacle.LocalQrHost/LocalPosPhase1Endpoints.cs`, `src/local-hub/Pinnacle.Data/Payments/PaymentWebhookService.cs`, `src/local-hub/Pinnacle.Hal/Payments/PriorityPaymentDrivers.cs`, `src/guest-qr/src/PosAndLicenseView.tsx`
-- **Changes Implemented:** Pending.
-- **Tests Added:** Pending.
-- **Build Result:** Pending.
-- **Remaining Risks:** Pending.
+- **Status:** `TESTED`
+- **Root Cause:** `POST /api/local-pos/payments/simulate-webhook` generated an ephemeral random HMAC secret at request time and self-signed a `payment.captured` payload into `PaymentWebhookService`; `SimulatedP2peGatewayTransport` was registered unconditionally; `PaymentWebhookService` trusted call arguments without verifying structured JSON claims (`amount_minor`, `currency`, `tenant_id`, `outlet_id`, `invoice_id`) against DB intents; `POST /api/guest/{tokenId}/pay-at-table` accepted self-reported online tenders without verified `CAPTURED` intents; `simulate-webhook` was mapped in Production and surfaced in `PosAdaptiveRegister.tsx`.
+- **Affected Files:**
+  - `src/local-hub/Pinnacle.Data/Migrations/025_PaymentWebhookProviderSecretsAndAudit.sql` (encrypted provider secrets, Ed25519 keys, replay windows, consumed-intent guards, `payment_webhook_history` audit table)
+  - `src/shared/Pinnacle.Security/Webhooks/WebhookSignatureValidator.cs` (per-provider configurable `maxReplayWindow`)
+  - `src/local-hub/Pinnacle.Hal/Payments/PriorityPaymentDrivers.cs` (`FailClosedProductionGatewayTransport`, `HttpP2peGatewayTransport`, `PaymentTerminalRegistry.CreateForEnvironment`)
+  - `src/local-hub/Pinnacle.Data/Payments/PaymentWebhookService.cs` (`ConfigureProviderWebhookAsync`, strict `ProcessVerifiedProviderWebhookAsync`, concurrency-safe `SERIALIZABLE` idempotent duplicate replay, `VerifyCapturedIntentsForGuestCheckoutAsync`, persistent `payment_webhook_history`)
+  - `src/local-hub/Pinnacle.LocalQrHost/LocalPosPhase1Endpoints.cs`, `LocalPosPhase2And3Endpoints.cs`, `Program.cs` (Production unmapping of `simulate-webhook`, verified `POST /api/local-pos/payments/webhooks/{providerId}`, owner-only `/webhook-config`, `/webhooks/history`, hardened `terminal-intent` & `pay-at-table`, `IConfiguration`-isolated host config, `/api/outlet/license/status` outbox redaction when unauthenticated)
+  - `src/guest-qr/src/PosAndLicenseView.tsx`, `PosAdaptiveRegister.tsx`, `App.tsx` (replaced simulation button with status check against verified intents, removed client-fabricated Pay-at-Table payment references)
+  - `tests/security/Pinnacle.SecurityTests/PaymentWebhookHttpSecurityTests.cs`, `StaffAuthHttpSecurityTests.cs`
+- **Changes Implemented:** Removed payment simulation from Production (`404 NotFound`), replaced default Production card transport with `FailClosedProductionGatewayTransport` (requiring live gateway or `MANUAL_DYNAMIC_UPI`), implemented `POST /api/local-pos/payments/webhooks/{providerId}` with encrypted configured secrets/Ed25519 keys, strict JSON claim verification, configurable anti-replay window, concurrent duplicate-webhook idempotency (`SERIALIZABLE` + row lock), permanent webhook event audit trail, and verified intent checks on guest self-checkout.
+- **Tests Added:** `PaymentWebhookHttpSecurityTests.Section5_2_ProductionPaymentSecurity_EnforcesAllWebhookAndSimulationInvariants` testing all 11 mandatory payment security scenarios plus concurrent 6-way duplicate webhook idempotency and guest Pay-at-Table rejection (`402`) against Production-mode `LocalQrHost` + PostgreSQL 16.
+- **Build Result:** `dotnet test Pinnacle.sln` passed `101/101` (`SecurityTests: 58/58`, `IntegrationTests: 32/32`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`, `0 Warnings`, `0 Errors`); `src/guest-qr` `tsc && vite build` passed (`1.15s`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** Live gateway SDK credentials (`PINNACLE_EDC_GATEWAY_URL`, provider merchant secrets) are provisioned per deployment environment.
 
 ### ISSUE-P0-03 — Unauthenticated Remote First Admin Bootstrap & Fail-Open IP Allowlist
 - **Severity:** Critical (P0)

@@ -14,6 +14,8 @@
  */
 
 using System.Globalization;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Pinnacle.Hal.Contracts;
 
@@ -72,6 +74,69 @@ public sealed class SimulatedP2peGatewayTransport : IPaymentGatewayTransport
             MaskedLast4: maskedLast4,
             StatusCode: "CAPTURED_P2PE",
             DynamicQrPayload: qr));
+    }
+}
+
+/// <summary>
+/// Fail-closed Production gateway transport that refuses synthetic card approvals when no real P2PE bridge is configured.
+/// </summary>
+public sealed class FailClosedProductionGatewayTransport : IPaymentGatewayTransport
+{
+    public Task<ExtendedTerminalSaleResult> SendSaleCommandAsync(
+        string providerId,
+        Guid transactionId,
+        long amountMinor,
+        string currencyCode,
+        CancellationToken ct = default)
+    {
+        throw new InvalidOperationException(
+            $"PAYMENT_GATEWAY_NOT_CONFIGURED: Live P2PE transport is required for '{providerId}' in Production. Configure PINNACLE_EDC_GATEWAY_URL or settle via MANUAL_DYNAMIC_UPI with verified provider webhook.");
+    }
+}
+
+/// <summary>
+/// Live HTTP P2PE bridge transport submitting terminal sale commands to an external gateway relay awaiting asynchronous webhook settlement.
+/// </summary>
+public sealed class HttpP2peGatewayTransport : IPaymentGatewayTransport
+{
+    private readonly HttpClient _http;
+    private readonly Uri _endpoint;
+    private readonly string? _bearerToken;
+
+    public HttpP2peGatewayTransport(Uri endpoint, string? bearerToken = null, HttpClient? httpClient = null)
+    {
+        _endpoint = endpoint;
+        _bearerToken = bearerToken;
+        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    }
+
+    public async Task<ExtendedTerminalSaleResult> SendSaleCommandAsync(
+        string providerId,
+        Guid transactionId,
+        long amountMinor,
+        string currencyCode,
+        CancellationToken ct = default)
+    {
+        if (amountMinor <= 0)
+        {
+            return new ExtendedTerminalSaleResult(false, providerId, string.Empty, null, "INVALID_AMOUNT", null);
+        }
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, _endpoint)
+        {
+            Content = JsonContent.Create(new { providerId, transactionId, amountMinor, currencyCode })
+        };
+        if (!string.IsNullOrWhiteSpace(_bearerToken))
+        {
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _bearerToken);
+        }
+
+        using var resp = await _http.SendAsync(req, ct);
+        resp.EnsureSuccessStatusCode();
+        var body = await resp.Content.ReadFromJsonAsync<ExtendedTerminalSaleResult>(cancellationToken: ct)
+            ?? throw new InvalidOperationException("P2PE gateway returned an empty response.");
+        // Always require verified provider webhook callback or explicit reconciliation before marking settled
+        return body with { Approved = false, MaskedLast4 = PciDataGuard.SanitizeMaskedLast4(body.MaskedLast4) };
     }
 }
 
@@ -236,5 +301,30 @@ public sealed class PaymentTerminalRegistry
             .Register(new RazorpayPosTerminalDriver(t))
             .Register(new PaytmPosTerminalDriver(t))
             .Register(new StripeTerminalDriver(t));
+    }
+
+    public static PaymentTerminalRegistry CreateForEnvironment(
+        string merchantVpa,
+        string merchantDisplayName,
+        bool isProduction,
+        IPaymentGatewayTransport? liveTransport = null)
+    {
+        if (liveTransport is not null)
+        {
+            return CreateDefaultWithTransport(merchantVpa, merchantDisplayName, liveTransport);
+        }
+
+        var gatewayUrlRaw = Environment.GetEnvironmentVariable("PINNACLE_EDC_GATEWAY_URL");
+        if (Uri.TryCreate(gatewayUrlRaw, UriKind.Absolute, out var gatewayUri)
+            && (gatewayUri.Scheme == Uri.UriSchemeHttps || (!isProduction && gatewayUri.Scheme == Uri.UriSchemeHttp)))
+        {
+            var token = Environment.GetEnvironmentVariable("PINNACLE_EDC_GATEWAY_TOKEN");
+            return CreateDefaultWithTransport(merchantVpa, merchantDisplayName, new HttpP2peGatewayTransport(gatewayUri, token));
+        }
+
+        IPaymentGatewayTransport effectiveTransport = isProduction
+            ? new FailClosedProductionGatewayTransport()
+            : new SimulatedP2peGatewayTransport();
+        return CreateDefaultWithTransport(merchantVpa, merchantDisplayName, effectiveTransport);
     }
 }

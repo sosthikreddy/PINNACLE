@@ -232,16 +232,18 @@ export function GuestQrApp() {
     if (!qrTokenId || !runningBill) return;
     const total = runningBill.netPayableMinor;
     const half = Math.floor(total / 2);
-    const tenders = split5050
-      ? [
-          { tenderMode: "UPI_QR_SELF", amountMinor: half, gatewayRef: `UPI-${Date.now()}-A`, maskedLast4: null },
-          { tenderMode: "CARD_SELF", amountMinor: total - half, gatewayRef: `CARD-${Date.now()}-B`, maskedLast4: "4242" }
-        ]
-      : [{ tenderMode: "UPI_QR_SELF", amountMinor: total, gatewayRef: `UPI-${Date.now()}`, maskedLast4: null }];
+    const tenders = total <= 0
+      ? []
+      : split5050
+        ? [
+            { tenderMode: "UPI_QR_SELF", amountMinor: half, gatewayRef: null, maskedLast4: null },
+            { tenderMode: "CARD_SELF", amountMinor: total - half, gatewayRef: null, maskedLast4: null }
+          ]
+        : [{ tenderMode: "UPI_QR_SELF", amountMinor: total, gatewayRef: null, maskedLast4: null }];
     const r = await fetch(`/api/guest/${encodeURIComponent(qrTokenId)}/pay-at-table`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: runningBill.orderId, tenders })
+      body: JSON.stringify({ orderId: runningBill.orderId, tenders, verifiedTerminalTxnIds: [] })
     });
     const d = await r.json();
     if (!r.ok) { setCartError(d.message || d.code || "Pay-at-table failed."); return; }

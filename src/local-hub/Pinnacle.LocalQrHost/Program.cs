@@ -233,11 +233,33 @@ public static class LocalQrHostAppBuilder
             return Results.Json(res, statusCode: res.HttpStatus);
         });
 
-        app.MapGet("/api/outlet/license/status", (LocalLicenseAndSyncEngine licenseSync) =>
+        app.MapGet("/api/outlet/license/status", async (HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
+            var staffAuth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(
+                ctx, licenseSync, ownerMenuPin, PlatformModuleFlags.PosCore,
+                requireStaffSubject: true, requiredPermission: null, checkLicense: false, requirePg: false, ct: ct);
+            var full = licenseSync.GetStatusSnapshot();
+            if (!staffAuth.Allowed)
+            {
+                return Results.Ok(new
+                {
+                    license = new
+                    {
+                        full.IsActivated,
+                        full.LicenseStatus,
+                        full.RevocationReason,
+                        full.PosProfile,
+                        full.EnabledModules,
+                        full.OutletName,
+                        full.StoreProfile
+                    },
+                    compactOutbox = (object?)null
+                });
+            }
+
             return Results.Ok(new
             {
-                license = licenseSync.GetStatusSnapshot(),
+                license = full,
                 compactOutbox = licenseSync.GetCompactStorageStats()
             });
         });
@@ -337,11 +359,17 @@ public class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
-        var dataDir = Environment.GetEnvironmentVariable("PINNACLE_MENU_DATA_DIR")
+        static string? GetCfg(IConfiguration cfg, string key)
+        {
+            var val = cfg[key] ?? Environment.GetEnvironmentVariable(key);
+            return string.IsNullOrWhiteSpace(val) ? null : val;
+        }
+
+        var dataDir = GetCfg(builder.Configuration, "PINNACLE_MENU_DATA_DIR")
             ?? Path.Combine(AppContext.BaseDirectory, "data");
         Directory.CreateDirectory(dataDir);
 
-        var ownerPin = Environment.GetEnvironmentVariable("PINNACLE_OWNER_PIN");
+        var ownerPin = GetCfg(builder.Configuration, "PINNACLE_OWNER_PIN");
         if (string.IsNullOrWhiteSpace(ownerPin))
         {
             var pinFile = Path.Combine(dataDir, "owner-pin.txt");
@@ -366,14 +394,14 @@ public class Program
         builder.Services.AddSingleton(tokenAuthority);
 
         var engine = new GuestQrHostEngine(persistDirectory: dataDir);
-        var demoOutlet = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_ID"), out var oid) ? oid : Guid.NewGuid();
-        var demoTenant = Guid.TryParse(Environment.GetEnvironmentVariable("PINNACLE_OUTLET_TENANT_ID"), out var tid) ? tid : Guid.NewGuid();
+        var demoOutlet = Guid.TryParse(GetCfg(builder.Configuration, "PINNACLE_OUTLET_ID"), out var oid) ? oid : Guid.NewGuid();
+        var demoTenant = Guid.TryParse(GetCfg(builder.Configuration, "PINNACLE_OUTLET_TENANT_ID"), out var tid) ? tid : Guid.NewGuid();
         var demoSession = engine.IssueTableQrSession(demoTenant, demoOutlet, Guid.NewGuid(), "Table-T01");
         engine.SetDemoQrTokenId(demoSession.TokenId);
-        var outletPgConn = Environment.GetEnvironmentVariable("PINNACLE_OUTLET_PG_CONN");
+        var outletPgConn = GetCfg(builder.Configuration, "PINNACLE_OUTLET_PG_CONN");
         if (!string.IsNullOrWhiteSpace(outletPgConn))
         {
-            builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir, tokenAuthority));
+            builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir, tokenAuthority, builder.Environment.IsProduction()));
         }
 
         builder.Services.AddSingleton(engine);
