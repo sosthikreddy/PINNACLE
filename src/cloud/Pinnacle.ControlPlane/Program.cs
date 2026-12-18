@@ -26,6 +26,26 @@ using Pinnacle.Domain.Compliance;
 using Pinnacle.Domain.Enums;
 using Pinnacle.Security.Licensing;
 
+if (args.Contains("--generate-ec256-pem", StringComparer.OrdinalIgnoreCase))
+{
+    using var ecdsa = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+    Console.Write(ecdsa.ExportPkcs8PrivateKeyPem());
+    return;
+}
+
+if (args.Contains("--generate-ed25519-keypair", StringComparer.OrdinalIgnoreCase))
+{
+    var kp = Ed25519LicenseAuthority.GenerateKeyPair();
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        algorithm = "Ed25519",
+        createdAtUtc = DateTimeOffset.UtcNow.ToString("o"),
+        privateKeyB64 = Convert.ToBase64String(kp.PrivateKey32),
+        publicKeyB64 = Convert.ToBase64String(kp.PublicKey32)
+    }));
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 var adminConn = Environment.GetEnvironmentVariable("PINNACLE_PG_ADMIN_CONN")
@@ -104,6 +124,39 @@ if (args.Contains("--set-admin-credentials", StringComparer.OrdinalIgnoreCase))
         otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(admUser)}?secret={totp}&issuer=PINNACLE-Ops",
         currentTotpCode = PlatformAdminAuthenticator.ComputeTotpCode(totp, DateTimeOffset.UtcNow)
     }));
+    return;
+}
+
+if (args.Contains("--sync-checksums", StringComparer.OrdinalIgnoreCase))
+{
+    var manifestPath = Environment.GetEnvironmentVariable("PINNACLE_MANIFEST_FILE");
+    if (string.IsNullOrWhiteSpace(adminConn) || string.IsNullOrWhiteSpace(manifestPath) || !File.Exists(manifestPath))
+    {
+        Console.Error.WriteLine("PINNACLE_PG_ADMIN_CONN and existing PINNACLE_MANIFEST_FILE are required for --sync-checksums.");
+        return;
+    }
+
+    using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+    if (doc.RootElement.TryGetProperty("artifacts", out var artifacts) && artifacts.ValueKind == JsonValueKind.Array)
+    {
+        await using var conn = new NpgsqlConnection(adminConn);
+        await conn.OpenAsync();
+        var updated = 0;
+        foreach (var item in artifacts.EnumerateArray())
+        {
+            var fn = item.TryGetProperty("fileName", out var fnProp) ? fnProp.GetString() : null;
+            var sha = item.TryGetProperty("sha256", out var shaProp) ? shaProp.GetString() : null;
+            if (string.IsNullOrWhiteSpace(fn) || string.IsNullOrWhiteSpace(sha)) continue;
+
+            await using var cmd = new NpgsqlCommand(
+                "UPDATE public.software_releases_catalog SET sha256_hex = @sha, updated_at_utc = NOW() WHERE file_name = @fn;",
+                conn);
+            cmd.Parameters.AddWithValue("sha", sha);
+            cmd.Parameters.AddWithValue("fn", fn);
+            updated += await cmd.ExecuteNonQueryAsync();
+        }
+        Console.WriteLine(JsonSerializer.Serialize(new { syncedArtifacts = updated }));
+    }
     return;
 }
 
