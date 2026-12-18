@@ -169,8 +169,25 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P1-05 — CI/CD Pipeline Failures
 - **Severity:** High (P1)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** `.github/workflows/ci-governance-and-build.yml` runs Linux container `postgres` on `windows-latest`, misses Visual Studio MSBuild Appx tooling on WinUI 3, misses full portal build checks, and needs release gating verification.
+- **Status:** `TESTED` (Linux/PostgreSQL, Governance/Vulnerability/SBOM, Web Portals, Android Gradle, and .NET Release verified locally; `windows-winui3-build` configured with `microsoft/setup-msbuild@v2` + `msbuild` on `windows-latest` because local machine lacks Visual Studio BuildTools)
+- **Root Cause:** `.github/workflows/ci-governance-and-build.yml` ran Linux container `postgres` on `windows-latest`, invoked `dotnet build` instead of Visual Studio `msbuild` for WinUI 3 Appx packaging (`MSB4062 ExpandPriContent`), omitted `client-portal` and `guest-qr` from portal builds, lacked non-superuser `pinnacle_app_runtime` DB initialization, lacked NuGet/npm vulnerability scans and mandatory release gating, and `scripts/verify-governance.ps1` crashed on Linux `pwsh` (`$env:USERPROFILE` null) and flagged restored Windows SDK `.nuspec` license references as `UNKNOWN`.
+- **Affected Files:**
+  - `.github/workflows/ci-governance-and-build.yml`
+  - `scripts/verify-governance.ps1`
+- **Changes Implemented:**
+  - Moved `dotnet-build-and-test` to `ubuntu-latest` with `postgres:16-alpine` service health checks, non-superuser `pinnacle_app_runtime` (`NOBYPASSRLS`) role provisioning, full `-c Release` compilation, and explicit execution of all 5 `.NET` test projects.
+  - Added NuGet transitive vulnerability scanning (`dotnet list Pinnacle.sln package --vulnerable --include-transitive`), production `npm audit --omit=dev --audit-level=high` across `admin-portal`, `client-portal`, and `guest-qr`, and CycloneDX SBOM artifact upload.
+  - Expanded `web-portals-build` into a fail-fast matrix across `admin-portal`, `client-portal`, and `guest-qr`.
+  - Updated `android-gradle-build` with valid SDK components (`platform-tools platforms;android-34 build-tools;34.0.0`) and `gradle verifyNoCopyleftDeps testDebugUnitTest assembleDebug --no-daemon`.
+  - Configured `windows-winui3-build` with `microsoft/setup-msbuild@v2` and `msbuild ... /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly` on `windows-latest`.
+  - Added mandatory `release-gate` job (`if: ${{ always() }}`) requiring `success` on every upstream job.
+  - Fixed `scripts/verify-governance.ps1` Linux `$HOME` fallback and inspected embedded `.nuspec`/Microsoft WinSDK license files (`BSD-3-Clause`, `MS-Windows-SDK`) instead of marking restored Windows SDK packages as `UNKNOWN`.
+- **Verification Results:**
+  - `dotnet test Pinnacle.sln` (`-c Release`): `111/111` passed (`SecurityTests: 67`, `IntegrationTests: 33`, `HardwareSimTests: 2`, `WindowsViewModelsTests: 4`, `ChaosTests: 5`), 0 warnings/errors.
+  - `gradle verifyNoCopyleftDeps testDebugUnitTest --rerun-tasks --no-daemon`: `BUILD SUCCESSFUL`, `157` Maven deps verified, `16/16` debug unit tests passed across 10 test suites.
+  - `npm run build` & `npm audit --omit=dev --audit-level=high`: `admin-portal`, `client-portal`, and `guest-qr` built cleanly with 0 high/critical vulnerabilities.
+  - `Run-GovernanceGateTests.ps1`: `5/5` passed; `verify-governance.ps1`: `586` dependencies verified cleanly; `dotnet list Pinnacle.sln package --vulnerable --include-transitive`: 0 vulnerable packages.
+  - **Environment Boundary:** `dotnet build src\windows\Pinnacle.Windows.sln -c Release -p:Platform=x64` fails on this workstation (`MSB4062` missing Visual Studio `Microsoft.Build.Packaging.Pri.Tasks.dll`); WinUI 3 Appx build executes via `windows-latest` + `setup-msbuild` in CI.
 
 ### ISSUE-P2-01 — Architecture Separation & Endpoint Modularization
 - **Severity:** Medium (P2)
