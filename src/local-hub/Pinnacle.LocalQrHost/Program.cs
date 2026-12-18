@@ -381,6 +381,8 @@ public static class LocalQrHostAppBuilder
 
 public class Program
 {
+    private static readonly object PinFileInitLock = new();
+
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -392,14 +394,19 @@ public class Program
         if (string.IsNullOrWhiteSpace(ownerPin))
         {
             var pinFile = Path.Combine(dataDir, "owner-pin.txt");
-            if (File.Exists(pinFile))
+            lock (PinFileInitLock)
             {
-                ownerPin = File.ReadAllText(pinFile).Trim();
-            }
-            if (string.IsNullOrWhiteSpace(ownerPin))
-            {
-                ownerPin = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-                File.WriteAllText(pinFile, ownerPin);
+                if (File.Exists(pinFile))
+                {
+                    ownerPin = File.ReadAllText(pinFile).Trim();
+                }
+                if (string.IsNullOrWhiteSpace(ownerPin))
+                {
+                    ownerPin = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
+                    var tmpPinFile = Path.Combine(dataDir, $"owner-pin.{Guid.NewGuid():N}.tmp");
+                    File.WriteAllText(tmpPinFile, ownerPin);
+                    File.Move(tmpPinFile, pinFile, overwrite: true);
+                }
             }
             Console.WriteLine($"PINNACLE Local Menu Studio PIN ready in {pinFile}");
         }
