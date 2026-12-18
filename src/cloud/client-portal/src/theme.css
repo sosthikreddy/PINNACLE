@@ -1,429 +1,706 @@
-/*
- * Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
- * Proprietary and Confidential.
- */
-
-:root,
-[data-theme="light"] {
-  --pnc-canvas: #f3f6fb;
-  --pnc-aurora-1: rgba(217, 119, 6, 0.14);
-  --pnc-aurora-2: rgba(59, 130, 246, 0.12);
-  --pnc-dot: rgba(15, 23, 42, 0.06);
-  --pnc-surface: rgba(255, 255, 255, 0.86);
-  --pnc-surface-solid: #ffffff;
-  --pnc-surface-muted: #e9eff8;
-  --pnc-header-bg: rgba(255, 255, 255, 0.82);
-  --pnc-text: #0f172a;
-  --pnc-text-secondary: #334155;
-  --pnc-text-muted: #64748b;
-  --pnc-border: rgba(15, 23, 42, 0.09);
-  --pnc-border-strong: rgba(217, 119, 6, 0.42);
-  --pnc-accent: #d97706;
-  --pnc-accent-hover: #b45309;
-  --pnc-accent-soft: rgba(217, 119, 6, 0.12);
-  --pnc-accent-contrast: #ffffff;
-  --pnc-emerald: #059669;
-  --pnc-emerald-soft: rgba(5, 150, 105, 0.12);
-  --pnc-danger: #dc2626;
-  --pnc-danger-soft: rgba(220, 38, 38, 0.11);
-  --pnc-input-bg: rgba(255, 255, 255, 0.94);
-  --pnc-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --pnc-shadow-hover: 0 20px 44px -12px rgba(15, 23, 42, 0.15), 0 4px 12px rgba(217, 119, 6, 0.12);
+:root {
+  --pnc-bg: #f7f9fb;
+  --pnc-surface: #ffffff;
+  --pnc-surface-low: #f2f4f6;
+  --pnc-surface-mid: #eceef0;
+  --pnc-surface-high: #e6e8ea;
+  --pnc-obsidian: #0f172a;
+  --pnc-navy: #131b2e;
+  --pnc-ink: #191c1e;
+  --pnc-muted: #4e5664;
+  --pnc-subtle: #64748b;
+  --pnc-border: #d8dee6;
+  --pnc-border-warm: #d1c5b0;
+  --pnc-gold: #d4af37;
+  --pnc-gold-bright: #fed65b;
+  --pnc-gold-ink: #574500;
+  --pnc-gold-soft: #fef9e7;
+  --pnc-blue: #375da1;
+  --pnc-blue-soft: #eaf0fc;
+  --pnc-green: #15803d;
+  --pnc-green-soft: #dcfce7;
+  --pnc-amber: #b45309;
+  --pnc-amber-soft: #fef3c7;
+  --pnc-red: #ba1a1a;
+  --pnc-red-soft: #ffdad6;
+  --pnc-font-display: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --pnc-font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --pnc-font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  --pnc-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --pnc-shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.08);
+  --pnc-shadow-lg: 0 20px 44px -10px rgba(15, 23, 42, 0.14);
+  --pnc-radius-sm: 8px;
+  --pnc-radius-md: 12px;
+  --pnc-radius-lg: 16px;
 }
 
-[data-theme="dark"] {
-  --pnc-canvas: #060913;
-  --pnc-aurora-1: rgba(245, 196, 81, 0.14);
-  --pnc-aurora-2: rgba(56, 189, 248, 0.12);
-  --pnc-dot: rgba(248, 250, 252, 0.055);
-  --pnc-surface: rgba(16, 24, 43, 0.72);
-  --pnc-surface-solid: #111a2e;
-  --pnc-surface-muted: rgba(30, 41, 59, 0.62);
-  --pnc-header-bg: rgba(8, 13, 25, 0.78);
-  --pnc-text: #f8fafc;
-  --pnc-text-secondary: #cbd5e1;
-  --pnc-text-muted: #94a3b8;
-  --pnc-border: rgba(255, 255, 255, 0.09);
-  --pnc-border-strong: rgba(245, 196, 81, 0.45);
-  --pnc-accent: #f5c451;
-  --pnc-accent-hover: #eab308;
-  --pnc-accent-soft: rgba(245, 196, 81, 0.15);
-  --pnc-accent-contrast: #070b14;
-  --pnc-emerald: #34d399;
-  --pnc-emerald-soft: rgba(52, 211, 153, 0.14);
-  --pnc-danger: #f87171;
-  --pnc-danger-soft: rgba(248, 113, 113, 0.16);
-  --pnc-input-bg: rgba(9, 14, 27, 0.78);
-  --pnc-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --pnc-shadow-hover: 0 28px 56px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(245, 196, 81, 0.22);
-}
-
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
-  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  background-color: var(--pnc-canvas);
-  color: var(--pnc-text);
-  transition: background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), color 280ms ease;
+  background: var(--pnc-bg);
+  color: var(--pnc-ink);
+  font-family: var(--pnc-font-sans);
+  font-size: 15px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-}
-
-.pnc-shell {
-  min-height: 100vh;
-  position: relative;
   overflow-x: hidden;
-  background-image:
-    radial-gradient(circle at 12% 8%, var(--pnc-aurora-1) 0%, transparent 42%),
-    radial-gradient(circle at 88% 14%, var(--pnc-aurora-2) 0%, transparent 45%),
-    radial-gradient(var(--pnc-dot) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
 }
 
-.pnc-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  background: var(--pnc-header-bg);
-  border-bottom: 1px solid var(--pnc-border);
-  padding: 12px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  transition: background 280ms ease, border-color 280ms ease;
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--pnc-font-display);
+  color: var(--pnc-obsidian);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pnc-blue);
+  outline-offset: 2px;
+}
+
+.pnc-mono {
+  font-family: var(--pnc-font-mono);
 }
 
 .pnc-container {
-  max-width: 1220px;
-  margin: 0 auto;
-  padding: 26px 20px 64px;
-}
-
-@keyframes pncFadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes pncPulseDot {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.38); opacity: 0.55; }
-}
-
-.pnc-animate-in {
-  animation: pncFadeSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.pnc-stagger-1 { animation-delay: 40ms; }
-.pnc-stagger-2 { animation-delay: 90ms; }
-.pnc-stagger-3 { animation-delay: 140ms; }
-
-.pnc-card {
-  background: var(--pnc-surface);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--pnc-border);
-  border-radius: 18px;
-  padding: 22px 24px;
-  box-shadow: var(--pnc-shadow);
-  margin-bottom: 20px;
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease, background 280ms ease;
-}
-
-.pnc-card-interactive:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--pnc-shadow-hover);
-  border-color: var(--pnc-border-strong);
-}
-
-.pnc-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
-}
-
-.pnc-kpi {
-  background: var(--pnc-surface);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--pnc-border);
-  border-radius: 16px;
-  padding: 16px 18px;
-  box-shadow: var(--pnc-shadow);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
-}
-
-.pnc-kpi:hover {
-  transform: translateY(-3px);
-  border-color: var(--pnc-border-strong);
-}
-
-.pnc-kpi-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pnc-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.pnc-kpi-value {
-  font-size: 26px;
-  font-weight: 800;
-  margin-top: 6px;
-  letter-spacing: -0.02em;
-  color: var(--pnc-text);
-}
-
-.pnc-input, .pnc-select, .pnc-textarea {
   width: 100%;
-  padding: 10px 13px;
-  border-radius: 11px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Marketing Header */
+.pnc-nav-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--pnc-border);
+}
+
+.pnc-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+}
+
+.pnc-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pnc-brand-logo {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+
+.pnc-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.pnc-nav-item {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--pnc-muted);
+  padding: 6px 2px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.pnc-nav-item:hover,
+.pnc-nav-item.active {
+  color: var(--pnc-obsidian);
+  border-bottom-color: var(--pnc-gold);
+}
+
+.pnc-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pnc-mobile-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--pnc-radius-sm);
   border: 1px solid var(--pnc-border);
-  background: var(--pnc-input-bg);
-  color: var(--pnc-text);
-  font-size: 13.5px;
-  font-family: inherit;
-  transition: border-color 180ms ease, box-shadow 180ms ease, background 240ms ease;
+  background: var(--pnc-surface);
+  color: var(--pnc-obsidian);
+  cursor: pointer;
 }
 
-.pnc-input:focus, .pnc-select:focus, .pnc-textarea:focus {
-  outline: none;
-  border-color: var(--pnc-accent);
-  box-shadow: 0 0 0 3px var(--pnc-accent-soft);
+.pnc-mobile-drawer {
+  display: none;
+  border-top: 1px solid var(--pnc-border);
+  background: var(--pnc-surface);
+  padding: 16px 24px 20px;
 }
 
+/* Buttons */
 .pnc-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 10px 16px;
-  border-radius: 11px;
-  border: 1px solid var(--pnc-border);
-  background: var(--pnc-surface-muted);
-  color: var(--pnc-text);
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--pnc-radius-sm);
+  font-size: 14px;
   font-weight: 600;
-  font-size: 13px;
-  font-family: inherit;
+  border: 1px solid transparent;
   cursor: pointer;
-  text-decoration: none;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
-}
-
-.pnc-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: var(--pnc-border-strong);
-}
-
-.pnc-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
 }
 
 .pnc-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-.pnc-btn-accent {
-  background: var(--pnc-accent);
-  color: var(--pnc-accent-contrast);
-  border-color: transparent;
-  font-weight: 700;
-  box-shadow: 0 6px 18px -4px var(--pnc-accent-soft);
-}
-
-.pnc-btn-accent:hover:not(:disabled) {
-  background: var(--pnc-accent-hover);
-}
-
-.pnc-btn-emerald {
-  background: var(--pnc-emerald);
+.pnc-btn-primary {
+  background: var(--pnc-navy);
   color: #ffffff;
+}
+
+.pnc-btn-primary:hover:not(:disabled) {
+  background: #1d2944;
+  transform: translateY(-1px);
+}
+
+.pnc-btn-gold {
+  background: var(--pnc-gold-bright);
+  color: var(--pnc-gold-ink);
+  border-color: #eab308;
+}
+
+.pnc-btn-gold:hover:not(:disabled) {
+  background: #f5c842;
+}
+
+.pnc-btn-secondary {
+  background: var(--pnc-surface);
+  color: var(--pnc-obsidian);
+  border-color: var(--pnc-border);
+}
+
+.pnc-btn-secondary:hover:not(:disabled) {
+  background: var(--pnc-surface-low);
+  border-color: #b8c2cf;
+}
+
+.pnc-btn-ghost {
+  background: transparent;
+  color: var(--pnc-muted);
   border-color: transparent;
-  font-weight: 700;
+}
+
+.pnc-btn-ghost:hover:not(:disabled) {
+  background: var(--pnc-surface-low);
+  color: var(--pnc-obsidian);
 }
 
 .pnc-btn-danger {
-  background: var(--pnc-danger-soft);
-  color: var(--pnc-danger);
-  border-color: rgba(220, 38, 38, 0.35);
-  font-weight: 700;
+  background: var(--pnc-red-soft);
+  color: var(--pnc-red);
+  border-color: #f5b6b0;
 }
 
-.pnc-btn-danger:hover:not(:disabled) {
-  background: var(--pnc-danger);
-  color: #ffffff;
-}
-
-.pnc-pill-nav {
-  display: inline-flex;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 14px;
-  background: var(--pnc-surface-muted);
-  border: 1px solid var(--pnc-border);
-  flex-wrap: wrap;
-}
-
-.pnc-pill {
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: var(--pnc-text-secondary);
-  font-weight: 600;
+.pnc-btn-sm {
+  padding: 6px 12px;
   font-size: 13px;
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.pnc-pill:hover {
-  color: var(--pnc-text);
+/* Cards & Surfaces */
+.pnc-card {
+  background: var(--pnc-surface);
+  border: 1px solid var(--pnc-border);
+  border-radius: var(--pnc-radius-md);
+  box-shadow: var(--pnc-shadow-sm);
+  padding: 20px;
 }
 
-.pnc-pill-active {
-  background: var(--pnc-surface-solid);
-  color: var(--pnc-text);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+.pnc-card-dark {
+  background: linear-gradient(155deg, var(--pnc-obsidian), #1b2640);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--pnc-radius-md);
+  padding: 22px;
+}
+
+.pnc-card-featured {
+  border: 2px solid var(--pnc-navy);
+  box-shadow: var(--pnc-shadow-md);
+}
+
+/* Badges & Pills */
+.pnc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: var(--pnc-surface-low);
+  border: 1px solid var(--pnc-border);
+  color: var(--pnc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .pnc-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.pnc-badge-active {
-  background: var(--pnc-emerald-soft);
-  color: var(--pnc-emerald);
+.pnc-badge-green {
+  background: var(--pnc-green-soft);
+  color: var(--pnc-green);
 }
 
-.pnc-badge-revoked {
-  background: var(--pnc-danger-soft);
-  color: var(--pnc-danger);
+.pnc-badge-blue {
+  background: var(--pnc-blue-soft);
+  color: var(--pnc-blue);
 }
 
-.pnc-badge-accent {
-  background: var(--pnc-accent-soft);
-  color: var(--pnc-accent);
+.pnc-badge-gold {
+  background: var(--pnc-gold-soft);
+  color: var(--pnc-gold-ink);
+  border: 1px solid #eed68a;
 }
 
-.pnc-dot-pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: pncPulseDot 1.8s ease-in-out infinite;
+.pnc-badge-amber {
+  background: var(--pnc-amber-soft);
+  color: var(--pnc-amber);
 }
 
-/* Custom animated toggle switch for SaaS feature approvals */
-.pnc-toggle-card {
+.pnc-badge-red {
+  background: var(--pnc-red-soft);
+  color: var(--pnc-red);
+}
+
+.pnc-badge-slate {
+  background: var(--pnc-surface-low);
+  color: var(--pnc-muted);
+  border: 1px solid var(--pnc-border);
+}
+
+/* Forms */
+.pnc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pnc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pnc-obsidian);
+}
+
+.pnc-input,
+.pnc-select,
+.pnc-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--pnc-border);
+  border-radius: var(--pnc-radius-sm);
+  background: var(--pnc-surface);
+  color: var(--pnc-ink);
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pnc-input:focus,
+.pnc-select:focus,
+.pnc-textarea:focus {
+  border-color: var(--pnc-blue);
+  box-shadow: 0 0 0 3px rgba(55, 93, 161, 0.14);
+  outline: none;
+}
+
+.pnc-help {
+  font-size: 12px;
+  color: var(--pnc-subtle);
+}
+
+.pnc-alert {
+  padding: 12px 14px;
+  border-radius: var(--pnc-radius-sm);
+  font-size: 13px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pnc-alert-error {
+  background: var(--pnc-red-soft);
+  color: var(--pnc-red);
+  border: 1px solid #f4b4ae;
+}
+
+.pnc-alert-success {
+  background: var(--pnc-green-soft);
+  color: var(--pnc-green);
+  border: 1px solid #b6e7c9;
+}
+
+.pnc-alert-info {
+  background: var(--pnc-blue-soft);
+  color: #1a4588;
+  border: 1px solid #c3d5f8;
+}
+
+.pnc-alert-warn {
+  background: var(--pnc-gold-soft);
+  color: var(--pnc-gold-ink);
+  border: 1px solid #ecd48b;
+}
+
+/* Grids */
+.pnc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.pnc-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.pnc-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pnc-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* Portal Shell */
+.pnc-portal-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  background: var(--pnc-bg);
+}
+
+.pnc-portal-sidebar {
+  background: var(--pnc-surface);
+  border-right: 1px solid var(--pnc-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 14px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.pnc-portal-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.pnc-portal-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--pnc-radius-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--pnc-muted);
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.pnc-portal-link:hover {
+  background: var(--pnc-surface-low);
+  color: var(--pnc-obsidian);
+}
+
+.pnc-portal-link.active {
+  background: var(--pnc-navy);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.pnc-portal-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pnc-portal-topbar {
+  background: var(--pnc-surface);
+  border-bottom: 1px solid var(--pnc-border);
+  padding: 12px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 11px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--pnc-border);
-  background: var(--pnc-surface-muted);
-  cursor: pointer;
-  transition: all 200ms ease;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
 }
 
-.pnc-toggle-card.is-on {
-  border-color: var(--pnc-border-strong);
-  background: var(--pnc-accent-soft);
+.pnc-portal-content {
+  padding: 24px;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.pnc-switch-track {
-  width: 40px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--pnc-border);
-  position: relative;
-  flex-shrink: 0;
-  transition: background 220ms ease;
+.pnc-kpi-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
-.pnc-toggle-card.is-on .pnc-switch-track {
-  background: var(--pnc-accent);
+.pnc-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pnc-subtle);
 }
 
-.pnc-switch-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #ffffff;
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+.pnc-kpi-value {
+  font-family: var(--pnc-font-display);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--pnc-obsidian);
+  margin-top: 8px;
+  line-height: 1.15;
 }
 
-.pnc-toggle-card.is-on .pnc-switch-thumb {
-  transform: translateX(18px);
+/* Tables */
+.pnc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pnc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .pnc-table th {
   text-align: left;
-  padding: 11px 10px;
-  font-size: 11.5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--pnc-text-muted);
+  color: var(--pnc-subtle);
+  padding: 10px 12px;
   border-bottom: 1px solid var(--pnc-border);
+  white-space: nowrap;
 }
 
 .pnc-table td {
-  padding: 11px 10px;
-  border-bottom: 1px solid var(--pnc-border);
-  color: var(--pnc-text-secondary);
+  padding: 12px;
+  border-bottom: 1px solid var(--pnc-surface-mid);
+  vertical-align: middle;
 }
 
-.pnc-table tr:hover td {
-  background: var(--pnc-accent-soft);
+.pnc-table tr:last-child td {
+  border-bottom: none;
 }
 
-.pnc-toast {
-  padding: 12px 16px;
-  border-radius: 12px;
-  margin-bottom: 18px;
-  font-size: 13.5px;
-  font-weight: 600;
-  border: 1px solid var(--pnc-border-strong);
-  background: var(--pnc-accent-soft);
-  color: var(--pnc-text);
-  animation: pncFadeSlideUp 260ms ease both;
+/* Split Auth Layout */
+.pnc-auth-split {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
 }
 
-.pnc-toast-danger {
-  border-color: rgba(220, 38, 38, 0.45);
-  background: var(--pnc-danger-soft);
-  color: var(--pnc-danger);
+.pnc-auth-brand-pane {
+  background: linear-gradient(160deg, var(--pnc-obsidian), #18233d);
+  color: #f8fafc;
+  padding: 36px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.pnc-auth-form-pane {
+  background: var(--pnc-bg);
+  padding: 36px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pnc-key-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--pnc-surface-low);
+  border: 1px solid var(--pnc-border);
+  border-radius: var(--pnc-radius-sm);
+  min-width: 0;
+}
+
+.pnc-key-text {
+  font-family: var(--pnc-font-mono);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pnc-footer {
+  background: var(--pnc-surface);
+  border-top: 1px solid var(--pnc-border);
+  padding: 32px 0;
+  margin-top: 48px;
+}
+
+@media (max-width: 1120px) {
+  .pnc-grid-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pnc-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .pnc-nav-links,
+  .pnc-nav-actions {
+    display: none;
+  }
+  .pnc-mobile-toggle {
+    display: inline-flex;
+  }
+  .pnc-mobile-drawer.open {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pnc-portal-shell {
+    grid-template-columns: 1fr;
+  }
+  .pnc-portal-sidebar {
+    display: none;
+  }
+  .pnc-portal-sidebar.mobile-open {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 276px;
+    z-index: 60;
+    box-shadow: var(--pnc-shadow-lg);
+  }
+  .pnc-portal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    z-index: 50;
+  }
+  .pnc-auth-split {
+    grid-template-columns: 1fr;
+  }
+  .pnc-auth-brand-pane {
+    padding: 24px 20px;
+  }
+  .pnc-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pnc-container {
+    padding: 0 16px;
+  }
+  .pnc-portal-content {
+    padding: 16px;
+  }
+  .pnc-portal-topbar {
+    padding: 10px 16px;
+  }
+  .pnc-grid-2,
+  .pnc-grid-4,
+  .pnc-grid-5 {
+    grid-template-columns: 1fr;
+  }
+  .pnc-card {
+    padding: 16px;
+  }
+}
+
+@media print {
+  .no-print,
+  .pnc-portal-sidebar,
+  .pnc-portal-topbar {
+    display: none !important;
+  }
+  .pnc-portal-shell {
+    display: block;
+  }
+  .pnc-card {
+    box-shadow: none;
+    border-color: #cbd5e1;
+  }
 }

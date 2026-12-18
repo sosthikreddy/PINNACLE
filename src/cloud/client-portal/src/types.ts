@@ -13,7 +13,9 @@
  * criminal law.
  */
 
-export interface PosVariantPlan {
+export type BillingCycle = "FREE_TRIAL" | "MONTHLY" | "ANNUAL";
+
+export interface PosVariantCatalogItem {
   id: string;
   displayName: string;
   description: string;
@@ -22,7 +24,7 @@ export interface PosVariantPlan {
   monthlyPriceUsd: number;
 }
 
-export interface AddOnModuleOption {
+export interface AddOnModuleItem {
   id: string;
   label: string;
   required: boolean;
@@ -31,14 +33,51 @@ export interface AddOnModuleOption {
 export interface PublicPlansCatalog {
   defaultTrialDays: number;
   supportedGateways: string[];
-  posVariants: PosVariantPlan[];
-  addOnModules: AddOnModuleOption[];
+  posVariants: PosVariantCatalogItem[];
+  addOnModules: AddOnModuleItem[];
 }
 
-export interface ClientAuthSession {
+export interface JurisdictionCatalogItem {
+  packId: string;
+  version: string;
+  countryCode: string;
+  displayName: string;
+  currencyCode: string;
+  privacyRegime: string;
+  foodSafetyLabel: string;
+}
+
+export interface PaymentProviderCatalogItem {
+  providerId: string;
+  displayName: string;
+  supportedJurisdictions: string[];
+  supportedModes: string[];
+  apiDocsUrl: string;
+  driverType: string;
+  requiresOnlineRelay: boolean;
+  complianceNotes: string;
+}
+
+export interface AggregatorCatalogItem {
+  aggregatorId: string;
+  displayName: string;
+  supportedJurisdictions: string[];
+  apiDocsUrl: string;
+  adapterType: string;
+}
+
+export interface BusinessProfilePreset {
+  id: string;
+  displayName: string;
+  description: string;
+  legacyPosProfile: string;
+  recommendedModules: string[];
+}
+
+export interface ClientSession {
   accessToken: string;
   role: string;
-  accountId: string;
+  accountId?: string;
   tenantId: string;
   primaryOutletId: string;
   fullName: string;
@@ -49,132 +88,229 @@ export interface ClientAuthSession {
   licenseStatus?: string;
 }
 
-export interface LicenseRequestRecord {
+export interface TerminalCounts {
+  owner: number;
+  manager: number;
+  cashier: number;
+  captain: number;
+  kitchenStaff: number;
+  employee: number;
+}
+
+export interface ClientLicenseRequestRecord {
   requestId: string;
   tenantId: string;
   outletId: string;
+  outletName: string;
   posProfile: string;
   requestedModules: string[];
   terminalCounts: Record<string, number>;
-  requirementsNotes?: string | null;
+  requirementsNotes: string;
   planType: string;
   billingCycle: string;
-  paymentGateway?: string | null;
-  paymentReference?: string | null;
-  paymentAmountMinor: number;
+  paymentGateway?: string;
+  paymentReference?: string;
   paymentStatus: string;
-  refundStatus: string;
-  status: string;
-  licenseKey?: string | null;
-  rejectionReason?: string | null;
-  reviewNotes?: string | null;
+  paymentAmountMinor: number;
   trialDays: number;
-  approvedAtUtc?: string | null;
-  activatedAtUtc?: string | null;
-  expiresAtUtc?: string | null;
-  boundDeviceName?: string | null;
-  brandName: string;
-  jurisdictionPackId: string;
-  outletName: string;
+  outletCountRequested: number;
+  status: string;
+  licenseKey?: string;
+  rejectionReason?: string;
+  createdAtUtc: string;
+  submittedAtUtc?: string;
+  approvedAtUtc?: string;
+  activatedAtUtc?: string;
+  expiresAtUtc?: string;
 }
 
-export interface DownloadArtifactItem {
+export interface ClientLicenseRequestEnvelope {
+  exists: boolean;
+  request?: ClientLicenseRequestRecord;
+}
+
+export interface SoftwareArtifact {
   artifactId: string;
   platform: string;
   displayName: string;
   description: string;
   version: string;
   fileName: string;
-  sha256Hex?: string | null;
+  sha256Hex: string;
   signedDownloadUrl: string;
 }
 
-export interface SoftwareDownloadsPayload {
+export interface SoftwareDownloadsResponse {
   unlocked: boolean;
   requestId?: string;
   status: string;
-  licenseKey?: string | null;
-  posProfile?: string | null;
+  licenseKey?: string;
+  posProfile?: string;
   planType?: string;
   trialDays?: number;
-  approvedAtUtc?: string | null;
-  activatedAtUtc?: string | null;
-  expiresAtUtc?: string | null;
-  rejectionReason?: string | null;
-  message?: string;
-  artifacts: DownloadArtifactItem[];
+  approvedAtUtc?: string;
+  activatedAtUtc?: string;
+  expiresAtUtc?: string;
+  rejectionReason?: string;
+  message: string;
+  artifacts: SoftwareArtifact[];
 }
 
-export interface OwnerCloudDashboardPayload {
+export interface CloudDashboardResponse {
   tenant: {
     tenantId: string;
     brandName: string;
     legalName: string;
     jurisdictionPackId: string;
+    posProfile: string;
     licenseStatus: string;
-    revocationReason?: string | null;
+    licenseRevokedReason?: string;
   };
   totals: {
-    outletCount: number;
-    totalOrdersToday: number;
-    totalGrossSalesMinorToday: number;
-    totalTaxMinorToday: number;
+    activeOutlets: number;
+    ordersToday: number;
+    grossSalesMinor: number;
+    taxCollectedMinor: number;
   };
   outlets: Array<{
     outletId: string;
     outletCode: string;
-    displayName: string;
-    posProfile: string;
-    status: string;
-    menuItemCount: number;
-    activeTablesCount: number;
-    pendingOutboxCount: number;
-    todayOrdersCount: number;
-    todayGrossSalesMinor: number;
-    todayTaxMinor: number;
-    lastSyncUtc?: string | null;
-    enabledModules: string[];
+    outletName: string;
+    isOnline: boolean;
+    activeShiftId?: string;
+    ordersToday: number;
+    grossSalesMinor: number;
+    outboxBacklog: number;
+    lastSyncUtc?: string;
   }>;
   recentSyncedOrders: Array<{
-    syncRecordId: string;
-    outletName: string;
-    localOrderRef: string;
+    syncEventId: string;
+    outletId: string;
+    orderNumber: string;
     channel: string;
-    orderTotalMinor: number;
-    taxMinor: number;
-    itemCount: number;
-    status: string;
+    grandTotalMinor: number;
+    taxTotalMinor: number;
     occurredAtUtc: string;
+    syncedAtUtc: string;
   }>;
 }
 
-export interface OwnerCloudPulsePayload {
-  metrics: Array<{
-    outletId: string;
-    outletName: string;
-    cashVarianceMinor: number;
-    voidCountToday: number;
-    refundCountToday: number;
-    unacknowledgedMarginAlerts: number;
-    overloadedKitchenStations: number;
-  }>;
+export interface CloudPulseResponse {
+  metrics: {
+    totalCashVarianceMinor: number;
+    totalVoidCount: number;
+    totalRefundCount: number;
+    totalMarginAlertCount: number;
+    outletSnapshots: Array<{
+      outletId: string;
+      outletCode: string;
+      outletName: string;
+      cashVarianceMinor: number;
+      voidCount: number;
+      refundCount: number;
+      marginAlertCount: number;
+      capturedAtUtc: string;
+    }>;
+  };
   approvals: Array<{
     approvalId: string;
     outletId: string;
-    outletName: string;
-    requestType: string;
-    requestedByName: string;
-    requestedAmountMinor: number;
+    outletName?: string;
+    actionType: string;
+    requestedBy: string;
+    amountMinor: number;
     reason: string;
     status: string;
-    signedOverrideToken?: string | null;
+    createdAtUtc: string;
   }>;
 }
 
-export function formatMoney(minor: number, pack = "IN-GST-DPDP"): string {
-  const major = (minor / 100).toFixed(2);
-  if (pack.startsWith("US")) return `$${major}`;
-  if (pack.startsWith("EU")) return `EUR ${major}`;
-  if (pack.startsWith("GCC")) return `SAR ${major}`;
-  return `INR ${major}`;
+export interface TenantOutletSummary {
+  outletId: string;
+  outletCode: string;
+  outletName: string;
+  posProfile: string;
+  status: string;
+  createdAtUtc?: string;
+}
+
+export interface TenantOutletDetail {
+  outletId: string;
+  outletCode: string;
+  outletName: string;
+  posProfile: string;
+  status: string;
+  paymentProviders: Array<{
+    providerId: string;
+    paymentMode: string;
+    merchantRefMasked: string;
+    isEnabled: boolean;
+    updatedAtUtc?: string;
+  }>;
+}
+
+export interface BillingOrderResponse {
+  orderId: string;
+  requestId: string;
+  gateway: string;
+  gatewayOrderRef: string;
+  expectedAmountMinor: number;
+  currencyCode: string;
+  billingCycle: string;
+  status: string;
+  verificationRequired: boolean;
+  gatewayConfigured: boolean;
+  message: string;
+  createdAtUtc: string;
+}
+
+export interface BillingTransactionItem {
+  orderId: string;
+  invoiceNumber: string;
+  planType: string;
+  billingCycle: string;
+  gateway: string;
+  gatewayOrderRef: string;
+  amountMinor: number;
+  currencyCode: string;
+  status: string;
+  webhookVerifiedAtUtc?: string;
+  createdAtUtc: string;
+}
+
+export interface TenantDeviceItem {
+  deviceId: string;
+  outletId: string;
+  outletName: string;
+  deviceRole: string;
+  certFingerprint: string;
+  trustStatus: string;
+  issuedAtUtc: string;
+  revokedAtUtc?: string;
+}
+
+export interface SupportTicketItem {
+  ticketId: string;
+  outletId: string;
+  outletName?: string;
+  severity: string;
+  subject: string;
+  status: string;
+  createdAtUtc: string;
+}
+
+export interface ActivationKitPayload {
+  schemaVersion: string;
+  tenantId: string;
+  outletId: string;
+  outletCode: string;
+  brandName: string;
+  jurisdictionPackId: string;
+  licenseStatus: string;
+  posProfile: string;
+  cloudControlPlaneUrl: string;
+  cloudSyncToken: string;
+  publicKeyBase64: string;
+  signedBundleJson: string;
+  signedBundleSignature: string;
 }

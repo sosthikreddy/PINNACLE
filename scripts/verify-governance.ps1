@@ -132,7 +132,7 @@ foreach ($f in $filesToScan) {
 }
 
 # 4. CycloneDX SBOM & Permissive License Gate
-$allowedLicenses = @("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "PostgreSQL", "ISC", "0BSD", "Unlicense", "PSF-2.0")
+$allowedLicenses = @("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "PostgreSQL", "ISC", "0BSD", "Unlicense", "PSF-2.0", "MS-Windows-SDK")
 $blockedLicenseRegex = '(?i)\b(GPL|AGPL|LGPL|SSPL|BUSL|BSL|Sleepycat|SixLabors|Commercial|Proprietary|UNKNOWN)\b'
 $components = [System.Collections.Generic.List[hashtable]]::new()
 
@@ -206,12 +206,23 @@ foreach ($af in $assetsFiles) {
             $pkgName = $parts[0]
             $pkgVer = if ($parts.Length -gt 1) { $parts[1] } else { "0.0.0" }
             $lic = "UNKNOWN"
-            $nugetRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE ".nuget\packages" }
-            $nuspecPath = Join-Path (Join-Path (Join-Path $nugetRoot $pkgName.ToLowerInvariant()) $pkgVer) "$($pkgName.ToLowerInvariant()).nuspec"
+            $userHome = if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { $env:USERPROFILE } else { $HOME }
+            $nugetRoot = if (-not [string]::IsNullOrWhiteSpace($env:NUGET_PACKAGES)) { $env:NUGET_PACKAGES } else { Join-Path (Join-Path $userHome ".nuget") "packages" }
+            $pkgDir = Join-Path (Join-Path $nugetRoot $pkgName.ToLowerInvariant()) $pkgVer
+            $nuspecPath = Join-Path $pkgDir "$($pkgName.ToLowerInvariant()).nuspec"
             if (Test-Path $nuspecPath) {
                 [xml]$nuspec = Get-Content -Path $nuspecPath -Encoding UTF8
                 $ns = $nuspec.package.metadata
-                if ($ns.license -and $ns.license.InnerText) {
+                if ($ns.license -and $ns.license.type -eq "file" -and $ns.license.InnerText) {
+                    $embeddedLicPath = Join-Path $pkgDir $ns.license.InnerText.Trim()
+                    if (Test-Path $embeddedLicPath) {
+                        $embeddedText = Get-Content -Path $embeddedLicPath -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+                        if ($embeddedText -match 'Permission is hereby granted, free of charge') { $lic = "MIT" }
+                        elseif ($embeddedText -match 'Redistribution and use in source and binary forms' -and $embeddedText -match 'may be used to endorse or promote products') { $lic = "BSD-3-Clause" }
+                        elseif ($embeddedText -match 'Redistribution and use in source and binary forms') { $lic = "BSD-2-Clause" }
+                        elseif ([string]$ns.authors -match 'Microsoft' -and $embeddedText -match 'MICROSOFT SOFTWARE LICENSE TERMS' -and $embeddedText -match 'MICROSOFT WINDOWS APP SDK') { $lic = "MS-Windows-SDK" }
+                    }
+                } elseif ($ns.license -and $ns.license.InnerText) {
                     $lic = $ns.license.InnerText.Trim()
                 } elseif ($ns.licenseUrl) {
                     $url = [string]$ns.licenseUrl
@@ -220,6 +231,7 @@ foreach ($af in $assetsFiles) {
                     elseif ($url -match 'BSD-3-Clause|licenses\.nuget\.org/BSD-3-Clause') { $lic = "BSD-3-Clause" }
                     elseif ($url -match 'BSD-2-Clause|licenses\.nuget\.org/BSD-2-Clause') { $lic = "BSD-2-Clause" }
                     elseif ($url -match 'postgresql\.org/about/licence') { $lic = "PostgreSQL" }
+                    elseif ([string]$ns.authors -match 'Microsoft' -and $url -match 'aka\.ms/WinSDKLicenseURL') { $lic = "MS-Windows-SDK" }
                 }
             }
             $components.Add(@{

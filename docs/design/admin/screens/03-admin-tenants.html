@@ -1,0 +1,667 @@
+﻿<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Tenants &amp; Isolation Registry — PINNACLE Operations Control Plane</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "on-primary-fixed": "#131b2e",
+            "inverse-on-surface": "#edf1f5",
+            "on-tertiary-fixed-variant": "#574425",
+            "on-surface-variant": "#45464d",
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "tertiary-fixed-dim": "#dec29a",
+            "surface": "#f6fafe",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-container": "#7c839b",
+            "on-secondary-container": "#745700",
+            "on-tertiary": "#ffffff",
+            "tertiary": "#000000",
+            "on-secondary-fixed-variant": "#5a4300",
+            "outline-variant": "#c6c6cd",
+            "primary-container": "#131b2e",
+            "secondary": "#775a00",
+            "primary-fixed": "#dae2fd",
+            "inverse-surface": "#2c3134",
+            "inverse-primary": "#bec6e0",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-surface": "#171c1f",
+            "on-error": "#ffffff",
+            "secondary-fixed-dim": "#eec153",
+            "error-container": "#ffdad6",
+            "on-background": "#171c1f",
+            "on-secondary-fixed": "#251a00",
+            "on-tertiary-container": "#98805d",
+            "primary-fixed-dim": "#bec6e0",
+            "surface-bright": "#f6fafe",
+            "surface-container-low": "#f0f4f8",
+            "on-primary": "#ffffff",
+            "surface-tint": "#565e74",
+            "surface-container-high": "#e4e9ed",
+            "secondary-fixed": "#ffdf9a",
+            "secondary-container": "#fdce5f",
+            "on-tertiary-fixed": "#271901",
+            "surface-container": "#eaeef2",
+            "background": "#f6fafe",
+            "tertiary-container": "#271901",
+            "tertiary-fixed": "#fcdeb5",
+            "surface-variant": "#dfe3e7",
+            "outline": "#76777d",
+            "primary": "#000000",
+            "surface-container-highest": "#dfe3e7",
+            "surface-dim": "#d6dade"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["IBM Plex Sans"],
+            "display": ["IBM Plex Sans"],
+            "body": ["IBM Plex Sans"],
+            "label": ["JetBrains Mono"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface antialiased min-h-screen flex">
+<!-- SideNavBar (Fixed Deep Obsidian Rail) -->
+<aside class="fixed left-0 top-0 bottom-0 flex flex-col justify-between py-4 px-3 z-50 w-64 h-screen bg-primary-container border-r border-outline-variant">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-3 py-2 mb-6">
+<div class="w-8 h-8 rounded bg-secondary-container flex items-center justify-center text-on-secondary-fixed font-headline font-bold text-sm shrink-0">
+          P
+        </div>
+<div class="flex flex-col">
+<span class="text-base font-headline font-bold text-on-primary tracking-tight">PINNACLE</span>
+<span class="font-label text-xs text-on-primary-container">Control Plane v2.4</span>
+</div>
+</div>
+<!-- Primary Navigation -->
+<nav class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="dashboard">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-r text-sm font-body text-secondary-container font-semibold border-l-2 border-secondary-container bg-inverse-surface/30 transition-colors" href="/tenants">
+<span class="material-symbols-outlined text-lg" data-icon="storefront">storefront</span>
+<span>Tenants</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="admin_panel_settings">admin_panel_settings</span>
+<span>Operators</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="receipt_long">receipt_long</span>
+<span>Audit Log</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="verified_user">verified_user</span>
+<span>Security</span>
+</a>
+</nav>
+</div>
+<!-- Footer Navigation -->
+<div class="pt-4 border-t border-outline/30 space-y-1">
+<a class="flex items-center justify-between px-3 py-2 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-lg" data-icon="dns">dns</span>
+<span>System Status</span>
+</div>
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="logout">logout</span>
+<span>Sign Out</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 ml-64 flex flex-col min-h-screen">
+<!-- TopNavBar (Institutional Control Bar) -->
+<header class="sticky top-0 flex justify-between items-center w-full px-6 h-14 z-40 bg-primary-container border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="text-lg font-headline font-bold tracking-tight text-on-primary">PINNACLE Operations</span>
+<span class="text-on-primary-container font-label text-xs">|</span>
+<span class="font-label text-xs text-secondary-container tracking-wider">INTERNAL CONTROL PLANE</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-1">
+<button class="p-2 rounded text-on-primary-container hover:text-on-primary transition-colors active:scale-95" title="Security Posture" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="shield">shield</span>
+</button>
+<button class="p-2 rounded text-on-primary-container hover:text-on-primary transition-colors active:scale-95" title="Ops Terminal" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="terminal">terminal</span>
+</button>
+<button class="p-2 rounded text-on-primary-container hover:text-on-primary transition-colors active:scale-95" title="Documentation" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="help">help</span>
+</button>
+</div>
+<div class="h-5 w-px bg-outline/40"></div>
+<div class="flex items-center gap-2.5">
+<div class="text-right hidden sm:block">
+<div class="text-xs font-headline font-semibold text-on-primary leading-none">M. Vance</div>
+<div class="font-label text-[10px] text-on-primary-container mt-0.5">SUPER_ADMIN</div>
+</div>
+<img alt="Super Admin Operator Avatar" class="w-8 h-8 rounded object-cover border border-outline/50" data-alt="A clean, professional corporate headshot of a senior platform operations administrator in a modern, minimalist light-gray studio setting. The lighting is crisp and balanced, reflecting a high-trust enterprise security aesthetic with subtle cool slate tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDSfmdBmtx3E4AK5Mhy3ZXLIPP6aiu50RarDZKA_tLESlqtIjQXV78r9hComOfsVIR9XFfqgeMTqCkucfjTbfbBmU4ITkf_TlB7HFHF7-BrcWy4cYvEFxSbZqqb7rYW3TKW6QlwNhsS4rgW0LjW3C0MRVda21HXf-sPZ4uBR_rK_w8cToHfmcPUnUW-IwCWUrPHNcJEt0nX7wxaH-c4xrgHaaHlHJe0814LKkk_YYi4thwLQEj23p1tVOnmLMWLYw"/>
+</div>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 p-6 space-y-5">
+<!-- Page Header & Isolation Badge -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+<div>
+<div class="flex items-center gap-2 text-xs font-label text-on-surface-variant mb-1">
+<span>CONTROL PLANE</span>
+<span>/</span>
+<span class="text-on-surface font-medium">TENANTS</span>
+</div>
+<h1 class="text-2xl font-headline font-bold text-on-surface tracking-tight">Tenants &amp; Isolation Registry</h1>
+</div>
+<!-- Prominent Privacy / Isolation Badge -->
+<div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant">
+<span class="material-symbols-outlined text-lg text-secondary" data-icon="verified_user">verified_user</span>
+<span class="text-xs font-medium text-on-surface">
+            Zero restaurant bills/menus/customer PII exposed to platform admins
+          </span>
+</div>
+</div>
+<!-- Summary KPI Strip (Bento-style compact metrics) -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<div class="text-xs font-label text-on-surface-variant">TOTAL TENANTS</div>
+<div class="mt-1 flex items-baseline justify-between">
+<span class="text-2xl font-headline font-bold text-on-surface">7</span>
+<span class="text-xs font-label text-on-surface-variant">4 Jurisdictions</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<div class="text-xs font-label text-on-surface-variant">ACTIVE LICENSES</div>
+<div class="mt-1 flex items-baseline justify-between">
+<span class="text-2xl font-headline font-bold text-on-surface">4</span>
+<span class="text-xs font-label text-on-primary-fixed-variant bg-primary-fixed px-1.5 py-0.5 rounded">HEALTHY</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<div class="text-xs font-label text-on-surface-variant">PENDING SETUP</div>
+<div class="mt-1 flex items-baseline justify-between">
+<span class="text-2xl font-headline font-bold text-on-surface">2</span>
+<span class="text-xs font-label text-on-secondary-fixed bg-secondary-fixed px-1.5 py-0.5 rounded">PROVISIONING</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<div class="text-xs font-label text-on-surface-variant">REVOKED / SUSPENDED</div>
+<div class="mt-1 flex items-baseline justify-between">
+<span class="text-2xl font-headline font-bold text-on-surface">1</span>
+<span class="text-xs font-label text-on-error-container bg-error-container px-1.5 py-0.5 rounded">ISOLATED</span>
+</div>
+</div>
+</div>
+<!-- Search & Filter Toolbar -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 space-y-3">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+<!-- Search Input -->
+<div class="relative flex-1 max-w-md">
+<span class="material-symbols-outlined text-lg text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" data-icon="search">search</span>
+<input class="w-full pl-9 pr-3 py-2 text-sm bg-surface-container-low border border-outline-variant rounded text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container" id="tenant-search" placeholder="Search by brand, legal name, or tenant ID (e.g. org_9f82a1c4)..." type="text"/>
+</div>
+<!-- Status Filter Pills -->
+<div class="flex flex-wrap items-center gap-1.5" id="status-filters">
+<span class="text-xs font-label text-on-surface-variant mr-1">STATUS:</span>
+<button class="filter-status-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-primary-container text-on-primary transition-colors" data-status="ALL" type="button">All</button>
+<button class="filter-status-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-status="ACTIVE" type="button">ACTIVE</button>
+<button class="filter-status-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-status="PENDING_SETUP" type="button">PENDING_SETUP</button>
+<button class="filter-status-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-status="REVOKED" type="button">REVOKED</button>
+</div>
+</div>
+<!-- Jurisdiction Filter Pills -->
+<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-outline-variant/60" id="jurisdiction-filters">
+<span class="text-xs font-label text-on-surface-variant mr-1">JURISDICTION:</span>
+<button class="filter-jur-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-primary-container text-on-primary transition-colors" data-jurisdiction="ALL" type="button">All</button>
+<button class="filter-jur-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-jurisdiction="US-NY" type="button">US-NY</button>
+<button class="filter-jur-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-jurisdiction="EU-DE" type="button">EU-DE</button>
+<button class="filter-jur-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-jurisdiction="SG" type="button">SG</button>
+<button class="filter-jur-btn px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors" data-jurisdiction="UK" type="button">UK</button>
+</div>
+</div>
+<!-- High-Density Tenants Directory Table -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant text-xs font-label text-on-surface-variant">
+<th class="py-3 px-4 font-semibold">BRAND &amp; LEGAL NAME</th>
+<th class="py-3 px-4 font-semibold">TENANT ID</th>
+<th class="py-3 px-4 font-semibold">VERTICAL &amp; CONFIG</th>
+<th class="py-3 px-4 font-semibold">JURISDICTION PACK</th>
+<th class="py-3 px-4 font-semibold">OUTLETS</th>
+<th class="py-3 px-4 font-semibold">LICENSE STATUS</th>
+<th class="py-3 px-4 font-semibold">LAST HEARTBEAT</th>
+<th class="py-3 px-4 font-semibold text-right">ACTION</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/70 text-sm" id="tenants-table-body">
+<!-- Row 1 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="US-NY" data-search="aurelia hospitality group aurelia fine dining llc org_9f82a1c4" data-status="ACTIVE">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Aurelia Hospitality Group</div>
+<div class="text-xs text-on-surface-variant">Aurelia Fine Dining LLC</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_9f82a1c4</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">Fine Dining</div>
+<div class="font-label text-xs text-on-surface-variant">v2.4.1</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">US-NY Tax/Fiscal</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">18 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-primary-fixed text-on-primary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-primary-fixed-variant"></span>
+                    ACTIVE
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-primary-container h-2 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-2.5 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-4 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3.5 rounded-sm"></span>
+<span class="w-1 bg-secondary h-4 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-on-surface-variant">12s ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_9f82a1c4">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="EU-DE" data-search="krono brasserie collective krono gastronomie gmbh org_4c19e8b2" data-status="ACTIVE">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Krono Brasserie Collective</div>
+<div class="text-xs text-on-surface-variant">Krono Gastronomie GmbH</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_4c19e8b2</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">Casual Dining</div>
+<div class="font-label text-xs text-on-surface-variant">v2.4.0</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">EU-DE TSE/Fiscal</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">34 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-primary-fixed text-on-primary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-primary-fixed-variant"></span>
+                    ACTIVE
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-4 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-2.5 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-secondary h-3.5 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-on-surface-variant">28s ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_4c19e8b2">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="SG" data-search="merlion hawker &amp; co merlion f&amp;b pte ltd org_7a31d0f9" data-status="PENDING_SETUP">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Merlion Hawker &amp; Co.</div>
+<div class="text-xs text-on-surface-variant">Merlion F&amp;B Pte. Ltd.</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_7a31d0f9</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">QSR / Food Hall</div>
+<div class="font-label text-xs text-on-surface-variant">v2.4.1-rc2</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">SG IRAS GST</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">6 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-secondary-fixed text-on-secondary-fixed">
+<span class="w-1.5 h-1.5 rounded-full bg-on-secondary-fixed"></span>
+                    PENDING_SETUP
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-outline-variant h-1.5 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-2 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1.5 rounded-sm"></span>
+<span class="w-1 bg-secondary h-2.5 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1.5 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-on-surface-variant">14m ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_7a31d0f9">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="UK" data-search="thameside tavern group thameside pubs ltd org_1e55b7a0" data-status="REVOKED">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Thameside Tavern Group</div>
+<div class="text-xs text-on-surface-variant">Thameside Pubs Ltd.</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_1e55b7a0</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">Pubs &amp; Bars</div>
+<div class="font-label text-xs text-on-surface-variant">v2.3.8</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">UK HMRC MTD</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">11 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-error-container text-on-error-container">
+<span class="w-1.5 h-1.5 rounded-full bg-on-error-container"></span>
+                    REVOKED
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-outline-variant h-1 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1 rounded-sm"></span>
+<span class="w-1 bg-error h-1 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-error">9d ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_1e55b7a0">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="US-NY" data-search="solstice bakery &amp; roasters solstice artisanal inc org_6d04c2e1" data-status="ACTIVE">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Solstice Bakery &amp; Roasters</div>
+<div class="text-xs text-on-surface-variant">Solstice Artisanal Inc.</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_6d04c2e1</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">Cafe &amp; Bakery</div>
+<div class="font-label text-xs text-on-surface-variant">v2.4.1</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">US-NY Tax/Fiscal</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">27 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-primary-fixed text-on-primary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-primary-fixed-variant"></span>
+                    ACTIVE
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-primary-container h-3.5 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-4 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3.5 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-4 rounded-sm"></span>
+<span class="w-1 bg-secondary h-4 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-on-surface-variant">4s ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_6d04c2e1">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 6 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="SG" data-search="orchard omakase holdings orchard culinary pte ltd org_8b93f4a7" data-status="ACTIVE">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Orchard Omakase Holdings</div>
+<div class="text-xs text-on-surface-variant">Orchard Culinary Pte. Ltd.</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_8b93f4a7</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">Fine Dining</div>
+<div class="font-label text-xs text-on-surface-variant">v2.4.1</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">SG IRAS GST</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">4 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-primary-fixed text-on-primary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-primary-fixed-variant"></span>
+                    ACTIVE
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-primary-container h-2.5 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3.5 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-3 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-4 rounded-sm"></span>
+<span class="w-1 bg-secondary h-3.5 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-on-surface-variant">19s ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_8b93f4a7">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 7 -->
+<tr class="tenant-row hover:bg-surface-container-low/60 transition-colors" data-jurisdiction="UK" data-search="albion kitchen &amp; larder albion hospitality uk ltd org_2f71a9d3" data-status="PENDING_SETUP">
+<td class="py-3.5 px-4">
+<div class="font-semibold text-on-surface">Albion Kitchen &amp; Larder</div>
+<div class="text-xs text-on-surface-variant">Albion Hospitality UK Ltd.</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs bg-surface-container-low px-2 py-1 rounded border border-outline-variant text-on-surface">org_2f71a9d3</span>
+</td>
+<td class="py-3.5 px-4">
+<div class="text-on-surface">Fast Casual</div>
+<div class="font-label text-xs text-on-surface-variant">v2.4.1-rc2</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="font-label text-xs text-on-surface">UK HMRC MTD</span>
+</td>
+<td class="py-3.5 px-4 font-medium text-on-surface">9 Outlets</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-label font-medium bg-secondary-fixed text-on-secondary-fixed">
+<span class="w-1.5 h-1.5 rounded-full bg-on-secondary-fixed"></span>
+                    PENDING_SETUP
+                  </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div aria-hidden="true" class="flex items-end gap-0.5 h-4">
+<span class="w-1 bg-outline-variant h-2 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1.5 rounded-sm"></span>
+<span class="w-1 bg-secondary h-3 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-2 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-1.5 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-2 rounded-sm"></span>
+</div>
+<span class="font-label text-xs text-on-surface-variant">6m ago</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right">
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors" href="/tenants/org_2f71a9d3">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer / Pagination -->
+<div class="px-4 py-3 bg-surface-container-low border-t border-outline-variant flex items-center justify-between text-xs font-label text-on-surface-variant">
+<span id="visible-count">Showing 7 of 7 tenants</span>
+<div class="flex items-center gap-2">
+<span>ISOLATION MODE: STRICT_TENANT_BOUNDARY</span>
+</div>
+</div>
+</div>
+</main>
+<!-- Bottom Audit Footer -->
+<footer class="flex justify-between items-center w-full px-6 py-3 bg-surface-container-low border-t border-outline-variant">
+<div class="font-label text-xs text-on-surface-variant">
+        PINNACLE Internal Control Plane • Strict RBAC Enforced • All actions logged
+      </div>
+<div class="flex items-center gap-4 font-label text-xs">
+<a class="text-on-surface-variant hover:text-on-surface transition-colors" href="#">Security Policy</a>
+<a class="text-on-surface-variant hover:text-on-surface transition-colors" href="#">Audit Trail</a>
+<a class="text-on-surface-variant hover:text-on-surface transition-colors" href="#">Status</a>
+</div>
+</footer>
+</div>
+<script>
+    (function () {
+      const searchInput = document.getElementById('tenant-search');
+      const statusBtns = document.querySelectorAll('.filter-status-btn');
+      const jurBtns = document.querySelectorAll('.filter-jur-btn');
+      const rows = document.querySelectorAll('.tenant-row');
+      const countEl = document.getElementById('visible-count');
+
+      let activeStatus = 'ALL';
+      let activeJur = 'ALL';
+
+      function applyFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        let visible = 0;
+
+        rows.forEach(row => {
+          const status = row.getAttribute('data-status');
+          const jur = row.getAttribute('data-jurisdiction');
+          const searchHaystack = row.getAttribute('data-search').toLowerCase();
+
+          const matchesStatus = activeStatus === 'ALL' || status === activeStatus;
+          const matchesJur = activeJur === 'ALL' || jur === activeJur;
+          const matchesSearch = !query || searchHaystack.includes(query);
+
+          if (matchesStatus && matchesJur && matchesSearch) {
+            row.style.display = '';
+            visible++;
+          } else {
+            row.style.display = 'none';
+          }
+        });
+
+        countEl.textContent = `Showing ${visible} of ${rows.length} tenants`;
+      }
+
+      function updateButtonStyles(buttons, activeAttr, activeVal) {
+        buttons.forEach(btn => {
+          const val = btn.getAttribute(activeAttr);
+          if (val === activeVal) {
+            btn.className = btn.className
+              .replace('bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant', '')
+              .trim() + ' bg-primary-container text-on-primary';
+          } else {
+            btn.className = btn.className
+              .replace('bg-primary-container text-on-primary', '')
+              .trim() + ' bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant';
+          }
+        });
+      }
+
+      searchInput.addEventListener('input', applyFilters);
+
+      statusBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeStatus = btn.getAttribute('data-status');
+          updateButtonStyles(statusBtns, 'data-status', activeStatus);
+          applyFilters();
+        });
+      });
+
+      jurBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeJur = btn.getAttribute('data-jurisdiction');
+          updateButtonStyles(jurBtns, 'data-jurisdiction', activeJur);
+          applyFilters();
+        });
+      });
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,450 @@
+﻿<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE — Local-First Restaurant Management &amp; POS Platform</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#131b2e",
+            "surface-variant": "#e0e3e5",
+            "on-secondary-fixed-variant": "#574500",
+            "secondary-fixed": "#ffe088",
+            "surface-container-highest": "#e0e3e5",
+            "outline-variant": "#d1c5b0",
+            "primary-container": "#8b92aa",
+            "tertiary": "#375da1",
+            "on-tertiary": "#ffffff",
+            "on-surface": "#191c1e",
+            "on-secondary": "#ffffff",
+            "surface": "#f7f9fb",
+            "inverse-primary": "#bec6e0",
+            "error": "#ba1a1a",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#745c00",
+            "secondary-fixed-dim": "#e9c349",
+            "surface-tint": "#565e74",
+            "secondary": "#735c00",
+            "on-tertiary-fixed-variant": "#1a4588",
+            "tertiary-fixed-dim": "#adc6ff",
+            "surface-dim": "#d8dadc",
+            "surface-container-high": "#e6e8ea",
+            "outline": "#807664",
+            "secondary-container": "#fed65b",
+            "on-secondary-fixed": "#241a00",
+            "on-error": "#ffffff",
+            "primary-fixed": "#dae2fd",
+            "on-tertiary-container": "#002960",
+            "tertiary-container": "#6e92da",
+            "surface-container-low": "#f2f4f6",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#2d3133",
+            "on-error-container": "#93000a",
+            "primary-fixed-dim": "#bec6e0",
+            "on-tertiary-fixed": "#001a41",
+            "on-primary-fixed-variant": "#3f465c",
+            "tertiary-fixed": "#d8e2ff",
+            "on-surface-variant": "#4e4636",
+            "background": "#f7f9fb",
+            "surface-container": "#eceef0",
+            "inverse-on-surface": "#eff1f3",
+            "on-primary-container": "#232b3f",
+            "surface-bright": "#f7f9fb",
+            "on-primary": "#ffffff",
+            "primary": "#565e74",
+            "on-background": "#191c1e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f7f9fb;
+      color: #191c1e;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-secondary-container selection:text-on-secondary-fixed">
+<!-- 1. Sticky Top Navbar -->
+<header class="sticky top-0 w-full z-50 bg-surface dark:bg-inverse-surface shadow-sm dark:shadow-none">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 py-4">
+<!-- Brand Logo -->
+<a class="flex items-center gap-2.5 group" href="#">
+<div class="w-8 h-8 rounded-lg bg-on-primary-fixed flex items-center justify-center text-secondary-container shadow-sm">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">change_history</span>
+</div>
+<span class="font-headline text-xl font-extrabold tracking-tight text-on-surface dark:text-inverse-on-surface">PINNACLE</span>
+</a>
+<!-- Desktop Navigation Links -->
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-on-surface-variant dark:text-surface-variant font-medium text-sm hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#features">Features</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium text-sm hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#solutions">Solutions</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium text-sm hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#integrations">Integrations</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium text-sm hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#pricing">Pricing</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium text-sm hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#about">About</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium text-sm hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#contact">Contact</a>
+</nav>
+<!-- Trailing Actions -->
+<div class="flex items-center gap-3">
+<a class="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-on-surface dark:text-inverse-on-surface hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200 active:scale-95 transition-transform duration-150" href="#signin">
+          Owner Sign In
+        </a>
+<a class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-on-primary-fixed text-on-primary text-sm font-semibold shadow-sm hover:bg-on-primary-container transition-colors duration-200 active:scale-95 transition-transform duration-150" href="#trial">
+          Start 14-Day Trial
+        </a>
+</div>
+</div>
+</header>
+<main>
+<!-- 2. Asymmetric Editorial Hero -->
+<section class="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28">
+<div class="max-w-7xl mx-auto px-6">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+<!-- Left Column (Editorial Copy) -->
+<div class="lg:col-span-7 space-y-7">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/70 shadow-sm">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label text-xs font-medium text-on-surface-variant tracking-tight">LOCAL-FIRST ARCHITECTURE · 5 ANDROID APPS</span>
+</div>
+<h1 class="font-headline text-4xl sm:text-5xl lg:text-[3.25rem] font-extrabold tracking-tight text-on-surface leading-[1.12]">
+              Restaurant POS built for full-speed offline counters and safe cloud visibility
+            </h1>
+<p class="font-body text-lg text-on-surface-variant leading-relaxed max-w-2xl">
+              Run your entire floor on a dedicated local outlet hub that never stalls when internet drops. Pair seamlessly with 5 purpose-built Android apps—<span class="font-semibold text-on-surface">Captain, KDS, Owner, Manager, and Attendance</span>—for sub-second KOT routing and real-time multi-outlet reconciliation.
+            </p>
+<div class="flex flex-wrap items-center gap-4 pt-2">
+<a class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-on-primary-fixed text-on-primary font-semibold text-sm shadow-sm hover:bg-on-primary-container transition-colors duration-200 active:scale-95" href="#trial">
+<span>Start 14-Day Free Trial</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</a>
+<a class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors duration-200 active:scale-95" href="#editions">
+<span>Explore POS Editions</span>
+</a>
+</div>
+<!-- Compact 5-App Ecosystem Strip -->
+<div class="pt-4 border-t border-outline-variant/50 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-label text-on-surface-variant">
+<span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-sm text-secondary">tablet_android</span> Captain</span>
+<span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-sm text-secondary">skillet</span> KDS</span>
+<span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-sm text-secondary">monitoring</span> Owner</span>
+<span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-sm text-secondary">admin_panel_settings</span> Manager</span>
+<span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-sm text-secondary">badge</span> Attendance</span>
+</div>
+</div>
+<!-- Right Column (Architectural Preview Card) -->
+<div class="lg:col-span-5">
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 shadow-lg overflow-hidden">
+<!-- Card Top Bar -->
+<div class="px-5 py-3.5 bg-surface-container-low border-b border-outline-variant/60 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container border border-secondary/40"></span>
+<span class="font-label text-xs font-semibold text-on-surface">HUB-MUM-04 · LAN PRIMARY</span>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label text-[11px] font-medium">
+<span class="material-symbols-outlined text-xs">wifi_tethering</span>
+                  LOCAL SYNC 12ms
+                </span>
+</div>
+<!-- Operational UI Preview Body -->
+<div class="p-5 space-y-4">
+<!-- Active Counter & KDS Split -->
+<div class="grid grid-cols-2 gap-3">
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label text-[11px] text-on-surface-variant">COUNTER 01</span>
+<span class="font-label text-[11px] font-semibold text-tertiary">ACTIVE</span>
+</div>
+<p class="font-headline text-lg font-bold text-on-surface">Table 14</p>
+<p class="text-xs text-on-surface-variant mt-0.5">4 Covers · Captain: R. Nair</p>
+</div>
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label text-[11px] text-on-surface-variant">KDS STATION</span>
+<span class="font-label text-[11px] font-semibold text-secondary">PREP 04:18</span>
+</div>
+<p class="font-headline text-lg font-bold text-on-surface">KOT #4092</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Hot Kitchen · 3 Items</p>
+</div>
+</div>
+<!-- Live Ticket Queue -->
+<div class="rounded-lg border border-outline-variant/60 divide-y divide-outline-variant/50">
+<div class="px-3.5 py-2.5 flex items-center justify-between bg-surface-container-lowest">
+<div class="flex items-center gap-2.5">
+<span class="font-label text-xs font-semibold text-on-surface">#4092</span>
+<span class="text-xs font-medium text-on-surface-variant">Truffle Mushroom Risotto (x2)</span>
+</div>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-medium">FIRING</span>
+</div>
+<div class="px-3.5 py-2.5 flex items-center justify-between bg-surface-container-lowest">
+<div class="flex items-center gap-2.5">
+<span class="font-label text-xs font-semibold text-on-surface">#4091</span>
+<span class="text-xs font-medium text-on-surface-variant">Artisan Sourdough &amp; Burrata</span>
+</div>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-medium">READY</span>
+</div>
+<div class="px-3.5 py-2.5 flex items-center justify-between bg-surface-container-lowest">
+<div class="flex items-center gap-2.5">
+<span class="font-label text-xs font-semibold text-on-surface">#4090</span>
+<span class="text-xs font-medium text-on-surface-variant">Cold Brew Tonic · Counter QSR</span>
+</div>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-medium">SETTLED</span>
+</div>
+</div>
+<!-- Bottom Hardware Telemetry -->
+<div class="pt-2 flex items-center justify-between text-xs font-label text-on-surface-variant">
+<span>CLOUD QUEUE: 0 PENDING</span>
+<span>ED25519: VERIFIED</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Hospitality Vertical Selector Strip -->
+<section class="py-10 bg-surface-container-low border-y border-outline-variant/60" id="solutions">
+<div class="max-w-7xl mx-auto px-6">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+<div>
+<span class="font-label text-xs font-semibold uppercase tracking-wider text-secondary">HOSPITALITY VERTICALS</span>
+<h2 class="font-headline text-xl font-bold text-on-surface mt-1">Tailored workflows for every service model</h2>
+</div>
+<p class="text-sm text-on-surface-variant max-w-md" id="vertical-summary">
+            Full-service floor maps, course firing, sommelier notes, and split-check billing.
+          </p>
+</div>
+<div aria-label="Hospitality Verticals" class="flex items-center gap-3 overflow-x-auto pb-2" role="tablist">
+<button class="vertical-tab shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-on-primary-fixed text-on-primary text-sm font-semibold shadow-sm transition-all duration-150" data-desc="Full-service floor maps, course firing, sommelier notes, and split-check billing." data-vertical="fine-dining" type="button">
+<span class="material-symbols-outlined text-base">restaurant</span>
+            Fine Dining
+          </button>
+<button class="vertical-tab shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface text-sm font-medium transition-all duration-150" data-desc="Rapid modifier combos, morning rush queue busting, and batch inventory tracking." data-vertical="cafe-bakery" type="button">
+<span class="material-symbols-outlined text-base">local_cafe</span>
+            Cafe &amp; Bakery
+          </button>
+<button class="vertical-tab shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface text-sm font-medium transition-all duration-150" data-desc="Sub-second barcode &amp; combo billing, customer-facing displays, and token KDS." data-vertical="qsr-counter" type="button">
+<span class="material-symbols-outlined text-base">fastfood</span>
+            QSR Counter
+          </button>
+<button class="vertical-tab shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface text-sm font-medium transition-all duration-150" data-desc="Multi-brand aggregator routing, unified prep stations, and dispatch handoff." data-vertical="cloud-kitchen" type="button">
+<span class="material-symbols-outlined text-base">soup_kitchen</span>
+            Cloud Kitchen
+          </button>
+<button class="vertical-tab shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface text-sm font-medium transition-all duration-150" data-desc="Pre-authorized bar tabs, peg-level pour tracking, and happy-hour price rules." data-vertical="bar-lounge" type="button">
+<span class="material-symbols-outlined text-base">local_bar</span>
+            Bar &amp; Lounge
+          </button>
+<button class="vertical-tab shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface text-sm font-medium transition-all duration-150" data-desc="Centralized menu governance, franchise royalty ledgers, and cross-outlet analytics." data-vertical="enterprise-franchise" type="button">
+<span class="material-symbols-outlined text-base">domain</span>
+            Enterprise Franchise
+          </button>
+</div>
+</div>
+</section>
+<!-- 4. 3-Column Hardware & Architecture Pillar Section -->
+<section class="py-20 lg:py-24" id="features">
+<div class="max-w-7xl mx-auto px-6">
+<div class="max-w-2xl mb-14">
+<span class="font-label text-xs font-semibold uppercase tracking-wider text-secondary">CORE ARCHITECTURE</span>
+<h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface mt-2">
+            Engineered for zero-downtime hospitality operations
+          </h2>
+<p class="text-on-surface-variant mt-3 text-base leading-relaxed">
+            Built from the ground up with local-first resilience, cryptographic security, and multi-region fiscal compliance.
+          </p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+<!-- Pillar 1 -->
+<article class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-7 shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-11 h-11 rounded-lg bg-surface-container-low border border-outline-variant/60 flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-xl">router</span>
+</div>
+<span class="font-label text-[11px] font-medium px-2.5 py-1 rounded bg-surface-container-low text-on-surface-variant border border-outline-variant/50">LAN-FIRST</span>
+</div>
+<h3 class="font-headline text-xl font-bold text-on-surface mb-3">
+                Zero-Internet LAN Failover
+              </h3>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+                Your local outlet hub keeps every Captain tablet, KDS screen, and thermal printer running at full speed over local Wi-Fi—even during complete ISP outages.
+              </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/50 flex items-center justify-between font-label text-xs text-on-surface-variant">
+<span>SYNC: &lt;15ms LOCAL</span>
+<span class="text-tertiary font-semibold">AUTO-RECONCILE</span>
+</div>
+</article>
+<!-- Pillar 2 -->
+<article class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-7 shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-11 h-11 rounded-lg bg-surface-container-low border border-outline-variant/60 flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-xl">verified_user</span>
+</div>
+<span class="font-label text-[11px] font-medium px-2.5 py-1 rounded bg-surface-container-low text-on-surface-variant border border-outline-variant/50">ED25519</span>
+</div>
+<h3 class="font-headline text-xl font-bold text-on-surface mb-3">
+                Cryptographic Ed25519 Licensing
+              </h3>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+                Every outlet hub and terminal is authenticated with signed Ed25519 hardware keys, preventing unauthorized device pairing and ensuring tamper-evident audit logs.
+              </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/50 flex items-center justify-between font-label text-xs text-on-surface-variant">
+<span>OFFLINE VERIFY</span>
+<span class="text-tertiary font-semibold">SIGNED KEYS</span>
+</div>
+</article>
+<!-- Pillar 3 -->
+<article class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-7 shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-11 h-11 rounded-lg bg-surface-container-low border border-outline-variant/60 flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-xl">receipt_long</span>
+</div>
+<span class="font-label text-[11px] font-medium px-2.5 py-1 rounded bg-surface-container-low text-on-surface-variant border border-outline-variant/50">FISCAL PACKS</span>
+</div>
+<h3 class="font-headline text-xl font-bold text-on-surface mb-3">
+                Jurisdiction Tax Packs for IN-GST/US/EU/GCC
+              </h3>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+                Deploy pre-configured tax rules, HSN/SAC codes, VAT breakdowns, and e-invoicing formats tailored for India GST, United States, European Union, and GCC mandates.
+              </p>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant/50 flex items-center justify-between font-label text-xs text-on-surface-variant">
+<span>IN · US · EU · GCC</span>
+<span class="text-tertiary font-semibold">AUDIT READY</span>
+</div>
+</article>
+</div>
+</div>
+</section>
+<!-- 5. Clean 5-Step Go-Live Strip -->
+<section class="py-16 bg-surface-container-low border-t border-outline-variant/60">
+<div class="max-w-7xl mx-auto px-6">
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+<div>
+<span class="font-label text-xs font-semibold uppercase tracking-wider text-secondary">DEPLOYMENT WORKFLOW</span>
+<h2 class="font-headline text-2xl sm:text-3xl font-extrabold tracking-tight text-on-surface mt-1">
+              From unboxing to live counter in 5 steps
+            </h2>
+</div>
+<span class="font-label text-xs text-on-surface-variant">AVERAGE OUTLET SETUP: &lt; 45 MINS</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+<!-- Step 1 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/70 p-5">
+<span class="font-label text-xs font-bold text-secondary">01</span>
+<h3 class="font-headline text-base font-bold text-on-surface mt-2">Provision Outlet Hub</h3>
+<p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">Connect the local hub to your outlet router and activate your Ed25519 license.</p>
+</div>
+<!-- Step 2 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/70 p-5">
+<span class="font-label text-xs font-bold text-secondary">02</span>
+<h3 class="font-headline text-base font-bold text-on-surface mt-2">Load Tax &amp; Menu Pack</h3>
+<p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">Import your menu hierarchy, modifiers, and regional IN-GST/US/EU/GCC tax pack.</p>
+</div>
+<!-- Step 3 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/70 p-5">
+<span class="font-label text-xs font-bold text-secondary">03</span>
+<h3 class="font-headline text-base font-bold text-on-surface mt-2">Pair Android Terminals</h3>
+<p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">Scan the hub QR code on Captain, KDS, and Manager Android devices.</p>
+</div>
+<!-- Step 4 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/70 p-5">
+<span class="font-label text-xs font-bold text-secondary">04</span>
+<h3 class="font-headline text-base font-bold text-on-surface mt-2">Verify Offline Failover</h3>
+<p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">Run a test KOT &amp; thermal print with WAN unplugged to confirm LAN resilience.</p>
+</div>
+<!-- Step 5 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/70 p-5">
+<span class="font-label text-xs font-bold text-secondary">05</span>
+<h3 class="font-headline text-base font-bold text-on-surface mt-2">Live Counter &amp; Sync</h3>
+<p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">Open service. Orders sync locally in milliseconds and mirror safely to the cloud.</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- 6. Clean Commercial Footer -->
+<footer class="w-full border-t border-outline-variant dark:border-outline bg-surface-container-low dark:bg-inverse-surface">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-6 py-12 gap-6">
+<div class="flex flex-col items-center md:items-start gap-2">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-on-primary-fixed flex items-center justify-center text-secondary-container">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">change_history</span>
+</div>
+<span class="font-headline text-lg font-extrabold tracking-tight text-on-surface dark:text-inverse-on-surface">PINNACLE</span>
+</div>
+<p class="font-body text-sm text-on-surface-variant dark:text-surface-variant">
+          © 2025 PINNACLE Hospitality Systems. All rights reserved. · PINNACLE Software Technologies Pvt. Ltd.
+        </p>
+</div>
+<nav class="flex flex-wrap justify-center md:justify-end items-center gap-x-6 gap-y-2 font-body text-sm">
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#features">Features</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#solutions">Solutions</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#integrations">Integrations</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#pricing">Pricing</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#about">About</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#contact">Contact</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#privacy">Privacy Policy</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#terms">Terms of Service</a>
+</nav>
+</div>
+</footer>
+<script>
+    const verticalTabs = document.querySelectorAll('.vertical-tab');
+    const verticalSummary = document.getElementById('vertical-summary');
+
+    verticalTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        verticalTabs.forEach(t => {
+          t.classList.remove('bg-on-primary-fixed', 'text-on-primary', 'font-semibold', 'shadow-sm');
+          t.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant', 'font-medium');
+        });
+        tab.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant', 'font-medium');
+        tab.classList.add('bg-on-primary-fixed', 'text-on-primary', 'font-semibold', 'shadow-sm');
+        if (verticalSummary && tab.dataset.desc) {
+          verticalSummary.textContent = tab.dataset.desc;
+        }
+      });
+    });
+  </script>
+</body></html>

@@ -1,0 +1,549 @@
+﻿<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE — Restaurant Profile &amp; Outlet Management</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed-dim": "#bec6e0",
+            "secondary-fixed-dim": "#e9c349",
+            "on-surface-variant": "#4e4636",
+            "on-secondary": "#ffffff",
+            "outline-variant": "#d1c5b0",
+            "outline": "#807664",
+            "primary-container": "#8b92aa",
+            "on-surface": "#191c1e",
+            "surface-container-highest": "#e0e3e5",
+            "on-secondary-fixed-variant": "#574500",
+            "tertiary-fixed-dim": "#adc6ff",
+            "tertiary-fixed": "#d8e2ff",
+            "surface": "#f7f9fb",
+            "on-error": "#ffffff",
+            "on-background": "#191c1e",
+            "primary": "#565e74",
+            "on-primary-container": "#232b3f",
+            "error-container": "#ffdad6",
+            "surface-dim": "#d8dadc",
+            "inverse-primary": "#bec6e0",
+            "on-tertiary-container": "#002960",
+            "error": "#ba1a1a",
+            "surface-bright": "#f7f9fb",
+            "inverse-on-surface": "#eff1f3",
+            "on-tertiary-fixed-variant": "#1a4588",
+            "secondary": "#735c00",
+            "surface-container-low": "#f2f4f6",
+            "on-secondary-fixed": "#241a00",
+            "primary-fixed": "#dae2fd",
+            "surface-tint": "#565e74",
+            "surface-container-lowest": "#ffffff",
+            "background": "#f7f9fb",
+            "on-secondary-container": "#745c00",
+            "secondary-fixed": "#ffe088",
+            "on-primary-fixed": "#131b2e",
+            "on-tertiary-fixed": "#001a41",
+            "surface-container": "#eceef0",
+            "tertiary-container": "#6e92da",
+            "surface-variant": "#e0e3e5",
+            "tertiary": "#375da1",
+            "on-error-container": "#93000a",
+            "on-tertiary": "#ffffff",
+            "surface-container-high": "#e6e8ea",
+            "inverse-surface": "#2d3133",
+            "on-primary-fixed-variant": "#3f465c",
+            "secondary-container": "#fed65b",
+            "on-primary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .material-symbols-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<div class="min-h-screen flex flex-col lg:flex-row">
+<!-- Left Vertical Customer Portal Sidebar -->
+<aside class="w-full lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 bg-surface-container-lowest border-b lg:border-b-0 lg:border-r border-outline-variant/60 flex flex-col justify-between z-30">
+<div>
+<!-- Brand Logo -->
+<div class="px-5 py-5 border-b border-outline-variant/40 flex items-center justify-between lg:block">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-on-surface flex items-center justify-center text-secondary-fixed-dim shadow-sm">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">crown</span>
+</div>
+<div>
+<div class="font-headline font-extrabold text-base tracking-tight text-on-surface leading-none">PINNACLE</div>
+<div class="font-label text-[10px] tracking-widest text-secondary font-semibold mt-1">OWNER PORTAL</div>
+</div>
+</div>
+<button class="lg:hidden p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container" id="mobileMenuBtn">
+<span class="material-symbols-outlined">menu</span>
+</button>
+</div>
+<!-- Navigation Items -->
+<nav class="hidden lg:block px-3 py-4 space-y-1" id="sidebarNav">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px]">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold bg-secondary-fixed/35 text-on-secondary-fixed border-l-2 border-secondary transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px] text-secondary" style="font-variation-settings: 'FILL' 1;">storefront</span>
+<span>Restaurant &amp; Outlets</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px]">credit_card</span>
+<span>Subscription &amp; Billing</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px]">receipt_long</span>
+<span>Invoices</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px]">vpn_key</span>
+<span>Licenses &amp; Devices</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px]">download</span>
+<span>Software Downloads</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[19px]">settings</span>
+<span>Settings &amp; Support</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Sidebar Mesh Status Widget -->
+<div class="hidden lg:block p-4 border-t border-outline-variant/40">
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/50 p-3.5">
+<div class="flex items-center gap-2 mb-1.5">
+<span class="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span>
+<span class="font-headline text-xs font-bold text-on-surface">Local-First Mesh</span>
+</div>
+<p class="text-[11px] leading-relaxed text-on-surface-variant">
+            All 3 Bengaluru outlets synced via encrypted Ed25519 outbox.
+          </p>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 lg:pl-60 flex flex-col min-h-screen">
+<!-- Top Utility Bar -->
+<header class="sticky top-0 z-20 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/50 px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+<!-- Tenant Pill -->
+<div class="flex items-center gap-2.5">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 text-xs font-medium text-on-surface">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-semibold">Spice Courtyard Bistro</span>
+<span class="text-outline-variant">•</span>
+<span class="font-label text-[11px] text-on-surface-variant font-semibold">IN-GST-DPDP</span>
+</div>
+</div>
+<!-- Right Actions -->
+<div class="flex items-center gap-3 text-xs">
+<span class="text-on-surface-variant hidden sm:inline font-medium" id="syncTimestamp">Last synced: Just now</span>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-on-surface font-medium hover:bg-surface-container-low active:scale-95 transition-all" id="refreshSyncBtn">
+<span class="material-symbols-outlined text-[16px]" id="syncIcon">sync</span>
+<span>Refresh Sync</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-medium transition-colors">
+<span class="material-symbols-outlined text-[16px]">logout</span>
+<span>Owner Sign Out</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 px-4 sm:px-8 py-7 max-w-6xl w-full mx-auto space-y-7">
+<!-- Page Header -->
+<div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+<div>
+<h1 class="font-headline text-2xl sm:text-[28px] font-extrabold tracking-tight text-on-surface">
+              Restaurant Profile &amp; Outlet Management
+            </h1>
+<p class="text-sm text-on-surface-variant mt-1 max-w-2xl">
+              Manage your legal entity, mandatory jurisdiction pack, data boundary mode, and branch outlet configurations.
+            </p>
+</div>
+<div class="flex flex-col items-start md:items-end gap-2 shrink-0">
+<button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-on-surface text-surface font-headline text-sm font-semibold shadow-sm hover:bg-on-primary-fixed active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[18px] text-secondary-fixed-dim">add_business</span>
+<span>+ Add Branch Outlet</span>
+</button>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary-fixed/40 border border-secondary-fixed-dim/50 text-[11px] font-medium text-on-secondary-fixed">
+<span class="material-symbols-outlined text-[14px] text-secondary">verified_user</span>
+<span>Multi-Outlet Plan: 3 of 5 Outlets Used • Owner Role Required</span>
+</div>
+</div>
+</div>
+<!-- 1. Top Restaurant Brand Profile Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-sm overflow-hidden">
+<div class="px-6 py-4 border-b border-outline-variant/40 flex flex-wrap items-center justify-between gap-3 bg-surface-container-low/40">
+<div class="flex flex-wrap items-center gap-3">
+<h2 class="font-headline text-base font-bold text-on-surface">Restaurant Brand Profile</h2>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant/60 text-[11px] font-medium text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-primary">lock</span>
+<span>Server-Persisted Entity — Changes require Owner verification</span>
+</span>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[15px]">edit</span>
+<span>Edit Profile</span>
+</button>
+</div>
+<div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+<div>
+<div class="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Legal Name</div>
+<div class="text-sm font-semibold text-on-surface">Spice Courtyard Hospitality Pvt. Ltd.</div>
+</div>
+<div>
+<div class="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Brand Name</div>
+<div class="text-sm font-semibold text-on-surface">Spice Courtyard Bistro</div>
+</div>
+<div>
+<div class="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Country / State</div>
+<div class="text-sm font-semibold text-on-surface">India • Karnataka (Bengaluru)</div>
+</div>
+<div>
+<div class="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Mandatory Jurisdiction Pack</div>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-tertiary-fixed/60 border border-tertiary-fixed-dim text-on-tertiary-fixed font-label text-xs font-semibold">
+<span class="material-symbols-outlined text-[15px] text-tertiary" style="font-variation-settings: 'FILL' 1;">shield_lock</span>
+<span>IN-GST-DPDP</span>
+</div>
+</div>
+</div>
+<!-- Data Boundary Mode Indicator -->
+<div class="px-6 py-4 bg-surface-container-low/60 border-t border-outline-variant/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div class="space-y-0.5">
+<div class="flex items-center gap-2">
+<span class="text-xs font-bold text-on-surface">Data Boundary Mode</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-semibold">DPDP COMPLIANT</span>
+</div>
+<p class="text-xs text-on-surface-variant max-w-2xl">
+                Local-first outbox syncs encrypted fiscal &amp; order deltas to the regional Bengaluru hub while keeping POS terminals 100% operational offline.
+              </p>
+</div>
+<div class="inline-flex p-1 rounded-lg bg-surface-container border border-outline-variant/60 shrink-0 self-start lg:self-auto">
+<button class="px-3 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" id="modeABtn" onclick="setBoundaryMode('A')" type="button">
+                Mode A: Local-Only
+              </button>
+<button class="px-3 py-1.5 rounded-md text-xs font-semibold bg-surface-container-lowest text-on-surface shadow-sm border border-outline-variant/50 transition-all" id="modeCBtn" onclick="setBoundaryMode('C')" type="button">
+                Opt-In Mode C: Hybrid Hub-and-Spoke
+              </button>
+</div>
+</div>
+</section>
+<!-- 2. Outlet Management Section -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-sm overflow-hidden">
+<div class="px-6 py-4 border-b border-outline-variant/40 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<h2 class="font-headline text-base font-bold text-on-surface">Outlet Management</h2>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant">
+                3 Provisioned Outlets
+              </span>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2">search</span>
+<input class="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-outline-variant/70 bg-surface text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Filter outlets..." type="text"/>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant/40 bg-surface-container-low/50 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+<th class="py-3 px-6">Outlet Code</th>
+<th class="py-3 px-4">Display Name</th>
+<th class="py-3 px-4">POS Profile Edition</th>
+<th class="py-3 px-4">Status</th>
+<th class="py-3 px-4">Tax Registration / FSSAI</th>
+<th class="py-3 px-6 text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/30 text-sm">
+<!-- Row 1: Indiranagar Flagship -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-4 px-6 font-label text-xs font-semibold text-on-surface">OUT-BLR-01</td>
+<td class="py-4 px-4 font-semibold text-on-surface">Indiranagar Flagship</td>
+<td class="py-4 px-4 text-on-surface-variant text-xs">Full Service Dine-In</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/70 text-on-tertiary-fixed font-label text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      ACTIVE
+                    </span>
+</td>
+<td class="py-4 px-4 font-label text-[11px] text-on-surface-variant">
+                    GSTIN: 29AABCS1429B1Z5 • FSSAI: 11223344000567
+                  </td>
+<td class="py-4 px-6 text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:bg-surface-container-low active:scale-95 transition-all" onclick="openProviderDrawer('Indiranagar Flagship', 'OUT-BLR-01')">
+<span class="material-symbols-outlined text-[15px] text-secondary">payments</span>
+<span>Configure Payment Providers</span>
+</button>
+</td>
+</tr>
+<!-- Row 2: Koramangala Bistro -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-4 px-6 font-label text-xs font-semibold text-on-surface">OUT-BLR-02</td>
+<td class="py-4 px-4 font-semibold text-on-surface">Koramangala Bistro</td>
+<td class="py-4 px-4 text-on-surface-variant text-xs">Full Service Dine-In</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/70 text-on-tertiary-fixed font-label text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      ACTIVE
+                    </span>
+</td>
+<td class="py-4 px-4 font-label text-[11px] text-on-surface-variant">
+                    GSTIN: 29AABCS1429B1Z5 • FSSAI: 11223344000891
+                  </td>
+<td class="py-4 px-6 text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:bg-surface-container-low active:scale-95 transition-all" onclick="openProviderDrawer('Koramangala Bistro', 'OUT-BLR-02')">
+<span class="material-symbols-outlined text-[15px] text-secondary">payments</span>
+<span>Configure Payment Providers</span>
+</button>
+</td>
+</tr>
+<!-- Row 3: Whitefield Express -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-4 px-6 font-label text-xs font-semibold text-on-surface">OUT-BLR-03</td>
+<td class="py-4 px-4 font-semibold text-on-surface">Whitefield Express</td>
+<td class="py-4 px-4 text-on-surface-variant text-xs">QSR Counter</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed font-label text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      PENDING_ACTIVATION
+                    </span>
+</td>
+<td class="py-4 px-4 font-label text-[11px] text-on-surface-variant">
+                    GSTIN: 29AABCS1429B1Z5 • FSSAI: 11223344001024
+                  </td>
+<td class="py-4 px-6 text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:bg-surface-container-low active:scale-95 transition-all" onclick="openProviderDrawer('Whitefield Express', 'OUT-BLR-03')">
+<span class="material-symbols-outlined text-[15px] text-secondary">payments</span>
+<span>Configure Payment Providers</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</div>
+<!-- 3. Outlet Payment Providers Configuration Drawer (Shown Open on Right Side) -->
+<div class="fixed inset-0 bg-on-surface/25 backdrop-blur-[1px] z-40 transition-opacity" id="providerDrawerBackdrop" onclick="closeProviderDrawer()"></div>
+<aside class="fixed inset-y-0 right-0 w-full max-w-md bg-surface-container-lowest border-l border-outline-variant/70 shadow-2xl z-50 flex flex-col justify-between transition-transform duration-200" id="providerDrawer">
+<!-- Drawer Header -->
+<div class="px-6 py-5 border-b border-outline-variant/50 bg-surface-container-low/50">
+<div class="flex items-start justify-between gap-3">
+<div>
+<h3 class="font-headline text-base font-bold text-on-surface" id="drawerTitle">
+            Payment Providers — Indiranagar Flagship (OUT-BLR-01)
+          </h3>
+<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-tertiary-fixed/60 border border-tertiary-fixed-dim text-on-tertiary-fixed font-label text-[11px] font-semibold">
+<span class="material-symbols-outlined text-[14px] text-tertiary">filter_alt</span>
+<span>Filtered by Jurisdiction: IN-GST-DPDP</span>
+</div>
+</div>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" onclick="closeProviderDrawer()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+</div>
+<!-- Drawer Body: Payment Providers List -->
+<div class="flex-1 overflow-y-auto p-6 space-y-4">
+<!-- 1. Manual + Dynamic UPI (Enabled) -->
+<div class="p-4 rounded-xl border border-outline-variant/70 bg-surface-container-lowest shadow-sm">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline text-sm font-bold text-on-surface">Manual + Dynamic UPI</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">Enabled</span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">Native QR &amp; Auto-Reconciliation</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:border-outline-variant after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-tertiary"></div>
+</label>
+</div>
+</div>
+<!-- 2. Pine Labs (Enabled) -->
+<div class="p-4 rounded-xl border border-outline-variant/70 bg-surface-container-lowest shadow-sm space-y-3">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline text-sm font-bold text-on-surface">Pine Labs</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">Enabled</span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">Plutus Smart EDC</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:border-outline-variant after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-tertiary"></div>
+</label>
+</div>
+<div class="pt-2 border-t border-outline-variant/40">
+<label class="block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Terminal ID</label>
+<input class="w-full px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface font-label text-xs font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary" type="text" value="PL-IND-8842"/>
+</div>
+</div>
+<!-- 3. Razorpay POS (Available) -->
+<div class="p-4 rounded-xl border border-outline-variant/60 bg-surface-container-low/40">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline text-sm font-bold text-on-surface">Razorpay POS</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-semibold">Available</span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">Ezetap Cloud-Push</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:border-outline-variant after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-tertiary"></div>
+</label>
+</div>
+</div>
+<!-- 4. Paytm POS (Available) -->
+<div class="p-4 rounded-xl border border-outline-variant/60 bg-surface-container-low/40">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline text-sm font-bold text-on-surface">Paytm POS</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-semibold">Available</span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">All-in-One EDC &amp; Soundbox</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:border-outline-variant after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-tertiary"></div>
+</label>
+</div>
+</div>
+<!-- 5. Stripe Terminal (Disabled / Greyed out) -->
+<div class="p-4 rounded-xl border border-outline-variant/40 bg-surface-container/70 opacity-65">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline text-sm font-bold text-on-surface-variant">Stripe Terminal</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-semibold">Disabled</span>
+</div>
+<p class="text-xs text-on-surface-variant mt-1">
+              Not available in IN-GST-DPDP jurisdiction — US/EU/UK only
+            </p>
+</div>
+<label class="relative inline-flex items-center cursor-not-allowed shrink-0">
+<input class="sr-only peer" disabled="" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest rounded-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:border-outline-variant after:border after:rounded-full after:h-4 after:w-4"></div>
+</label>
+</div>
+</div>
+</div>
+<!-- Drawer Footer -->
+<div class="px-6 py-4 border-t border-outline-variant/50 bg-surface-container-low/50 flex items-center justify-end gap-3">
+<button class="px-4 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors" onclick="closeProviderDrawer()">
+        Cancel
+      </button>
+<button class="px-4 py-2 rounded-lg bg-on-surface text-surface font-headline text-xs font-semibold shadow-sm hover:bg-on-primary-fixed active:scale-95 transition-all" onclick="saveProviderConfig()">
+        Save Provider Config
+      </button>
+</div>
+</aside>
+<script>
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const sidebarNav = document.getElementById('sidebarNav');
+    if (mobileMenuBtn && sidebarNav) {
+      mobileMenuBtn.addEventListener('click', () => {
+        sidebarNav.classList.toggle('hidden');
+      });
+    }
+
+    const refreshSyncBtn = document.getElementById('refreshSyncBtn');
+    const syncIcon = document.getElementById('syncIcon');
+    const syncTimestamp = document.getElementById('syncTimestamp');
+    if (refreshSyncBtn) {
+      refreshSyncBtn.addEventListener('click', () => {
+        syncIcon.classList.add('animate-spin');
+        setTimeout(() => {
+          syncIcon.classList.remove('animate-spin');
+          syncTimestamp.textContent = 'Last synced: Just now';
+        }, 600);
+      });
+    }
+
+    function setBoundaryMode(mode) {
+      const modeABtn = document.getElementById('modeABtn');
+      const modeCBtn = document.getElementById('modeCBtn');
+      const activeClasses = ['font-semibold', 'bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'border', 'border-outline-variant/50'];
+      const inactiveClasses = ['font-medium', 'text-on-surface-variant', 'hover:text-on-surface'];
+
+      if (mode === 'A') {
+        modeABtn.classList.add(...activeClasses);
+        modeABtn.classList.remove(...inactiveClasses);
+        modeCBtn.classList.remove(...activeClasses);
+        modeCBtn.classList.add(...inactiveClasses);
+      } else {
+        modeCBtn.classList.add(...activeClasses);
+        modeCBtn.classList.remove(...inactiveClasses);
+        modeABtn.classList.remove(...activeClasses);
+        modeABtn.classList.add(...inactiveClasses);
+      }
+    }
+
+    const drawer = document.getElementById('providerDrawer');
+    const backdrop = document.getElementById('providerDrawerBackdrop');
+    const drawerTitle = document.getElementById('drawerTitle');
+
+    function openProviderDrawer(outletName, outletCode) {
+      drawerTitle.textContent = `Payment Providers — ${outletName} (${outletCode})`;
+      drawer.classList.remove('translate-x-full');
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeProviderDrawer() {
+      drawer.classList.add('translate-x-full');
+      backdrop.classList.add('hidden');
+    }
+
+    function saveProviderConfig() {
+      closeProviderDrawer();
+    }
+  </script>
+</body></html>

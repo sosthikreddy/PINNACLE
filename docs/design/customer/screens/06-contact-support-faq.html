@@ -1,0 +1,516 @@
+﻿<!DOCTYPE html>
+
+<html class="light scroll-smooth" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Contact, Support &amp; FAQ | PINNACLE Hospitality Systems</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-surface": "#2d3133",
+            "outline-variant": "#d1c5b0",
+            "on-secondary-fixed": "#241a00",
+            "on-background": "#191c1e",
+            "on-error": "#ffffff",
+            "on-secondary": "#ffffff",
+            "tertiary": "#375da1",
+            "surface": "#f7f9fb",
+            "background": "#f7f9fb",
+            "on-surface": "#191c1e",
+            "primary-container": "#8b92aa",
+            "surface-tint": "#565e74",
+            "primary": "#565e74",
+            "surface-container-highest": "#e0e3e5",
+            "surface-dim": "#d8dadc",
+            "primary-fixed-dim": "#bec6e0",
+            "surface-bright": "#f7f9fb",
+            "on-secondary-fixed-variant": "#574500",
+            "secondary": "#735c00",
+            "inverse-primary": "#bec6e0",
+            "inverse-on-surface": "#eff1f3",
+            "on-tertiary-fixed": "#001a41",
+            "on-tertiary": "#ffffff",
+            "surface-container-high": "#e6e8ea",
+            "error": "#ba1a1a",
+            "error-container": "#ffdad6",
+            "primary-fixed": "#dae2fd",
+            "on-primary-container": "#232b3f",
+            "on-secondary-container": "#745c00",
+            "surface-variant": "#e0e3e5",
+            "tertiary-fixed-dim": "#adc6ff",
+            "secondary-fixed": "#ffe088",
+            "tertiary-container": "#6e92da",
+            "secondary-fixed-dim": "#e9c349",
+            "on-error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#1a4588",
+            "on-primary-fixed": "#131b2e",
+            "surface-container": "#eceef0",
+            "surface-container-lowest": "#ffffff",
+            "outline": "#807664",
+            "on-primary": "#ffffff",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-surface-variant": "#4e4636",
+            "tertiary-fixed": "#d8e2ff",
+            "secondary-container": "#fed65b",
+            "surface-container-low": "#f2f4f6",
+            "on-tertiary-container": "#002960"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-fixed flex flex-col min-h-screen">
+<!-- Shared TopNavBar -->
+<header class="sticky top-0 w-full z-50 bg-surface dark:bg-inverse-surface shadow-sm dark:shadow-none">
+<nav aria-label="Primary Navigation" class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 py-4">
+<!-- Brand Logo -->
+<a class="font-headline text-xl font-extrabold tracking-tight text-on-surface dark:text-inverse-on-surface flex items-center gap-2.5" href="#">
+<span class="w-8 h-8 rounded-lg bg-on-primary-fixed text-secondary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined text-lg" data-icon="restaurant" data-weight="fill" style="font-variation-settings: 'FILL' 1;">restaurant</span>
+</span>
+<span>PINNACLE</span>
+</a>
+<!-- Desktop Navigation Links -->
+<div class="hidden md:flex items-center gap-7 text-sm">
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Features</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Solutions</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Integrations</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Pricing</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">About</a>
+<a aria-current="page" class="text-primary dark:text-inverse-primary font-semibold border-b-2 border-primary dark:border-inverse-primary pb-1" href="#">Contact</a>
+</div>
+<!-- Trailing Actions -->
+<div class="flex items-center gap-3">
+<a class="hidden sm:inline-flex text-sm font-medium text-on-surface-variant hover:text-primary transition-colors duration-200 px-3 py-2" href="#">Owner Sign In</a>
+<a class="inline-flex items-center justify-center rounded-lg bg-on-primary-fixed text-on-primary px-4 py-2.5 text-sm font-semibold hover:bg-on-primary-container active:scale-95 transition-all duration-150 shadow-sm" href="#">
+          Start 14-Day Trial
+        </a>
+</div>
+</nav>
+</header>
+<main class="flex-1">
+<!-- Split Hero Section -->
+<section class="py-12 md:py-20 px-6 max-w-7xl mx-auto">
+<!-- Page Header -->
+<div class="max-w-3xl mb-12">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container/40 border border-secondary-fixed-dim text-on-secondary-fixed-variant font-label text-xs font-semibold tracking-wider mb-4">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+          CONTACT &amp; SUPPORT
+        </div>
+<h1 class="font-headline text-4xl md:text-5xl font-extrabold tracking-tight text-on-primary-fixed leading-tight mb-4">
+          Get in Touch with PINNACLE
+        </h1>
+<p class="text-base md:text-lg text-on-surface-variant leading-relaxed">
+          Connect with our hospitality engineers for multi-outlet onboarding, ESC/POS hardware compatibility checks, and local-first architecture support.
+        </p>
+</div>
+<!-- 2-Column Split Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+<!-- Left Column: Contact & Onboarding Sales Form -->
+<div class="lg:col-span-7 bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-sm p-6 sm:p-8">
+<div class="flex items-center justify-between border-b border-outline-variant/40 pb-5 mb-6">
+<div>
+<h2 class="font-headline text-xl font-bold text-on-primary-fixed">Contact &amp; Onboarding Sales Form</h2>
+<p class="text-sm text-on-surface-variant mt-1">Direct routing to regional hospitality specialists.</p>
+</div>
+<span class="hidden sm:inline-flex items-center gap-1.5 font-label text-xs text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded-md border border-outline-variant/40">
+<span class="material-symbols-outlined text-sm text-secondary" data-icon="verified_user">verified_user</span>
+              SLA Tracked
+            </span>
+</div>
+<form class="space-y-5" id="contact-form">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="full-name">Full Name</label>
+<input class="w-full rounded-lg border-outline-variant bg-surface text-on-surface text-sm px-3.5 py-2.5 focus:border-primary focus:ring-primary/20 transition-colors" id="full-name" name="full-name" placeholder="e.g., Arjun Mehta" required="" type="text"/>
+</div>
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="restaurant-brand">Restaurant Brand</label>
+<input class="w-full rounded-lg border-outline-variant bg-surface text-on-surface text-sm px-3.5 py-2.5 focus:border-primary focus:ring-primary/20 transition-colors" id="restaurant-brand" name="restaurant-brand" placeholder="e.g., Saffron &amp; Hearth Hospitality" required="" type="text"/>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="email">Work Email</label>
+<input class="w-full rounded-lg border-outline-variant bg-surface text-on-surface text-sm px-3.5 py-2.5 focus:border-primary focus:ring-primary/20 transition-colors" id="email" name="email" placeholder="arjun@saffronhearth.com" required="" type="email"/>
+</div>
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="phone">Phone / WhatsApp</label>
+<input class="w-full rounded-lg border-outline-variant bg-surface text-on-surface text-sm px-3.5 py-2.5 focus:border-primary focus:ring-primary/20 transition-colors" id="phone" name="phone" placeholder="+91 98200 12345" required="" type="tel"/>
+</div>
+</div>
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="region">Region / Jurisdiction</label>
+<select class="w-full rounded-lg border-outline-variant bg-surface text-on-surface text-sm px-3.5 py-2.5 focus:border-primary focus:ring-primary/20 transition-colors" id="region" name="region">
+<option value="IN-GST">India (IN-GST)</option>
+<option value="US">United States (US)</option>
+<option value="EU">European Union (EU)</option>
+<option value="GCC">GCC / Middle East</option>
+</select>
+</div>
+<div>
+<span class="block text-sm font-medium text-on-surface mb-2">Inquiry Type</span>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+<label class="cursor-pointer">
+<input checked="" class="peer sr-only" name="inquiry-type" type="radio" value="Sales"/>
+<div class="text-center rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-medium text-on-surface-variant peer-checked:border-on-primary-fixed peer-checked:bg-on-primary-fixed peer-checked:text-on-primary transition-all">
+                    Sales
+                  </div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="inquiry-type" type="radio" value="Onboarding"/>
+<div class="text-center rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-medium text-on-surface-variant peer-checked:border-on-primary-fixed peer-checked:bg-on-primary-fixed peer-checked:text-on-primary transition-all">
+                    Onboarding
+                  </div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="inquiry-type" type="radio" value="Technical Support"/>
+<div class="text-center rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-medium text-on-surface-variant peer-checked:border-on-primary-fixed peer-checked:bg-on-primary-fixed peer-checked:text-on-primary transition-all">
+                    Technical Support
+                  </div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="inquiry-type" type="radio" value="Hardware Compatibility"/>
+<div class="text-center rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-medium text-on-surface-variant peer-checked:border-on-primary-fixed peer-checked:bg-on-primary-fixed peer-checked:text-on-primary transition-all">
+                    Hardware Check
+                  </div>
+</label>
+</div>
+</div>
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="message">Message &amp; Outlet Details</label>
+<textarea class="w-full rounded-lg border-outline-variant bg-surface text-on-surface text-sm px-3.5 py-2.5 focus:border-primary focus:ring-primary/20 transition-colors" id="message" name="message" placeholder="Tell us about your number of outlets, existing thermal printers or KDS screens, and target go-live date..." required="" rows="4"></textarea>
+</div>
+<div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<button class="inline-flex items-center justify-center gap-2 rounded-lg bg-on-primary-fixed text-on-primary px-6 py-3 text-sm font-semibold hover:bg-on-primary-container active:scale-95 transition-all duration-150 shadow-sm" type="submit">
+<span>Send Inquiry</span>
+<span class="material-symbols-outlined text-base" data-icon="arrow_forward">arrow_forward</span>
+</button>
+<span class="text-xs text-on-surface-variant">
+                Protected by 4-tier data boundary privacy.
+              </span>
+</div>
+<!-- Form Confirmation Banner (Hidden by default) -->
+<div class="hidden rounded-lg bg-primary-fixed/40 border border-primary/30 p-4 text-sm text-on-primary-fixed flex items-start gap-3" id="form-success">
+<span class="material-symbols-outlined text-primary mt-0.5" data-icon="check_circle" data-weight="fill" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<div>
+<p class="font-semibold">Inquiry logged with PINNACLE Onboarding Desk.</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Ticket ID: <span class="font-label font-medium text-on-primary-fixed">PNCL-2025-8492</span>. A regional specialist will respond within your SLA window.</p>
+</div>
+</div>
+</form>
+</div>
+<!-- Right Column: SLA Tiers, Onboarding Desk & Zero-Trust Support -->
+<div class="lg:col-span-5 space-y-6">
+<!-- Support SLA Tiers Card -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-sm p-6">
+<div class="flex items-center gap-2.5 mb-4">
+<span class="material-symbols-outlined text-secondary" data-icon="schedule">schedule</span>
+<h2 class="font-headline text-lg font-bold text-on-primary-fixed">Support SLA Tiers</h2>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low border border-outline-variant/40">
+<div>
+<p class="text-sm font-semibold text-on-primary-fixed">Standard Outlet SLA</p>
+<p class="text-xs text-on-surface-variant">Single-location POS &amp; billing</p>
+</div>
+<span class="font-label text-xs font-semibold text-on-primary-fixed bg-surface-container-lowest px-2.5 py-1 rounded border border-outline-variant/50">&lt; 4 hrs</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low border border-outline-variant/40">
+<div>
+<p class="text-sm font-semibold text-on-primary-fixed">Priority Kitchen &amp; POS SLA</p>
+<p class="text-xs text-on-surface-variant">Peak-hour KDS &amp; printer failover</p>
+</div>
+<span class="font-label text-xs font-semibold text-on-secondary-fixed bg-secondary-container/70 px-2.5 py-1 rounded border border-secondary-fixed-dim">&lt; 30 mins</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low border border-outline-variant/40">
+<div>
+<p class="text-sm font-semibold text-on-primary-fixed">Enterprise Multi-Outlet SLA</p>
+<p class="text-xs text-on-surface-variant">Dedicated hospitality engineer</p>
+</div>
+<span class="font-label text-xs font-semibold text-on-primary bg-on-primary-fixed px-2.5 py-1 rounded">&lt; 15 mins</span>
+</div>
+</div>
+</div>
+<!-- Direct Onboarding Desk Card -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-sm p-6">
+<div class="flex items-center gap-2.5 mb-4">
+<span class="material-symbols-outlined text-primary" data-icon="support_agent">support_agent</span>
+<h2 class="font-headline text-lg font-bold text-on-primary-fixed">Direct Onboarding Desk</h2>
+</div>
+<dl class="space-y-3 text-sm">
+<div class="flex items-start justify-between gap-4 py-1.5 border-b border-outline-variant/30">
+<dt class="text-on-surface-variant">Onboarding Email</dt>
+<dd class="font-label text-xs font-medium text-on-primary-fixed">onboarding@pinnaclepos.io</dd>
+</div>
+<div class="flex items-start justify-between gap-4 py-1.5 border-b border-outline-variant/30">
+<dt class="text-on-surface-variant">Phone / WhatsApp Desk</dt>
+<dd class="font-label text-xs font-medium text-on-primary-fixed">+1 (800) 555-0194</dd>
+</div>
+<div class="flex items-start justify-between gap-4 py-1.5 border-b border-outline-variant/30">
+<dt class="text-on-surface-variant">Operating Hours</dt>
+<dd class="text-right text-xs font-medium text-on-primary-fixed">Mon–Sat, 08:00–22:00 Local</dd>
+</div>
+<div class="flex items-start justify-between gap-4 pt-1.5">
+<dt class="text-on-surface-variant">Hardware Pre-Check</dt>
+<dd class="inline-flex items-center gap-1 text-xs font-semibold text-secondary">
+<span class="material-symbols-outlined text-sm" data-icon="print">print</span>
+                  ESC/POS &amp; Scale Audit
+                </dd>
+</div>
+</dl>
+</div>
+<!-- Zero-Trust Exceptional Support Callout -->
+<div class="rounded-xl bg-on-primary-fixed text-on-primary p-6 border-l-4 border-secondary-fixed-dim shadow-sm">
+<div class="flex items-start gap-3.5">
+<div class="w-9 h-9 rounded-lg bg-secondary-container/20 text-secondary-fixed flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-xl" data-icon="shield_lock" data-weight="fill" style="font-variation-settings: 'FILL' 1;">shield_lock</span>
+</div>
+<div>
+<h3 class="font-headline text-base font-bold text-on-primary">Zero-Trust Exceptional Support</h3>
+<p class="text-xs text-primary-fixed/90 leading-relaxed mt-1.5">
+                  PINNACLE never maintains silent background backdoors into your restaurant's local server. Restaurant owners retain full cryptographic control and can grant or revoke time-boxed <span class="font-label text-secondary-fixed font-semibold">15-min</span>, <span class="font-label text-secondary-fixed font-semibold">30-min</span>, or <span class="font-label text-secondary-fixed font-semibold">60-min</span> remote support sessions on demand.
+                </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Categorized FAQ Accordion Section -->
+<section class="py-16 px-6 bg-surface-container-low border-t border-outline-variant/40">
+<div class="max-w-5xl mx-auto">
+<div class="text-center max-w-2xl mx-auto mb-10">
+<h2 class="font-headline text-3xl md:text-4xl font-extrabold text-on-primary-fixed tracking-tight mb-3">
+            Frequently Asked Questions
+          </h2>
+<p class="text-sm md:text-base text-on-surface-variant">
+            Technical clarity on offline licensing, hardware compatibility, data privacy, and transparent billing.
+          </p>
+</div>
+<!-- Category Filter Tabs -->
+<div aria-label="FAQ Categories" class="flex flex-wrap justify-center gap-2 mb-10" role="tablist">
+<button class="faq-tab active px-4 py-2 rounded-full text-xs font-semibold bg-on-primary-fixed text-on-primary transition-all" data-faq-filter="all" type="button">
+            All Topics
+          </button>
+<button class="faq-tab px-4 py-2 rounded-full text-xs font-semibold bg-surface-container-lowest text-on-surface-variant border border-outline-variant/60 hover:border-primary transition-all" data-faq-filter="licensing" type="button">
+            Licensing &amp; 14-Day Trial
+          </button>
+<button class="faq-tab px-4 py-2 rounded-full text-xs font-semibold bg-surface-container-lowest text-on-surface-variant border border-outline-variant/60 hover:border-primary transition-all" data-faq-filter="hardware" type="button">
+            Offline POS &amp; Hardware
+          </button>
+<button class="faq-tab px-4 py-2 rounded-full text-xs font-semibold bg-surface-container-lowest text-on-surface-variant border border-outline-variant/60 hover:border-primary transition-all" data-faq-filter="privacy" type="button">
+            Multi-Outlet Sync &amp; Privacy
+          </button>
+<button class="faq-tab px-4 py-2 rounded-full text-xs font-semibold bg-surface-container-lowest text-on-surface-variant border border-outline-variant/60 hover:border-primary transition-all" data-faq-filter="billing" type="button">
+            Billing &amp; Refunds
+          </button>
+</div>
+<!-- FAQ Accordion List (8 Questions, 2 per category, 2 expanded by default) -->
+<div class="space-y-3" id="faq-list">
+<!-- Category 1: Licensing & 14-Day Trial -->
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="licensing">
+<button aria-expanded="true" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Licensing &amp; 14-Day Trial</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">How does Ed25519 offline licensing work if our internet goes down?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200 rotate-180" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              PINNACLE issues a cryptographically signed <span class="font-label text-xs text-on-primary-fixed bg-surface-container-low px-1.5 py-0.5 rounded">Ed25519</span> license file stored locally on your outlet's primary terminal. Your POS validates this signature offline without needing to ping cloud servers, ensuring uninterrupted billing, KOT printing, and shift closing even during multi-day ISP outages.
+            </div>
+</div>
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="licensing">
+<button aria-expanded="false" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Licensing &amp; 14-Day Trial</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">Do I need a credit card to start the 14-day trial?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              No. You can download PINNACLE, configure your menu, connect your local thermal printers, and run live test orders for 14 days without entering any payment details. At the end of the trial, you simply activate your outlet license key.
+            </div>
+</div>
+<!-- Category 2: Offline POS & Hardware -->
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="hardware">
+<button aria-expanded="true" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Offline POS &amp; Hardware</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">Which ESC/POS thermal printers and weighing scales are compatible?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200 rotate-180" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              PINNACLE natively supports standard 58mm and 80mm <span class="font-label text-xs text-on-primary-fixed bg-surface-container-low px-1.5 py-0.5 rounded">ESC/POS</span> thermal printers over USB, Ethernet (LAN), and Bluetooth (including Epson TM-T88, Star Micronics, and Rongta). Serial/USB RS-232 weighing scales for bakery, butcher, and buffet-by-weight setups are supported out of the box.
+            </div>
+</div>
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="hardware">
+<button aria-expanded="false" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Offline POS &amp; Hardware</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">How does zero-internet LAN failover keep Kitchen Display Systems (KDS) running?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              All tablets, captain handhelds, and KDS screens communicate directly with your local outlet node over your restaurant's Wi-Fi/LAN router. If external internet drops, table orders, kitchen bumps, and cash drawer kicks continue at sub-10ms local latency.
+            </div>
+</div>
+<!-- Category 3: Multi-Outlet Sync & Privacy -->
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="privacy">
+<button aria-expanded="false" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Multi-Outlet Sync &amp; Privacy</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">What is PINNACLE's 4-tier data boundary privacy model?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              Your operational data is strictly segmented across four boundaries: (1) Local Outlet SQLite/WAL storage, (2) Encrypted LAN peer sync, (3) Owner-controlled Cloud Backup, and (4) Zero-Trust Support tokens. PINNACLE never sells, aggregates, or trains third-party models on your menu or guest data.
+            </div>
+</div>
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="privacy">
+<button aria-expanded="false" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Multi-Outlet Sync &amp; Privacy</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">Can we push menu &amp; tax updates across 20+ outlets simultaneously?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              Yes. From the Owner HQ Console, you can publish versioned menu, recipe, and regional tax (IN-GST, US Sales Tax, EU VAT) updates. Each outlet downloads and applies the update cleanly between shifts without interrupting active tables.
+            </div>
+</div>
+<!-- Category 4: Billing & Refunds -->
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="billing">
+<button aria-expanded="false" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Billing &amp; Refunds</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">How do pro-rata billing and outlet cancellations work?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              If you add or remove a seasonal pop-up or outlet mid-cycle, your invoice is automatically adjusted on a pro-rata daily basis. You can cancel any outlet subscription from the Owner Portal with zero lock-in penalties.
+            </div>
+</div>
+<div class="faq-item bg-surface-container-lowest rounded-xl border border-outline-variant/60 overflow-hidden" data-category="billing">
+<button aria-expanded="false" class="faq-trigger w-full flex items-center justify-between gap-4 px-6 py-4 text-left" type="button">
+<div>
+<span class="font-label text-[11px] uppercase tracking-wider text-secondary font-semibold block mb-0.5">Billing &amp; Refunds</span>
+<span class="font-headline text-base font-bold text-on-primary-fixed">What is your refund policy for annual hospitality plans?</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 text-sm text-on-surface-variant leading-relaxed border-t border-outline-variant/30 pt-3">
+              Annual plans include a 30-day full refund guarantee if PINNACLE does not meet your hardware or workflow requirements. After 30 days, unused full months on enterprise multi-outlet agreements are eligible for pro-rata credit.
+            </div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Shared Commercial Footer -->
+<footer class="w-full border-t border-outline-variant dark:border-outline bg-surface-container-low dark:bg-inverse-surface">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-6 py-12 gap-6">
+<div class="flex flex-col items-center md:items-start gap-2">
+<span class="font-headline text-lg font-extrabold tracking-tight text-on-surface dark:text-inverse-on-surface">PINNACLE</span>
+<p class="font-body text-sm text-on-surface-variant dark:text-surface-variant">© 2025 PINNACLE Hospitality Systems. All rights reserved.</p>
+</div>
+<div class="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 font-body text-sm">
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Features</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Solutions</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Integrations</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Pricing</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">About</a>
+<a class="text-primary dark:text-inverse-primary font-semibold hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Contact</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Privacy Policy</a>
+<a class="text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Terms of Service</a>
+</div>
+</div>
+</footer>
+<script>
+    // Contact Form Submission Feedback
+    document.getElementById('contact-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const successBanner = document.getElementById('form-success');
+      successBanner.classList.remove('hidden');
+      this.reset();
+    });
+
+    // FAQ Accordion Toggle
+    document.querySelectorAll('.faq-trigger').forEach(trigger => {
+      trigger.addEventListener('click', () => {
+        const isExpanded = trigger.getAttribute('aria-expanded') === 'true';
+        const content = trigger.nextElementSibling;
+        const icon = trigger.querySelector('.faq-icon');
+
+        trigger.setAttribute('aria-expanded', !isExpanded);
+        content.classList.toggle('hidden');
+        icon.classList.toggle('rotate-180');
+      });
+    });
+
+    // FAQ Category Filter
+    document.querySelectorAll('.faq-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const filter = tab.getAttribute('data-faq-filter');
+
+        document.querySelectorAll('.faq-tab').forEach(t => {
+          t.classList.remove('bg-on-primary-fixed', 'text-on-primary');
+          t.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant/60');
+        });
+        tab.classList.add('bg-on-primary-fixed', 'text-on-primary');
+        tab.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant/60');
+
+        document.querySelectorAll('.faq-item').forEach(item => {
+          if (filter === 'all' || item.getAttribute('data-category') === filter) {
+            item.classList.remove('hidden');
+          } else {
+            item.classList.add('hidden');
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

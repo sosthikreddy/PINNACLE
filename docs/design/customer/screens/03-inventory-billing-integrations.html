@@ -1,0 +1,656 @@
+﻿<!DOCTYPE html>
+
+<html class="scroll-smooth" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE — Inventory, Statutory Billing &amp; Multi-Outlet Integrations</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-on-surface": "#eff1f3",
+            "secondary-fixed": "#ffe088",
+            "surface": "#f7f9fb",
+            "background": "#f7f9fb",
+            "outline": "#807664",
+            "primary-fixed-dim": "#bec6e0",
+            "primary-container": "#8b92aa",
+            "tertiary-container": "#6e92da",
+            "tertiary": "#375da1",
+            "secondary": "#735c00",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#d8e2ff",
+            "secondary-fixed-dim": "#e9c349",
+            "outline-variant": "#d1c5b0",
+            "surface-dim": "#d8dadc",
+            "on-tertiary-fixed": "#001a41",
+            "surface-container-low": "#f2f4f6",
+            "on-tertiary-container": "#002960",
+            "primary": "#565e74",
+            "on-primary-container": "#232b3f",
+            "tertiary-fixed-dim": "#adc6ff",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed": "#241a00",
+            "surface-container": "#eceef0",
+            "secondary-container": "#fed65b",
+            "on-tertiary-fixed-variant": "#1a4588",
+            "on-surface": "#191c1e",
+            "on-secondary-container": "#745c00",
+            "inverse-primary": "#bec6e0",
+            "error": "#ba1a1a",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed-variant": "#574500",
+            "surface-container-highest": "#e0e3e5",
+            "on-primary-fixed-variant": "#3f465c",
+            "inverse-surface": "#2d3133",
+            "on-error-container": "#93000a",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#131b2e",
+            "surface-tint": "#565e74",
+            "surface-variant": "#e0e3e5",
+            "primary-fixed": "#dae2fd",
+            "on-surface-variant": "#4e4636",
+            "on-error": "#ffffff",
+            "surface-bright": "#f7f9fb",
+            "on-background": "#191c1e",
+            "surface-container-high": "#e6e8ea",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-fixed">
+<!-- TopNavBar (Shared Component) -->
+<header class="sticky top-0 w-full z-50 border-b border-outline-variant dark:border-outline bg-surface dark:bg-inverse-surface shadow-sm dark:shadow-none">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 py-4">
+<div class="flex items-center gap-10">
+<a class="font-headline text-xl font-extrabold tracking-tight text-on-surface dark:text-inverse-on-surface flex items-center gap-2" href="#">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container inline-block"></span>
+          PINNACLE
+        </a>
+<nav class="hidden md:flex items-center gap-7 text-sm">
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Features</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Solutions</a>
+<a class="text-primary dark:text-inverse-primary font-semibold border-b-2 border-primary dark:border-inverse-primary pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Integrations</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Pricing</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">About</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-medium hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Contact</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<a class="hidden sm:inline-flex items-center px-4 py-2 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors duration-200 active:scale-95 transition-transform duration-150" href="#">
+          Owner Sign In
+        </a>
+<a class="inline-flex items-center px-4 py-2.5 rounded-lg text-sm font-semibold bg-inverse-surface text-inverse-on-surface hover:bg-primary transition-colors duration-200 active:scale-95 transition-transform duration-150 shadow-sm" href="#cta-banner">
+          Start 14-Day Trial
+        </a>
+</div>
+</div>
+</header>
+<main>
+<!-- Hero Header -->
+<section class="relative overflow-hidden bg-surface pt-16 pb-14 md:pt-24 md:pb-20 border-b border-outline-variant/60">
+<div class="max-w-7xl mx-auto px-6">
+<div class="max-w-4xl">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/70 mb-6">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-label text-xs font-medium tracking-wider text-on-surface-variant">INVENTORY, BILLING &amp; INTEGRATIONS</span>
+</div>
+<h1 class="font-headline text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-on-surface leading-[1.08] mb-6">
+            Deterministic Stock, Statutory Billing &amp; Multi-Outlet Control
+          </h1>
+<p class="text-lg sm:text-xl text-on-surface-variant leading-relaxed max-w-3xl mb-10">
+            Built for commercial hospitality operators who demand zero-guesswork food cost accounting, cryptographically verifiable tax ledgers, and local-first resilience across every outlet.
+          </p>
+<!-- Quick-Jump Section Pills -->
+<div class="flex flex-wrap items-center gap-3">
+<a class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface-container-lowest border border-outline-variant text-sm font-medium text-on-surface hover:border-primary hover:text-primary transition-all shadow-sm" href="#inventory-bom">
+<span class="material-symbols-outlined text-base text-secondary">inventory_2</span>
+              Inventory &amp; BOM
+            </a>
+<a class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface-container-lowest border border-outline-variant text-sm font-medium text-on-surface hover:border-primary hover:text-primary transition-all shadow-sm" href="#statutory-billing">
+<span class="material-symbols-outlined text-base text-secondary">receipt_long</span>
+              Statutory Billing
+            </a>
+<a class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface-container-lowest border border-outline-variant text-sm font-medium text-on-surface hover:border-primary hover:text-primary transition-all shadow-sm" href="#multi-outlet">
+<span class="material-symbols-outlined text-base text-secondary">hub</span>
+              Multi-Outlet Sync
+            </a>
+<a class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface-container-lowest border border-outline-variant text-sm font-medium text-on-surface hover:border-primary hover:text-primary transition-all shadow-sm" href="#integrations-grid">
+<span class="material-symbols-outlined text-base text-secondary">payments</span>
+              Payment &amp; Aggregators
+            </a>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 1: Inventory & Recipe BOM Engine -->
+<section class="py-20 md:py-28 bg-surface-container-low/60 border-b border-outline-variant/60" id="inventory-bom">
+<div class="max-w-7xl mx-auto px-6">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+<!-- Left Editorial Column -->
+<div class="lg:col-span-5 space-y-8">
+<div>
+<span class="font-label text-xs font-semibold tracking-wider text-secondary uppercase">01 / Inventory &amp; Recipe BOM Engine</span>
+<h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface mt-2 mb-4">
+                Every gram accounted for, from GRN to plated dish.
+              </h2>
+<p class="text-on-surface-variant leading-relaxed">
+                PINNACLE links your POS order stream directly to multi-level Bills of Materials. Every KOT fired deducts exact ingredient quantities in real time—eliminating end-of-month spreadsheet guesswork.
+              </p>
+</div>
+<div class="space-y-5">
+<div class="flex gap-4">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest border border-outline-variant/70 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary">calendar_clock</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface">FEFO Batch Tracking</h3>
+<p class="text-sm text-on-surface-variant mt-1">First-Expired, First-Out lot allocation with automated shelf-life warnings before spoilage hits your margin.</p>
+</div>
+</div>
+<div class="flex gap-4">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest border border-outline-variant/70 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary">restaurant_menu</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface">Automatic Stock Deduction &amp; Sub-Recipe Prep</h3>
+<p class="text-sm text-on-surface-variant mt-1">Convert raw produce into prep batches (sauces, stocks, marinades) with yield-loss factors, then deduct per dish sold.</p>
+</div>
+</div>
+<div class="flex gap-4">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest border border-outline-variant/70 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary">analytics</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface">Actual vs. Theoretical Variance &amp; Auto-86</h3>
+<p class="text-sm text-on-surface-variant mt-1">Spot portioning drift and pilferage instantly. Low-stock thresholds trigger Auto-86 across POS and connected aggregators.</p>
+</div>
+</div>
+<div class="flex gap-4">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest border border-outline-variant/70 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary">local_shipping</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface">Supplier PO &amp; GRN Receiving</h3>
+<p class="text-sm text-on-surface-variant mt-1">3-way matching between Purchase Orders, Goods Receipt Notes, and vendor invoices with weighted-average cost updates.</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Right High-Craft UI Preview Cards -->
+<div class="lg:col-span-7 space-y-6">
+<!-- Dark Card: Actual vs Theoretical Variance -->
+<div class="rounded-xl bg-inverse-surface text-inverse-on-surface p-6 sm:p-8 shadow-lg border border-outline/30">
+<div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-outline/30">
+<div>
+<span class="font-label text-xs text-secondary-container tracking-wider">LIVE VARIANCE ENGINE</span>
+<h4 class="font-headline text-lg font-bold mt-0.5">Actual vs. Theoretical Consumption</h4>
+</div>
+<span class="font-label text-xs px-2.5 py-1 rounded bg-surface-container-highest/10 text-inverse-primary border border-outline/30">SHIFT: DINNER_02</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 my-6">
+<div class="p-4 rounded-lg bg-surface-container-highest/5 border border-outline/25">
+<p class="text-xs text-inverse-primary">Theoretical Cost</p>
+<p class="font-label text-2xl font-semibold mt-1">₹48,240</p>
+<p class="font-label text-xs text-inverse-primary mt-1">28.4% of Net Sales</p>
+</div>
+<div class="p-4 rounded-lg bg-surface-container-highest/5 border border-outline/25">
+<p class="text-xs text-inverse-primary">Actual Counted</p>
+<p class="font-label text-2xl font-semibold mt-1">₹49,890</p>
+<p class="font-label text-xs text-secondary-container mt-1">+3.42% Variance</p>
+</div>
+<div class="p-4 rounded-lg bg-surface-container-highest/5 border border-outline/25">
+<p class="text-xs text-inverse-primary">Auto-86 Triggered</p>
+<p class="font-label text-2xl font-semibold mt-1">2 Items</p>
+<p class="font-label text-xs text-error-container mt-1">Synced to Zomato/POS</p>
+</div>
+</div>
+<!-- Mini Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left text-xs">
+<thead>
+<tr class="text-inverse-primary border-b border-outline/30 font-label">
+<th class="pb-2.5 font-medium">INGREDIENT / BATCH</th>
+<th class="pb-2.5 font-medium">FEFO EXPIRY</th>
+<th class="pb-2.5 font-medium text-right">THEO.</th>
+<th class="pb-2.5 font-medium text-right">ACTUAL</th>
+<th class="pb-2.5 font-medium text-right">VARIANCE</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline/20 font-label">
+<tr>
+<td class="py-3 font-body font-medium text-inverse-on-surface">Atlantic Salmon Fillet <span class="text-inverse-primary text-[11px] block font-label">LOT #SLM-884A</span></td>
+<td class="py-3 text-secondary-container">18h left</td>
+<td class="py-3 text-right">4.20 kg</td>
+<td class="py-3 text-right">4.55 kg</td>
+<td class="py-3 text-right text-error-container">-0.35 kg</td>
+</tr>
+<tr>
+<td class="py-3 font-body font-medium text-inverse-on-surface">Makhani Base (Sub-Recipe) <span class="text-inverse-primary text-[11px] block font-label">PREP #MKH-109</span></td>
+<td class="py-3 text-inverse-primary">4 days</td>
+<td class="py-3 text-right">12.50 L</td>
+<td class="py-3 text-right">12.40 L</td>
+<td class="py-3 text-right text-secondary-container">+0.10 L</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Light Card: Supplier PO & GRN + Auto-86 Alert -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+<div class="rounded-xl bg-surface-container-lowest p-6 border border-outline-variant shadow-sm">
+<div class="flex items-center justify-between mb-4">
+<span class="font-label text-xs font-semibold text-primary">GRN #GRN-2025-0412</span>
+<span class="px-2 py-0.5 rounded-full text-[11px] font-label bg-tertiary-fixed text-on-tertiary-fixed">VERIFIED</span>
+</div>
+<p class="font-headline font-bold text-on-surface">FreshCatch Seafoods</p>
+<p class="text-xs text-on-surface-variant mt-1 mb-4">PO #PO-8821 • 3-Way Match Complete</p>
+<div class="space-y-2 text-xs border-t border-outline-variant/50 pt-3 font-label">
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Ordered Qty</span>
+<span class="font-medium text-on-surface">25.00 kg</span>
+</div>
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Received Qty</span>
+<span class="font-medium text-on-surface">24.80 kg</span>
+</div>
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Weighted Avg Cost</span>
+<span class="font-medium text-secondary">₹1,420 / kg</span>
+</div>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest p-6 border border-outline-variant shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-4">
+<span class="font-label text-xs font-semibold text-error">AUTO-86 ALERT</span>
+<span class="material-symbols-outlined text-error text-lg">warning</span>
+</div>
+<p class="font-headline font-bold text-on-surface">Truffle Burrata Pizza</p>
+<p class="text-xs text-on-surface-variant mt-1">Blocked automatically: <span class="font-label text-on-surface">Burrata_125g</span> stock reached 0 units.</p>
+</div>
+<div class="mt-4 pt-3 border-t border-outline-variant/50 flex items-center justify-between text-xs">
+<span class="text-on-surface-variant">Channels paused:</span>
+<span class="font-label font-medium text-on-surface">POS • Zomato • Swiggy</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 2: Statutory Billing, Khata & Analytics -->
+<section class="py-20 md:py-28 bg-surface border-b border-outline-variant/60" id="statutory-billing">
+<div class="max-w-7xl mx-auto px-6">
+<div class="max-w-3xl mb-14">
+<span class="font-label text-xs font-semibold tracking-wider text-secondary uppercase">02 / Statutory Billing, Khata &amp; Analytics</span>
+<h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface mt-2 mb-4">
+            Audit-ready tax compliance, corporate credit &amp; menu intelligence.
+          </h2>
+<p class="text-on-surface-variant leading-relaxed">
+            Whether you operate under Indian GST, Saudi ZATCA Phase 2, UAE VAT, or US Sales Tax, PINNACLE locks every finalized invoice into an immutable cryptographic ledger.
+          </p>
+</div>
+<!-- Bento Grid -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+<!-- Card 1: Multi-Jurisdiction & SHA-256 Ledger (7 cols) -->
+<div class="md:col-span-7 rounded-xl bg-surface-container-lowest border border-outline-variant p-6 sm:p-8 shadow-sm">
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+<div>
+<h3 class="font-headline text-xl font-bold text-on-surface">Immutable SHA-256 Invoice Ledger</h3>
+<p class="text-sm text-on-surface-variant mt-1">Tamper-evident sequential numbering, Credit Notes &amp; multi-jurisdiction tax rules.</p>
+</div>
+<div class="flex flex-wrap gap-1.5 font-label text-[11px]">
+<span class="px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant/60">GST / GSTR-1</span>
+<span class="px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant/60">ZATCA</span>
+<span class="px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant/60">VAT</span>
+<span class="px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant/60">Sales Tax</span>
+</div>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/60 p-4 font-label text-xs space-y-3">
+<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/50">
+<span class="font-semibold text-on-surface">INV-BLR-2025-009482</span>
+<span class="text-secondary font-medium">CGST 2.5% + SGST 2.5%</span>
+<span class="font-semibold text-on-surface">₹4,860.00</span>
+</div>
+<div class="flex items-center justify-between text-[11px] text-on-surface-variant">
+<span>SHA-256: <span class="text-on-surface">8f4e2a9c...d71b04e1</span></span>
+<span class="text-tertiary font-medium">CHAINED_OK</span>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-outline-variant/50">
+<span class="font-semibold text-error">CN-BLR-2025-000114 (Credit Note)</span>
+<span class="text-on-surface-variant">Ref: INV-009480</span>
+<span class="font-semibold text-error">-₹640.00</span>
+</div>
+</div>
+<div class="mt-6 pt-5 border-t border-outline-variant/50 flex flex-wrap items-center justify-between gap-4">
+<span class="text-xs font-medium text-on-surface-variant">One-click accounting exports:</span>
+<div class="flex flex-wrap gap-2 font-label text-xs">
+<span class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-medium">TallyPrime XML</span>
+<span class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-medium">Zoho Books</span>
+<span class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-medium">GSTR-1 JSON</span>
+</div>
+</div>
+</div>
+<!-- Card 2: B2B Khata Corporate Credit (5 cols) -->
+<div class="md:col-span-5 rounded-xl bg-surface-container-lowest border border-outline-variant p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-2">
+<h3 class="font-headline text-xl font-bold text-on-surface">B2B Khata &amp; Aging Buckets</h3>
+<span class="material-symbols-outlined text-secondary">account_balance_wallet</span>
+</div>
+<p class="text-sm text-on-surface-variant mb-6">Manage corporate accounts, catering retainers, and credit limits with automated aging statements.</p>
+<div class="space-y-3">
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low">
+<span class="text-xs font-medium text-on-surface">0–30 Days (Current)</span>
+<span class="font-label text-sm font-semibold text-on-surface">₹1,42,500</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low">
+<span class="text-xs font-medium text-on-surface">31–60 Days</span>
+<span class="font-label text-sm font-semibold text-secondary">₹38,200</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-lg bg-error-container/50">
+<span class="text-xs font-medium text-on-error-container">61–90+ Days (Overdue)</span>
+<span class="font-label text-sm font-semibold text-on-error-container">₹14,800</span>
+</div>
+</div>
+</div>
+<p class="font-label text-[11px] text-on-surface-variant mt-5">Auto-reminders via WhatsApp &amp; Email enabled</p>
+</div>
+<!-- Card 3: Kasavana-Smith Menu Engineering Matrix (12 cols) -->
+<div class="md:col-span-12 rounded-xl bg-inverse-surface text-inverse-on-surface p-6 sm:p-8 shadow-lg">
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+<div>
+<span class="font-label text-xs text-secondary-container tracking-wider">KASAVANA-SMITH MATRIX</span>
+<h3 class="font-headline text-xl font-bold mt-0.5">Menu Engineering &amp; Margin Intelligence</h3>
+</div>
+<p class="text-xs text-inverse-primary max-w-md">Classifies every dish by Contribution Margin vs. Popularity Index to guide menu repricing and placement.</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="p-4 rounded-lg bg-surface-container-highest/10 border border-secondary-container/40">
+<div class="flex items-center justify-between mb-2">
+<span class="font-headline font-bold text-secondary-container">Stars</span>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-secondary-container text-on-secondary-fixed">HIGH MARGIN • HIGH POP</span>
+</div>
+<p class="text-xs text-inverse-primary">Signature Truffle Pasta, Craft Cocktails. Maintain quality &amp; spotlight on menu.</p>
+</div>
+<div class="p-4 rounded-lg bg-surface-container-highest/5 border border-outline/30">
+<div class="flex items-center justify-between mb-2">
+<span class="font-headline font-bold text-inverse-on-surface">Plowhorses</span>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-surface-container-highest/15 text-inverse-primary">LOW MARGIN • HIGH POP</span>
+</div>
+<p class="text-xs text-inverse-primary">Classic Butter Chicken. Test slight price increase or portion optimization.</p>
+</div>
+<div class="p-4 rounded-lg bg-surface-container-highest/5 border border-outline/30">
+<div class="flex items-center justify-between mb-2">
+<span class="font-headline font-bold text-inverse-on-surface">Puzzles</span>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-surface-container-highest/15 text-inverse-primary">HIGH MARGIN • LOW POP</span>
+</div>
+<p class="text-xs text-inverse-primary">Artisanal Cheese Board. Upsell via server prompts &amp; table tents.</p>
+</div>
+<div class="p-4 rounded-lg bg-surface-container-highest/5 border border-outline/30">
+<div class="flex items-center justify-between mb-2">
+<span class="font-headline font-bold text-error-container">Dogs</span>
+<span class="font-label text-[11px] px-2 py-0.5 rounded bg-error-container/20 text-error-container">LOW MARGIN • LOW POP</span>
+</div>
+<p class="text-xs text-inverse-primary">Seasonal Quinoa Bowl. Candidate for removal or recipe re-engineering.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 3: Multi-Outlet & Commissary Sync -->
+<section class="py-20 md:py-28 bg-surface-container-low/60 border-b border-outline-variant/60" id="multi-outlet">
+<div class="max-w-7xl mx-auto px-6">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+<div class="lg:col-span-5">
+<span class="font-label text-xs font-semibold tracking-wider text-secondary uppercase">03 / Multi-Outlet &amp; Commissary Sync</span>
+<h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface mt-2 mb-4">
+              Local-first sovereignty with 4-tier Data Boundary control.
+            </h2>
+<p class="text-on-surface-variant leading-relaxed mb-8">
+              Choose exactly how your operational data travels. Run 100% air-gapped on-premise or enable encrypted cloud replication for multi-outlet chains, central kitchens, and franchise networks.
+            </p>
+<div class="space-y-4">
+<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant">
+<div class="flex items-center gap-3 mb-1">
+<span class="material-symbols-outlined text-primary">factory</span>
+<h3 class="font-headline font-bold text-on-surface">Central Kitchen Indents</h3>
+</div>
+<p class="text-xs text-on-surface-variant">Outlets raise automated daily stock indents to the commissary; central kitchen dispatches with batch transfer notes.</p>
+</div>
+<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant">
+<div class="flex items-center gap-3 mb-1">
+<span class="material-symbols-outlined text-primary">lock</span>
+<h3 class="font-headline font-bold text-on-surface">Franchise Price Locks</h3>
+</div>
+<p class="text-xs text-on-surface-variant">Enforce corporate menu pricing, tax templates, and recipe BOMs across franchisee terminals while allowing local stock-outs.</p>
+</div>
+</div>
+</div>
+<!-- 4-Tier Data Boundary Architecture -->
+<div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-6 shadow-sm">
+<span class="font-label text-xs font-semibold px-2.5 py-1 rounded bg-surface-container text-on-surface">MODE A</span>
+<h3 class="font-headline text-lg font-bold text-on-surface mt-4">Local-Only</h3>
+<p class="text-sm text-on-surface-variant mt-2">Zero external network calls. All POS, KOT, inventory, and statutory ledgers stay strictly inside your outlet LAN.</p>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-6 shadow-sm">
+<span class="font-label text-xs font-semibold px-2.5 py-1 rounded bg-surface-container text-on-surface">MODE B</span>
+<h3 class="font-headline text-lg font-bold text-on-surface mt-4">LAN + Encrypted Backup</h3>
+<p class="text-sm text-on-surface-variant mt-2">Local-first execution with scheduled, end-to-end encrypted snapshots pushed to your private S3 or NAS.</p>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-6 shadow-sm">
+<span class="font-label text-xs font-semibold px-2.5 py-1 rounded bg-tertiary-fixed text-on-tertiary-fixed">MODE C</span>
+<h3 class="font-headline text-lg font-bold text-on-surface mt-4">Hybrid Hub-and-Spoke</h3>
+<p class="text-sm text-on-surface-variant mt-2">Outlets operate offline-capable; summary sales, indents, and loyalty balances sync to HQ every 60 seconds.</p>
+</div>
+<div class="rounded-xl bg-inverse-surface text-inverse-on-surface border border-outline/40 p-6 shadow-md">
+<span class="font-label text-xs font-semibold px-2.5 py-1 rounded bg-secondary-container text-on-secondary-fixed">MODE D</span>
+<h3 class="font-headline text-lg font-bold mt-4">Opt-In Cloud Sync</h3>
+<p class="text-sm text-inverse-primary mt-2">Full real-time multi-outlet command center, mobile owner dashboard, and live aggregator inventory sync.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 4: Verified Payment Terminals & Aggregators Showcase Grid -->
+<section class="py-20 md:py-28 bg-surface" id="integrations-grid">
+<div class="max-w-7xl mx-auto px-6">
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+<div>
+<span class="font-label text-xs font-semibold tracking-wider text-secondary uppercase">04 / Verified Ecosystem</span>
+<h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-on-surface mt-2">
+              Payment Terminals &amp; Delivery Aggregators
+            </h2>
+</div>
+<p class="text-sm text-on-surface-variant max-w-md">
+            Pre-certified hardware and API bridges that eliminate manual amount entry and reconcile settlements automatically.
+          </p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+<!-- Payment Terminals -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-primary">qr_code_2</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">NATIVE</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Manual + Dynamic UPI QR</h3>
+<p class="text-xs text-on-surface-variant mt-1">Instant customer-facing QR with auto-reconciliation.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-primary">credit_card</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">VERIFIED</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Pine Labs</h3>
+<p class="text-xs text-on-surface-variant mt-1">Plutus Smart &amp; Android EDC terminal bridge.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-primary">point_of_sale</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">VERIFIED</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Razorpay POS</h3>
+<p class="text-xs text-on-surface-variant mt-1">Ezetap cloud-push &amp; instant settlement sync.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-primary">smartphone</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">VERIFIED</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Paytm POS</h3>
+<p class="text-xs text-on-surface-variant mt-1">All-in-One EDC &amp; Soundbox confirmation.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-primary">contactless</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">CERTIFIED</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Stripe Terminal</h3>
+<p class="text-xs text-on-surface-variant mt-1">Global EMV, Apple Pay &amp; Tap-to-Pay.</p>
+</div>
+</div>
+<!-- Delivery Aggregators -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-secondary">delivery_dining</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed font-semibold">LIVE SYNC</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Zomato</h3>
+<p class="text-xs text-on-surface-variant mt-1">Menu push, KOT injection &amp; Auto-86 sync.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-secondary">takeout_dining</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed font-semibold">LIVE SYNC</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Swiggy</h3>
+<p class="text-xs text-on-surface-variant mt-1">Two-way order acceptance &amp; rider status.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-secondary">public</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed font-semibold">PROTOCOL</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">ONDC</h3>
+<p class="text-xs text-on-surface-variant mt-1">Open-network catalog &amp; direct settlement.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-secondary">two_wheeler</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed font-semibold">VERIFIED</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">Uber Eats</h3>
+<p class="text-xs text-on-surface-variant mt-1">Global menu sync &amp; tax-inclusive billing.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col justify-between hover:border-primary transition-colors">
+<div class="flex items-center justify-between mb-4">
+<span class="material-symbols-outlined text-secondary">shopping_bag</span>
+<span class="font-label text-[10px] px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed font-semibold">VERIFIED</span>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-sm">DoorDash</h3>
+<p class="text-xs text-on-surface-variant mt-1">Direct POS injection &amp; prep-time pacing.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Bottom CTA Banner -->
+<section class="bg-inverse-surface text-inverse-on-surface py-20" id="cta-banner">
+<div class="max-w-5xl mx-auto px-6 text-center">
+<span class="font-label text-xs font-semibold tracking-wider text-secondary-container uppercase">READY TO DEPLOY</span>
+<h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight mt-3 mb-4">
+          Bring deterministic control to every outlet.
+        </h2>
+<p class="text-inverse-primary max-w-2xl mx-auto mb-9">
+          Deploy PINNACLE on your existing terminals in under 30 minutes with full recipe BOM import, statutory tax setup, and hardware bridge testing.
+        </p>
+<div class="flex flex-wrap items-center justify-center gap-4">
+<a class="inline-flex items-center px-6 py-3.5 rounded-lg text-sm font-bold bg-secondary-container text-on-secondary-fixed hover:bg-secondary-fixed transition-colors shadow-md active:scale-95 transition-transform duration-150" href="#">
+            Start 14-Day Free Trial
+          </a>
+<a class="inline-flex items-center px-6 py-3.5 rounded-lg text-sm font-semibold border border-outline text-inverse-on-surface hover:bg-surface-container-highest/10 transition-colors active:scale-95 transition-transform duration-150" href="#">
+            Schedule Live Demo
+          </a>
+</div>
+</div>
+</section>
+</main>
+<!-- Commercial Footer (Shared Component) -->
+<footer class="w-full border-t border-outline-variant dark:border-outline bg-surface-container-low dark:bg-inverse-surface">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-6 py-12 gap-6">
+<div class="flex flex-col items-center md:items-start gap-2">
+<span class="font-headline text-lg font-extrabold tracking-tight text-on-surface dark:text-inverse-on-surface">PINNACLE</span>
+<p class="font-body text-sm text-on-surface-variant dark:text-surface-variant">© 2025 PINNACLE Hospitality Systems. All rights reserved.</p>
+</div>
+<nav class="flex flex-wrap justify-center gap-x-6 gap-y-2 font-body text-sm text-on-surface-variant dark:text-surface-variant">
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Features</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Solutions</a>
+<a class="text-primary dark:text-inverse-primary font-semibold hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Integrations</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Pricing</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">About</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Contact</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Privacy Policy</a>
+<a class="hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-200" href="#">Terms of Service</a>
+</nav>
+</div>
+</footer>
+</body></html>

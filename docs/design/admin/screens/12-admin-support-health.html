@@ -1,0 +1,718 @@
+﻿<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Support Operations &amp; System Health — PINNACLE Operations</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#f6fafe",
+            "on-secondary": "#ffffff",
+            "secondary-fixed-dim": "#eec153",
+            "secondary-fixed": "#ffdf9a",
+            "on-error": "#ffffff",
+            "tertiary-container": "#271901",
+            "surface-container": "#eaeef2",
+            "inverse-primary": "#bec6e0",
+            "on-tertiary": "#ffffff",
+            "outline-variant": "#c6c6cd",
+            "tertiary": "#000000",
+            "primary-fixed-dim": "#bec6e0",
+            "tertiary-fixed": "#fcdeb5",
+            "surface": "#f6fafe",
+            "primary-container": "#131b2e",
+            "surface-tint": "#565e74",
+            "on-secondary-fixed": "#251a00",
+            "surface-container-highest": "#dfe3e7",
+            "on-primary-fixed": "#131b2e",
+            "outline": "#76777d",
+            "error": "#ba1a1a",
+            "on-secondary-container": "#745700",
+            "on-primary-container": "#7c839b",
+            "on-error-container": "#93000a",
+            "surface-bright": "#f6fafe",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#edf1f5",
+            "secondary": "#775a00",
+            "primary-fixed": "#dae2fd",
+            "on-primary-fixed-variant": "#3f465c",
+            "surface-container-high": "#e4e9ed",
+            "on-background": "#171c1f",
+            "surface-container-low": "#f0f4f8",
+            "primary": "#000000",
+            "on-surface": "#171c1f",
+            "secondary-container": "#fdce5f",
+            "inverse-surface": "#2c3134",
+            "surface-dim": "#d6dade",
+            "on-tertiary-fixed-variant": "#574425",
+            "error-container": "#ffdad6",
+            "on-secondary-fixed-variant": "#5a4300",
+            "on-surface-variant": "#45464d",
+            "tertiary-fixed-dim": "#dec29a",
+            "on-tertiary-container": "#98805d",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed": "#271901",
+            "surface-variant": "#dfe3e7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "IBM Plex Sans"
+            ],
+            "display": [
+              "IBM Plex Sans"
+            ],
+            "body": [
+              "IBM Plex Sans"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .material-symbols-outlined.filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface antialiased min-h-screen flex">
+<!-- Left Navigation Rail (SideNavBar) -->
+<aside class="bg-primary-container dark:bg-primary-container docked left-0 h-screen w-64 border-r border-outline-variant dark:border-outline fixed left-0 top-0 bottom-0 flex flex-col justify-between py-4 px-3 z-50">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-3 pb-4 mb-3 border-b border-outline/30">
+<div class="w-8 h-8 rounded bg-secondary-container/15 border border-secondary-container/40 flex items-center justify-center text-secondary-container">
+<span class="material-symbols-outlined filled">shield_lock</span>
+</div>
+<div>
+<div class="text-base font-headline font-bold text-on-primary dark:text-on-primary leading-tight">PINNACLE</div>
+<div class="font-label text-[11px] text-on-primary-container leading-tight">Control Plane v2.4</div>
+</div>
+</div>
+<!-- Primary Navigation Items -->
+<nav aria-label="Control Plane Navigation" class="space-y-0.5">
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#overview">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#tenants">
+<span class="material-symbols-outlined">domain</span>
+<span>Tenants</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#subscriptions">
+<span class="material-symbols-outlined">key</span>
+<span>Subscriptions &amp; Licenses</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#plans">
+<span class="material-symbols-outlined">layers</span>
+<span>Plans &amp; Trials</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#payments">
+<span class="material-symbols-outlined">payments</span>
+<span>Payments</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#releases">
+<span class="material-symbols-outlined">deployed_code</span>
+<span>Releases &amp; Devices</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#audit">
+<span class="material-symbols-outlined">receipt_long</span>
+<span>Audit Logs</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#admins">
+<span class="material-symbols-outlined">admin_panel_settings</span>
+<span>Admin Users &amp; Roles</span>
+</a>
+<a aria-current="page" class="flex items-center gap-2.5 px-3 py-2 rounded-r text-sm font-body bg-secondary-container/10 text-secondary-container dark:text-secondary-fixed font-semibold border-l-2 border-secondary-container transition-colors" href="#support-health">
+<span class="material-symbols-outlined filled">verified_user</span>
+<span>Support &amp; Health</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#settings">
+<span class="material-symbols-outlined">tune</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Rail Actions -->
+<div class="pt-3 border-t border-outline/30 space-y-1">
+<a class="flex items-center justify-between px-3 py-2 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors" href="#system-status">
+<span class="flex items-center gap-2.5">
+<span class="material-symbols-outlined">dns</span>
+<span>System Status</span>
+</span>
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+</a>
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm font-body text-on-primary-container hover:text-on-primary transition-colors text-left" type="button">
+<span class="material-symbols-outlined">logout</span>
+<span>Sign Out</span>
+</button>
+</div>
+</aside>
+<!-- Main Shell Wrapper -->
+<div class="flex-1 ml-64 flex flex-col min-h-screen">
+<!-- TopNavBar -->
+<header class="bg-primary-container dark:bg-primary-container border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-6 h-14 z-40 sticky top-0">
+<div class="flex items-center gap-3">
+<span class="text-lg font-headline font-bold tracking-tight text-on-primary dark:text-on-primary">PINNACLE Operations</span>
+<span class="text-on-primary-container/50">|</span>
+<span class="font-label text-[11px] tracking-wider text-on-primary-container">INTERNAL CONTROL PLANE</span>
+</div>
+<div class="flex items-center gap-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-secondary-container/15 border border-secondary-container/40 font-label text-[11px] font-semibold text-secondary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+          RBAC: SUPER_ADMIN
+        </span>
+<div class="flex items-center gap-1 border-l border-outline/30 pl-4">
+<button class="p-1.5 rounded text-on-primary-container hover:text-on-primary transition-colors" title="Security Boundary" type="button">
+<span class="material-symbols-outlined">shield</span>
+</button>
+<button class="p-1.5 rounded text-on-primary-container hover:text-on-primary transition-colors" title="Operations CLI" type="button">
+<span class="material-symbols-outlined">terminal</span>
+</button>
+<button class="p-1.5 rounded text-on-primary-container hover:text-on-primary transition-colors" title="Documentation" type="button">
+<span class="material-symbols-outlined">help</span>
+</button>
+</div>
+<div class="flex items-center gap-2.5 pl-2 border-l border-outline/30">
+<img alt="Super Admin Operator Avatar" class="w-7 h-7 rounded-full object-cover border border-outline/50" data-alt="A professional studio portrait of a senior systems administrator in a dark navy blazer against a clean, neutral slate-gray background, illuminated by soft, even lighting that matches a high-density enterprise control plane aesthetic with deep obsidian and subtle bronze-gold accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDVQOmW3b_iHlVkbYyyRgKSuMYoWEzPN5A-lp54c1j5bePUUkMRpF84ybmE31tGun0CaEKjM6Jo8jf46Ox4fzfNRI4qZfkjn-jUsyBJr4WIhxAHzDmBeu9owJiE_qQ_G1VqkhYS2DG4eYGGmrYyPhPDcniTxKeOcncHyshRDLZhYWDub5Rljws8PSKiP10_1oeBL6CZGE819mk61Qr6l2lwDnHg_iadrVaJYs8b1bQr_70ueAa6WhBJqDXncmDUmQ"/>
+<div class="hidden sm:block text-left">
+<div class="text-xs font-medium text-on-primary leading-none">M. Vance</div>
+<div class="font-label text-[10px] text-on-primary-container leading-tight mt-0.5">op_root_01</div>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 p-6 space-y-6 max-w-[1440px] w-full mx-auto">
+<!-- Page Header -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+<div>
+<div class="font-label text-[11px] text-on-surface-variant tracking-wide mb-1">
+            CONTROL PLANE / SUPPORT &amp; HEALTH <span class="text-outline">(/support &amp; /health)</span>
+</div>
+<h1 class="text-2xl font-headline font-bold text-on-surface tracking-tight">Support Operations &amp; System Health</h1>
+<p class="text-sm text-on-surface-variant mt-0.5">Real-time infrastructure probes, zero-trust security boundary verification, and owner-authorized support ticket queue.</p>
+</div>
+<div class="flex items-center gap-3 self-start lg:self-auto">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold" id="overall-probe-pill">
+<span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+<span>All Probes Healthy</span>
+</div>
+<button class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded bg-primary-container text-on-primary text-xs font-semibold hover:bg-inverse-surface transition-colors active:scale-95" id="run-probe-btn" type="button">
+<span class="material-symbols-outlined" id="probe-btn-icon">refresh</span>
+<span id="probe-btn-text">Run Live Probe</span>
+</button>
+</div>
+</div>
+<!-- Section 1: System Health & Infrastructure Status Grid -->
+<section aria-labelledby="health-heading" class="space-y-3">
+<div class="flex items-center justify-between">
+<h2 class="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant" id="health-heading">System Health &amp; Infrastructure Status</h2>
+<span class="font-label text-[11px] text-on-surface-variant" id="last-probe-time">Last verified: 2025-05-14 14:02:18 UTC</span>
+</div>
+<!-- Security Boundary Verification Bar -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+<div class="flex flex-wrap items-center gap-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined filled text-emerald-700">verified_user</span>
+<span class="text-xs font-semibold text-on-surface">Admin Zone Isolated</span>
+<code class="font-label text-[11px] px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/50">X-Pinnacle-Zone: ops-control-plane</code>
+</div>
+<span class="hidden md:inline text-outline-variant">|</span>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined filled text-emerald-700">lock</span>
+<span class="text-xs font-semibold text-on-surface">Public Zone Blocked</span>
+<code class="font-label text-[11px] px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/50">Public ingress denied • Zero-Trust</code>
+</div>
+</div>
+<span class="font-label text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded self-start md:self-auto">BOUNDARY_ENFORCED</span>
+</div>
+<!-- 5-Card Infrastructure Probe Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+<!-- Probe 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-4 flex flex-col justify-between space-y-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="text-xs font-semibold text-on-surface">Control Plane API</div>
+<div class="font-label text-[11px] text-on-surface-variant mt-0.5">/health</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-label text-[10px] font-semibold text-emerald-800">HEALTHY</span>
+</div>
+<div class="flex items-baseline justify-between border-t border-surface-container pt-2.5">
+<div>
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Latency</div>
+<div class="font-label text-sm font-semibold text-on-surface probe-latency" data-base="12">12ms</div>
+</div>
+<div class="text-right">
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Uptime</div>
+<div class="font-label text-sm font-semibold text-on-surface">99.99%</div>
+</div>
+</div>
+<div class="font-label text-[11px] text-on-surface-variant bg-surface-container-low px-2 py-1 rounded truncate">HTTP 200 OK • us-east-1</div>
+</div>
+<!-- Probe 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-4 flex flex-col justify-between space-y-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="text-xs font-semibold text-on-surface">PostgreSQL 16 Pool</div>
+<div class="font-label text-[11px] text-on-surface-variant mt-0.5">Role-Isolated</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-label text-[10px] font-semibold text-emerald-800">HEALTHY</span>
+</div>
+<div class="flex items-baseline justify-between border-t border-surface-container pt-2.5">
+<div>
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Latency</div>
+<div class="font-label text-sm font-semibold text-on-surface probe-latency" data-base="4">4ms</div>
+</div>
+<div class="text-right">
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Active Conns</div>
+<div class="font-label text-sm font-semibold text-on-surface">18/100</div>
+</div>
+</div>
+<div class="font-label text-[11px] text-on-surface-variant bg-surface-container-low px-2 py-1 rounded truncate">pinnacle_app_runtime (NOBYPASSRLS)</div>
+</div>
+<!-- Probe 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-4 flex flex-col justify-between space-y-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="text-xs font-semibold text-on-surface">Ed25519 Signing Auth</div>
+<div class="font-label text-[11px] text-on-surface-variant mt-0.5">HSM Authority</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-label text-[10px] font-semibold text-emerald-800">HEALTHY</span>
+</div>
+<div class="flex items-baseline justify-between border-t border-surface-container pt-2.5">
+<div>
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Latency</div>
+<div class="font-label text-sm font-semibold text-on-surface probe-latency" data-base="8">8ms</div>
+</div>
+<div class="text-right">
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">HSM</div>
+<div class="font-label text-sm font-semibold text-emerald-700">Online</div>
+</div>
+</div>
+<div class="font-label text-[11px] text-on-surface-variant bg-surface-container-low px-2 py-1 rounded truncate">Key: ed25519_prod_2025_01</div>
+</div>
+<!-- Probe 4 -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-4 flex flex-col justify-between space-y-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="text-xs font-semibold text-on-surface">Signed Token HMAC</div>
+<div class="font-label text-[11px] text-on-surface-variant mt-0.5">Download Engine</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-label text-[10px] font-semibold text-emerald-800">HEALTHY</span>
+</div>
+<div class="flex items-baseline justify-between border-t border-surface-container pt-2.5">
+<div>
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Latency</div>
+<div class="font-label text-sm font-semibold text-on-surface probe-latency" data-base="3">3ms</div>
+</div>
+<div class="text-right">
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Mismatches</div>
+<div class="font-label text-sm font-semibold text-on-surface">0</div>
+</div>
+</div>
+<div class="font-label text-[11px] text-on-surface-variant bg-surface-container-low px-2 py-1 rounded truncate">SHA-256 HMAC • Verified</div>
+</div>
+<!-- Probe 5 -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-4 flex flex-col justify-between space-y-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="text-xs font-semibold text-on-surface">EdgeRelay Service</div>
+<div class="font-label text-[11px] text-on-surface-variant mt-0.5">Regional Mesh</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-label text-[10px] font-semibold text-emerald-800">HEALTHY</span>
+</div>
+<div class="flex items-baseline justify-between border-t border-surface-container pt-2.5">
+<div>
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Latency</div>
+<div class="font-label text-sm font-semibold text-on-surface probe-latency" data-base="18">18ms</div>
+</div>
+<div class="text-right">
+<div class="text-[10px] uppercase tracking-wider text-on-surface-variant">Availability</div>
+<div class="font-label text-sm font-semibold text-on-surface">99.94%</div>
+</div>
+</div>
+<div class="font-label text-[11px] text-on-surface-variant bg-surface-container-low px-2 py-1 rounded truncate">3/3 regional relays synced</div>
+</div>
+</div>
+</section>
+<!-- Section 2: Platform Support Ticket Queue -->
+<section aria-labelledby="tickets-heading" class="space-y-3">
+<div class="flex items-center justify-between">
+<h2 class="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant" id="tickets-heading">Platform Support Ticket Queue</h2>
+<span class="font-label text-[11px] text-on-surface-variant">Showing <span id="ticket-count">5</span> of 5 records</span>
+</div>
+<!-- Zero-Trust Exceptional Support Policy Banner -->
+<div class="bg-amber-50 border border-amber-300/80 rounded-lg px-4 py-3 flex items-start gap-3">
+<span class="material-symbols-outlined filled text-amber-700 mt-0.5">policy</span>
+<div class="text-xs text-amber-950 leading-relaxed">
+<span class="font-semibold">Zero-Trust Exceptional Support Policy:</span> Accessing tenant operational data requires an Owner-issued, time-boxed cryptographic grant — silent admin access is strictly disabled. Backend ticket mutation endpoints are currently read-only / pending.
+          </div>
+</div>
+<!-- Ticket Queue Card -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg overflow-hidden">
+<!-- Filter & Search Bar -->
+<div class="p-4 border-b border-surface-container flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+<div class="flex flex-wrap items-center gap-2">
+<div class="relative w-full sm:w-72">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-container-low border border-outline-variant/70 rounded focus:outline-none focus:border-primary-container" id="ticket-search" placeholder="Search Ticket ID, Tenant, or Subject..." type="text"/>
+</div>
+<select class="text-xs bg-surface-container-low border border-outline-variant/70 rounded px-2.5 py-1.5 text-on-surface focus:outline-none focus:border-primary-container" id="severity-filter">
+<option value="ALL">All Severities</option>
+<option value="CRITICAL">CRITICAL</option>
+<option value="HIGH">HIGH</option>
+<option value="MEDIUM">MEDIUM</option>
+<option value="LOW">LOW</option>
+</select>
+</div>
+<!-- Status Filter Pills -->
+<div class="flex flex-wrap items-center gap-1.5" id="status-pills">
+<button class="status-pill px-2.5 py-1 rounded text-xs font-medium bg-primary-container text-on-primary transition-colors" data-status="ALL" type="button">All</button>
+<button class="status-pill px-2.5 py-1 rounded text-xs font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-status="OPEN" type="button">Open</button>
+<button class="status-pill px-2.5 py-1 rounded text-xs font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-status="AWAITING_GRANT" type="button">Awaiting Grant</button>
+<button class="status-pill px-2.5 py-1 rounded text-xs font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-status="IN_PROGRESS" type="button">In Progress</button>
+<button class="status-pill px-2.5 py-1 rounded text-xs font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-status="RESOLVED" type="button">Resolved</button>
+</div>
+</div>
+<!-- Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant/60 font-label text-[11px] uppercase tracking-wider text-on-surface-variant">
+<th class="py-2.5 px-4 font-semibold">Ticket ID</th>
+<th class="py-2.5 px-4 font-semibold">Tenant / Outlet</th>
+<th class="py-2.5 px-4 font-semibold">Subject</th>
+<th class="py-2.5 px-4 font-semibold">Severity</th>
+<th class="py-2.5 px-4 font-semibold">Status</th>
+<th class="py-2.5 px-4 font-semibold">Created At</th>
+<th class="py-2.5 px-4 font-semibold text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container text-xs" id="ticket-tbody">
+<tr class="ticket-row hover:bg-surface-container-low/60 transition-colors" data-created="2025-05-14 13:42 UTC" data-id="TKT-9042" data-severity="CRITICAL" data-status="AWAITING_GRANT" data-subject="KDS thermal printer routing timeout on v4.12.0-lts" data-tenant="Aurelia Hospitality Group • out_nyc_01">
+<td class="py-3 px-4 font-label font-semibold text-on-surface">TKT-9042</td>
+<td class="py-3 px-4">
+<div class="font-medium text-on-surface">Aurelia Hospitality Group</div>
+<div class="font-label text-[11px] text-on-surface-variant">out_nyc_01</div>
+</td>
+<td class="py-3 px-4 text-on-surface max-w-xs truncate">KDS thermal printer routing timeout on v4.12.0-lts</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-red-50 text-red-800 border border-red-200">CRITICAL</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                      AWAITING_GRANT
+                    </span>
+</td>
+<td class="py-3 px-4 font-label text-[11px] text-on-surface-variant whitespace-nowrap">2025-05-14 13:42 UTC</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button class="inspect-btn inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined">visibility</span>
+<span>Inspect</span>
+</button>
+</td>
+</tr>
+<tr class="ticket-row hover:bg-surface-container-low/60 transition-colors" data-created="2025-05-14 11:18 UTC" data-id="TKT-9039" data-severity="HIGH" data-status="OPEN" data-subject="Ed25519 license activation kit mismatch" data-tenant="Kurogane Ramen Holdings • out_sfo_04">
+<td class="py-3 px-4 font-label font-semibold text-on-surface">TKT-9039</td>
+<td class="py-3 px-4">
+<div class="font-medium text-on-surface">Kurogane Ramen Holdings</div>
+<div class="font-label text-[11px] text-on-surface-variant">out_sfo_04</div>
+</td>
+<td class="py-3 px-4 text-on-surface max-w-xs truncate">Ed25519 license activation kit mismatch</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-orange-50 text-orange-800 border border-orange-200">HIGH</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">
+<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                      OPEN
+                    </span>
+</td>
+<td class="py-3 px-4 font-label text-[11px] text-on-surface-variant whitespace-nowrap">2025-05-14 11:18 UTC</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button class="inspect-btn inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined">visibility</span>
+<span>Inspect</span>
+</button>
+</td>
+</tr>
+<tr class="ticket-row hover:bg-surface-container-low/60 transition-colors" data-created="2025-05-14 08:55 UTC" data-id="TKT-9035" data-severity="HIGH" data-status="IN_PROGRESS" data-subject="Offline sync queue stall after power cycle" data-tenant="Solstice Bakery &amp; Roasters • out_chi_02">
+<td class="py-3 px-4 font-label font-semibold text-on-surface">TKT-9035</td>
+<td class="py-3 px-4">
+<div class="font-medium text-on-surface">Solstice Bakery &amp; Roasters</div>
+<div class="font-label text-[11px] text-on-surface-variant">out_chi_02</div>
+</td>
+<td class="py-3 px-4 text-on-surface max-w-xs truncate">Offline sync queue stall after power cycle</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-orange-50 text-orange-800 border border-orange-200">HIGH</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+<span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+                      IN_PROGRESS
+                    </span>
+</td>
+<td class="py-3 px-4 font-label text-[11px] text-on-surface-variant whitespace-nowrap">2025-05-14 08:55 UTC</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button class="inspect-btn inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined">visibility</span>
+<span>Inspect</span>
+</button>
+</td>
+</tr>
+<tr class="ticket-row hover:bg-surface-container-low/60 transition-colors" data-created="2025-05-13 21:10 UTC" data-id="TKT-9028" data-severity="MEDIUM" data-status="AWAITING_GRANT" data-subject="Razorpay webhook latency spike" data-tenant="Thameside Tavern Group • out_lon_09">
+<td class="py-3 px-4 font-label font-semibold text-on-surface">TKT-9028</td>
+<td class="py-3 px-4">
+<div class="font-medium text-on-surface">Thameside Tavern Group</div>
+<div class="font-label text-[11px] text-on-surface-variant">out_lon_09</div>
+</td>
+<td class="py-3 px-4 text-on-surface max-w-xs truncate">Razorpay webhook latency spike</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">MEDIUM</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                      AWAITING_GRANT
+                    </span>
+</td>
+<td class="py-3 px-4 font-label text-[11px] text-on-surface-variant whitespace-nowrap">2025-05-13 21:10 UTC</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button class="inspect-btn inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined">visibility</span>
+<span>Inspect</span>
+</button>
+</td>
+</tr>
+<tr class="ticket-row hover:bg-surface-container-low/60 transition-colors" data-created="2025-05-13 15:04 UTC" data-id="TKT-9021" data-severity="LOW" data-status="RESOLVED" data-subject="POS terminal pairing token expired" data-tenant="Merlion Hawker &amp; Co. • out_sg_03">
+<td class="py-3 px-4 font-label font-semibold text-on-surface">TKT-9021</td>
+<td class="py-3 px-4">
+<div class="font-medium text-on-surface">Merlion Hawker &amp; Co.</div>
+<div class="font-label text-[11px] text-on-surface-variant">out_sg_03</div>
+</td>
+<td class="py-3 px-4 text-on-surface max-w-xs truncate">POS terminal pairing token expired</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-surface-container text-on-surface-variant border border-outline-variant">LOW</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                      RESOLVED
+                    </span>
+</td>
+<td class="py-3 px-4 font-label text-[11px] text-on-surface-variant whitespace-nowrap">2025-05-13 15:04 UTC</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button class="inspect-btn inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined">visibility</span>
+<span>Inspect</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer -->
+<footer class="bg-surface-container-low dark:bg-inverse-surface border-t border-outline-variant dark:border-outline flex flex-col sm:flex-row justify-between items-center w-full px-6 py-3 gap-2 mt-auto">
+<div class="font-label text-xs text-on-surface-variant dark:text-inverse-on-surface">
+        PINNACLE Internal Control Plane • Strict RBAC Enforced • All actions logged
+      </div>
+<div class="flex items-center gap-5 font-label text-xs text-on-surface-variant dark:text-inverse-on-surface">
+<a class="hover:text-on-surface dark:hover:text-on-primary transition-colors" href="#security-policy">Security Policy</a>
+<a class="hover:text-on-surface dark:hover:text-on-primary transition-colors" href="#audit-trail">Audit Trail</a>
+<a class="hover:text-on-surface dark:hover:text-on-primary transition-colors" href="#status">Status</a>
+</div>
+</footer>
+</div>
+<!-- Slide-Out Inspection Drawer (Read-Only) -->
+<div class="fixed inset-0 z-50 hidden" id="inspect-drawer">
+<div class="absolute inset-0 bg-primary-container/40 backdrop-blur-[1px]" id="drawer-backdrop"></div>
+<aside class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-surface-container-lowest border-l border-outline-variant shadow-xl flex flex-col justify-between">
+<div class="p-5 border-b border-surface-container flex items-center justify-between">
+<div>
+<div class="font-label text-[11px] text-on-surface-variant">TICKET INSPECTION (READ-ONLY)</div>
+<h3 class="text-lg font-label font-bold text-on-surface" id="drawer-ticket-id">TKT-9042</h3>
+</div>
+<button class="p-1.5 rounded text-on-surface-variant hover:bg-surface-container transition-colors" id="close-drawer-btn" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+<div class="bg-amber-50 border border-amber-200 rounded p-3 text-amber-950">
+<div class="font-semibold mb-0.5">Mutation Endpoints Pending</div>
+<p class="text-[11px] leading-relaxed">Ticket state transitions and owner cryptographic grant requests are currently in read-only mode.</p>
+</div>
+<div class="space-y-2">
+<div class="text-[11px] font-label uppercase text-on-surface-variant">Tenant / Outlet</div>
+<div class="font-medium text-on-surface bg-surface-container-low p-2.5 rounded border border-outline-variant/50" id="drawer-tenant"></div>
+</div>
+<div class="space-y-2">
+<div class="text-[11px] font-label uppercase text-on-surface-variant">Subject</div>
+<div class="text-on-surface bg-surface-container-low p-2.5 rounded border border-outline-variant/50" id="drawer-subject"></div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<div class="text-[11px] font-label uppercase text-on-surface-variant mb-1">Severity</div>
+<div class="font-label font-semibold text-on-surface" id="drawer-severity"></div>
+</div>
+<div>
+<div class="text-[11px] font-label uppercase text-on-surface-variant mb-1">Status</div>
+<div class="font-label font-semibold text-on-surface" id="drawer-status"></div>
+</div>
+</div>
+<div>
+<div class="text-[11px] font-label uppercase text-on-surface-variant mb-1">Created At</div>
+<div class="font-label text-on-surface" id="drawer-created"></div>
+</div>
+</div>
+<div class="p-4 border-t border-surface-container bg-surface-container-low flex justify-end gap-2">
+<button class="px-3.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-xs font-medium text-on-surface hover:bg-surface-container transition-colors" id="drawer-close-footer" type="button">Close</button>
+</div>
+</aside>
+</div>
+<script>
+    (function () {
+      // Live Probe Simulation
+      const runProbeBtn = document.getElementById('run-probe-btn');
+      const probeBtnIcon = document.getElementById('probe-btn-icon');
+      const probeBtnText = document.getElementById('probe-btn-text');
+      const lastProbeTime = document.getElementById('last-probe-time');
+      const latencyEls = document.querySelectorAll('.probe-latency');
+
+      runProbeBtn.addEventListener('click', () => {
+        probeBtnIcon.classList.add('animate-spin');
+        probeBtnText.textContent = 'Probing...';
+        runProbeBtn.disabled = true;
+
+        setTimeout(() => {
+          latencyEls.forEach((el) => {
+            const base = parseInt(el.dataset.base, 10);
+            const jitter = Math.floor(Math.random() * 3) - 1;
+            el.textContent = Math.max(1, base + jitter) + 'ms';
+          });
+          const now = new Date();
+          const utc = now.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+          lastProbeTime.textContent = 'Last verified: ' + utc;
+          probeBtnIcon.classList.remove('animate-spin');
+          probeBtnText.textContent = 'Run Live Probe';
+          runProbeBtn.disabled = false;
+        }, 550);
+      });
+
+      // Ticket Filtering
+      const searchInput = document.getElementById('ticket-search');
+      const severityFilter = document.getElementById('severity-filter');
+      const statusPills = document.querySelectorAll('.status-pill');
+      const ticketRows = document.querySelectorAll('.ticket-row');
+      const ticketCount = document.getElementById('ticket-count');
+      let activeStatus = 'ALL';
+
+      function filterTickets() {
+        const query = searchInput.value.trim().toLowerCase();
+        const sev = severityFilter.value;
+        let visible = 0;
+
+        ticketRows.forEach((row) => {
+          const id = row.dataset.id.toLowerCase();
+          const tenant = row.dataset.tenant.toLowerCase();
+          const subject = row.dataset.subject.toLowerCase();
+          const rowSev = row.dataset.severity;
+          const rowStatus = row.dataset.status;
+
+          const matchesSearch = !query || id.includes(query) || tenant.includes(query) || subject.includes(query);
+          const matchesSev = sev === 'ALL' || rowSev === sev;
+          const matchesStatus = activeStatus === 'ALL' || rowStatus === activeStatus;
+
+          if (matchesSearch && matchesSev && matchesStatus) {
+            row.classList.remove('hidden');
+            visible++;
+          } else {
+            row.classList.add('hidden');
+          }
+        });
+
+        ticketCount.textContent = visible;
+      }
+
+      searchInput.addEventListener('input', filterTickets);
+      severityFilter.addEventListener('change', filterTickets);
+
+      statusPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          activeStatus = pill.dataset.status;
+          statusPills.forEach((p) => {
+            p.classList.remove('bg-primary-container', 'text-on-primary');
+            p.classList.add('bg-surface-container', 'text-on-surface-variant');
+          });
+          pill.classList.remove('bg-surface-container', 'text-on-surface-variant');
+          pill.classList.add('bg-primary-container', 'text-on-primary');
+          filterTickets();
+        });
+      });
+
+      // Inspection Drawer
+      const drawer = document.getElementById('inspect-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const closeBtn = document.getElementById('close-drawer-btn');
+      const closeFooter = document.getElementById('drawer-close-footer');
+
+      document.querySelectorAll('.inspect-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('.ticket-row');
+          document.getElementById('drawer-ticket-id').textContent = row.dataset.id;
+          document.getElementById('drawer-tenant').textContent = row.dataset.tenant;
+          document.getElementById('drawer-subject').textContent = row.dataset.subject;
+          document.getElementById('drawer-severity').textContent = row.dataset.severity;
+          document.getElementById('drawer-status').textContent = row.dataset.status;
+          document.getElementById('drawer-created').textContent = row.dataset.created;
+          drawer.classList.remove('hidden');
+        });
+      });
+
+      function closeDrawer() {
+        drawer.classList.add('hidden');
+      }
+
+      backdrop.addEventListener('click', closeDrawer);
+      closeBtn.addEventListener('click', closeDrawer);
+      closeFooter.addEventListener('click', closeDrawer);
+    })();
+  </script>
+</body></html>

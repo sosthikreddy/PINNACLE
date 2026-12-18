@@ -1,0 +1,512 @@
+﻿<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE Operations — Platform Audit Logs</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface": "#f6fafe",
+            "tertiary-container": "#271901",
+            "on-tertiary-fixed-variant": "#574425",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-error": "#ffffff",
+            "tertiary": "#000000",
+            "on-surface": "#171c1f",
+            "surface-container": "#eaeef2",
+            "surface-container-high": "#e4e9ed",
+            "tertiary-fixed-dim": "#dec29a",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#131b2e",
+            "background": "#f6fafe",
+            "surface-container-highest": "#dfe3e7",
+            "secondary-container": "#fdce5f",
+            "on-secondary-fixed-variant": "#5a4300",
+            "secondary-fixed-dim": "#eec153",
+            "surface-variant": "#dfe3e7",
+            "on-primary-container": "#7c839b",
+            "inverse-primary": "#bec6e0",
+            "on-secondary-container": "#745700",
+            "tertiary-fixed": "#fcdeb5",
+            "primary-fixed-dim": "#bec6e0",
+            "inverse-surface": "#2c3134",
+            "surface-dim": "#d6dade",
+            "primary": "#000000",
+            "on-error-container": "#93000a",
+            "surface-bright": "#f6fafe",
+            "on-primary": "#ffffff",
+            "outline-variant": "#c6c6cd",
+            "on-background": "#171c1f",
+            "on-surface-variant": "#45464d",
+            "primary-fixed": "#dae2fd",
+            "surface-tint": "#565e74",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed": "#251a00",
+            "error-container": "#ffdad6",
+            "secondary": "#775a00",
+            "inverse-on-surface": "#edf1f5",
+            "error": "#ba1a1a",
+            "outline": "#76777d",
+            "primary-container": "#131b2e",
+            "secondary-fixed": "#ffdf9a",
+            "on-tertiary-container": "#98805d",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed": "#271901",
+            "surface-container-low": "#f0f4f8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["IBM Plex Sans"],
+            "display": ["IBM Plex Sans"],
+            "body": ["IBM Plex Sans"],
+            "label": ["JetBrains Mono"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-fixed">
+<aside class="bg-primary-container dark:bg-primary-container docked left-0 h-screen w-64 border-r border-outline-variant dark:border-outline fixed left-0 top-0 bottom-0 flex flex-col justify-between py-4 px-3 z-50">
+<div>
+<div class="flex items-center gap-3 px-3 py-3 mb-6">
+<div aria-label="PINNACLE Control Plane Emblem" class="w-9 h-9 rounded-lg bg-secondary-container/15 border border-secondary-container/40 flex items-center justify-center text-secondary-container shrink-0">
+<span class="material-symbols-outlined text-secondary-container" data-icon="shield" data-weight="fill" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div class="min-w-0">
+<div class="text-base font-headline font-bold text-on-primary dark:text-on-primary tracking-tight leading-tight">PINNACLE</div>
+<div class="font-label text-xs text-on-primary-container truncate">Control Plane v2.4</div>
+</div>
+</div>
+<nav aria-label="Primary Navigation" class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors Active: scale-98 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors Active: scale-98 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="admin_panel_settings">admin_panel_settings</span>
+<span>Operators</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-r text-sm font-body text-secondary-container dark:text-secondary-fixed font-semibold border-l-2 border-secondary-container bg-secondary-container/10 hover:text-on-primary dark:hover:text-on-primary transition-colors Active: scale-98 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long" data-weight="fill" style="font-variation-settings: 'FILL' 1;">receipt_long</span>
+<span>Audit Log</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors Active: scale-98 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="verified_user">verified_user</span>
+<span>Security</span>
+</a>
+</nav>
+</div>
+<div class="pt-4 border-t border-outline-variant/20 space-y-1">
+<a class="flex items-center justify-between px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="dns">dns</span>
+<span>System Status</span>
+</div>
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded text-sm font-body text-on-primary-container dark:text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+<span>Sign Out</span>
+</a>
+</div>
+</aside>
+<div class="pl-64 min-h-screen flex flex-col">
+<header class="bg-primary-container dark:bg-primary-container docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-6 h-14 z-40 sticky">
+<div class="flex items-center gap-3">
+<span class="text-lg font-headline font-bold tracking-tight text-on-primary dark:text-on-primary">PINNACLE Operations</span>
+<span class="text-on-primary-container text-sm">|</span>
+<span class="font-label text-xs text-secondary-container tracking-wider">INTERNAL CONTROL PLANE</span>
+</div>
+<div class="flex items-center gap-3">
+<button class="p-2 rounded text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors active:scale-95 transition-transform duration-150" title="Security Posture" type="button">
+<span class="material-symbols-outlined" data-icon="shield">shield</span>
+</button>
+<button class="p-2 rounded text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors active:scale-95 transition-transform duration-150" title="CLI / Terminal" type="button">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+</button>
+<button class="p-2 rounded text-on-primary-container hover:text-on-primary dark:hover:text-on-primary transition-colors active:scale-95 transition-transform duration-150" title="Documentation" type="button">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+</button>
+<div class="h-5 w-px bg-outline-variant/30 mx-1"></div>
+<div class="flex items-center gap-2.5">
+<img alt="Super Admin Operator Avatar" class="w-8 h-8 rounded-full object-cover border border-secondary-container/50" data-alt="A sharp, professional studio portrait of a senior cybersecurity operations administrator in dark minimalist attire against a deep obsidian slate background. The lighting is crisp and directional, reflecting an enterprise control plane aesthetic with subtle warm bronze-gold rim light and high-contrast clarity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCEeLqaiZOcETxQw3Xl6Zxof-NEATz9pUejFl0q_BHZOzaWu4d04zNcV-70yQhEpFOpcZT4RS4XY9OHtrsZnhkfJK3AHdYclejq80QqIEBh0GMyyYfJ9C0UawHj1KyulR0RyCloawTOM9yoifd2NhfpY80699mTo_3bn8-UoLgqVgsEXDs2ApeNgqJybhW5wQlaKfEt9JxLXDk3yYgw8I402Ts0fxbP_HEtp7qsCj147_lnsWM_19r9DEWkPWr6hA"/>
+<div class="hidden sm:block text-left">
+<div class="text-xs font-headline font-semibold text-on-primary leading-none">op_m.vance</div>
+<div class="font-label text-[10px] text-on-primary-container mt-0.5">SUPER_ADMIN</div>
+</div>
+</div>
+</div>
+</header>
+<main class="flex-1 px-6 py-6 space-y-5">
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+<div>
+<h1 class="text-2xl font-headline font-bold text-on-surface tracking-tight">Platform Audit Logs</h1>
+<p class="text-sm text-on-surface-variant mt-1">Immutable cryptographic audit trail of all operator actions, preset changes, and license events.</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-xs font-label font-medium text-on-surface">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+            Immutable Ledger • WORM Enforced
+          </span>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-xs font-headline font-semibold text-on-surface hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-base" data-icon="download">download</span>
+<span>Export NDJSON</span>
+</button>
+</div>
+</div>
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 space-y-3">
+<div class="flex flex-col xl:flex-row xl:items-center gap-3">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" data-icon="search">search</span>
+<input class="w-full pl-10 pr-4 py-2 text-sm bg-surface-container-low border border-outline-variant rounded focus:outline-none focus:border-primary-container font-body text-on-surface placeholder:text-on-surface-variant" id="audit-search" placeholder="Search by Actor, Target Tenant/Outlet ID, or Reason..." type="text"/>
+</div>
+<div class="flex items-center gap-2 bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-xs font-label text-on-surface-variant shrink-0">
+<span class="material-symbols-outlined text-base text-on-surface-variant" data-icon="calendar_today">calendar_today</span>
+<span>2025-05-12 00:00 UTC</span>
+<span class="text-outline">→</span>
+<span>2025-05-14 23:59 UTC</span>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-2 pt-1">
+<span class="text-xs font-label text-on-surface-variant mr-1">Action Type:</span>
+<button class="filter-pill px-2.5 py-1 rounded text-xs font-label font-medium bg-primary-container text-on-primary transition-colors" data-filter="ALL" type="button">All</button>
+<button class="filter-pill px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-filter="ADMIN_PRESET_APPLIED" type="button">ADMIN_PRESET_APPLIED</button>
+<button class="filter-pill px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-filter="LICENSE_APPROVED" type="button">LICENSE_APPROVED</button>
+<button class="filter-pill px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-filter="TENANT_REVOKED" type="button">TENANT_REVOKED</button>
+<button class="filter-pill px-2.5 py-1 rounded text-xs font-label font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-filter="KEY_ROTATED" type="button">KEY_ROTATED</button>
+</div>
+</section>
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+<section class="xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-4 py-3 border-b border-outline-variant flex items-center justify-between bg-surface-container-low/60">
+<div class="flex items-center gap-2">
+<span class="text-xs font-headline font-semibold text-on-surface">Audit Stream</span>
+<span class="px-2 py-0.5 rounded bg-surface-container text-[11px] font-label text-on-surface-variant" id="record-count">6 events</span>
+</div>
+<span class="font-label text-[11px] text-on-surface-variant">SHA-256 Chain Verified</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low text-[11px] font-label font-semibold text-on-surface-variant uppercase tracking-wider">
+<th class="py-2.5 px-3">Timestamp (UTC)</th>
+<th class="py-2.5 px-3">Actor / Admin ID</th>
+<th class="py-2.5 px-3">Action Type</th>
+<th class="py-2.5 px-3">Target Tenant / Outlet ID</th>
+<th class="py-2.5 px-3">Reason</th>
+<th class="py-2.5 px-3 text-right">Diff Preview</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-xs" id="audit-table-body">
+<tr class="audit-row bg-secondary-fixed/25 hover:bg-secondary-fixed/35 cursor-pointer transition-colors" data-action="ADMIN_PRESET_APPLIED" data-id="aud_01">
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">2025-05-14 18:42:11</td>
+<td class="py-3 px-3 font-label text-on-surface font-medium whitespace-nowrap">op_m.vance</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-block px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label text-[11px] font-medium">ADMIN_PRESET_APPLIED</span>
+</td>
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">org_9f82a1c4</td>
+<td class="py-3 px-3 text-on-surface-variant max-w-[200px] truncate">Enterprise SLA tier upgrade &amp; rate limit bump</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<button class="view-diff-btn inline-flex items-center gap-1 px-2 py-1 rounded bg-primary-container text-on-primary font-label text-[11px] font-medium" type="button">
+<span>Viewing</span>
+</button>
+</td>
+</tr>
+<tr class="audit-row hover:bg-surface-container-low cursor-pointer transition-colors" data-action="LICENSE_APPROVED" data-id="aud_02">
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">2025-05-14 17:19:04</td>
+<td class="py-3 px-3 font-label text-on-surface font-medium whitespace-nowrap">op_k.chen</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-block px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label text-[11px] font-medium">LICENSE_APPROVED</span>
+</td>
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">out_44b19e02</td>
+<td class="py-3 px-3 text-on-surface-variant max-w-[200px] truncate">Signed MSA countersigned by legal; 250 seats</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<button class="view-diff-btn inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container text-on-surface hover:bg-surface-container-high font-label text-[11px] font-medium" type="button">
+<span>View Diff</span>
+</button>
+</td>
+</tr>
+<tr class="audit-row hover:bg-surface-container-low cursor-pointer transition-colors" data-action="TENANT_REVOKED" data-id="aud_03">
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">2025-05-14 14:05:52</td>
+<td class="py-3 px-3 font-label text-on-surface font-medium whitespace-nowrap">op_m.vance</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-block px-2 py-0.5 rounded bg-error-container text-on-error-container font-label text-[11px] font-medium">TENANT_REVOKED</span>
+</td>
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">org_11c08d77</td>
+<td class="py-3 px-3 text-on-surface-variant max-w-[200px] truncate">Repeated abuse of webhook egress quota; SEC-402</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<button class="view-diff-btn inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container text-on-surface hover:bg-surface-container-high font-label text-[11px] font-medium" type="button">
+<span>View Diff</span>
+</button>
+</td>
+</tr>
+<tr class="audit-row hover:bg-surface-container-low cursor-pointer transition-colors" data-action="KEY_ROTATED" data-id="aud_04">
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">2025-05-13 22:30:00</td>
+<td class="py-3 px-3 font-label text-on-surface font-medium whitespace-nowrap">sys_kms_bot</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-block px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label text-[11px] font-medium">KEY_ROTATED</span>
+</td>
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">org_9f82a1c4</td>
+<td class="py-3 px-3 text-on-surface-variant max-w-[200px] truncate">Scheduled 90-day HMAC signing key rotation</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<button class="view-diff-btn inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container text-on-surface hover:bg-surface-container-high font-label text-[11px] font-medium" type="button">
+<span>View Diff</span>
+</button>
+</td>
+</tr>
+<tr class="audit-row hover:bg-surface-container-low cursor-pointer transition-colors" data-action="ADMIN_PRESET_APPLIED" data-id="aud_05">
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">2025-05-13 11:12:38</td>
+<td class="py-3 px-3 font-label text-on-surface font-medium whitespace-nowrap">op_r.patel</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-block px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label text-[11px] font-medium">ADMIN_PRESET_APPLIED</span>
+</td>
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">out_88a31f90</td>
+<td class="py-3 px-3 text-on-surface-variant max-w-[200px] truncate">Enabled strict IP allowlist preset for EU region</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<button class="view-diff-btn inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container text-on-surface hover:bg-surface-container-high font-label text-[11px] font-medium" type="button">
+<span>View Diff</span>
+</button>
+</td>
+</tr>
+<tr class="audit-row hover:bg-surface-container-low cursor-pointer transition-colors" data-action="LICENSE_APPROVED" data-id="aud_06">
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">2025-05-12 09:44:19</td>
+<td class="py-3 px-3 font-label text-on-surface font-medium whitespace-nowrap">op_k.chen</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-block px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label text-[11px] font-medium">LICENSE_APPROVED</span>
+</td>
+<td class="py-3 px-3 font-label text-on-surface whitespace-nowrap">org_55e20b11</td>
+<td class="py-3 px-3 text-on-surface-variant max-w-[200px] truncate">Annual renewal approved; FIPS-140-3 module enabled</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<button class="view-diff-btn inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container text-on-surface hover:bg-surface-container-high font-label text-[11px] font-medium" type="button">
+<span>View Diff</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<aside class="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden sticky top-20">
+<div class="px-4 py-3 border-b border-outline-variant bg-primary-container text-on-primary flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary-container" data-icon="difference">difference</span>
+<span class="text-sm font-headline font-semibold">Diff Preview</span>
+</div>
+<span class="font-label text-xs text-secondary-container" id="diff-event-id">aud_01</span>
+</div>
+<div class="p-4 space-y-4">
+<div class="grid grid-cols-2 gap-3 text-xs bg-surface-container-low p-3 rounded border border-outline-variant/60">
+<div>
+<div class="text-on-surface-variant font-label text-[10px] uppercase">Action</div>
+<div class="font-label font-semibold text-on-surface mt-0.5" id="diff-action">ADMIN_PRESET_APPLIED</div>
+</div>
+<div>
+<div class="text-on-surface-variant font-label text-[10px] uppercase">Target</div>
+<div class="font-label font-semibold text-on-surface mt-0.5" id="diff-target">org_9f82a1c4</div>
+</div>
+<div>
+<div class="text-on-surface-variant font-label text-[10px] uppercase">Actor</div>
+<div class="font-label text-on-surface mt-0.5" id="diff-actor">op_m.vance</div>
+</div>
+<div>
+<div class="text-on-surface-variant font-label text-[10px] uppercase">Timestamp (UTC)</div>
+<div class="font-label text-on-surface mt-0.5" id="diff-time">2025-05-14 18:42:11</div>
+</div>
+</div>
+<div class="space-y-2">
+<div class="flex items-center justify-between text-xs font-label">
+<span class="text-on-surface-variant">Before State</span>
+<span class="text-error font-medium">- Removed / Modified</span>
+</div>
+<pre class="p-3 rounded bg-error-container/30 border border-error/20 font-label text-xs text-on-surface overflow-x-auto leading-relaxed" id="diff-before">{
+  "preset_id": "std_tier_v2",
+  "rate_limit_rpm": 1200,
+  "burst_allowance": 150,
+  "worm_retention_days": 90
+}</pre>
+</div>
+<div class="space-y-2">
+<div class="flex items-center justify-between text-xs font-label">
+<span class="text-on-surface-variant">After State</span>
+<span class="text-secondary font-medium">+ Applied</span>
+</div>
+<pre class="p-3 rounded bg-secondary-fixed/25 border border-secondary/25 font-label text-xs text-on-surface overflow-x-auto leading-relaxed" id="diff-after">{
+  "preset_id": "ent_sla_v4",
+  "rate_limit_rpm": 10000,
+  "burst_allowance": 1500,
+  "worm_retention_days": 365
+}</pre>
+</div>
+<div class="pt-2 border-t border-outline-variant/60">
+<div class="text-[10px] font-label text-on-surface-variant uppercase">Cryptographic Checksum (SHA-256)</div>
+<div class="font-label text-[11px] text-on-surface break-all mt-1 bg-surface-container-low px-2.5 py-1.5 rounded border border-outline-variant/50" id="diff-hash">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<footer class="bg-surface-container-low dark:bg-inverse-surface docked full-width bottom-0 border-t border-outline-variant dark:border-outline flex flex-col sm:flex-row justify-between items-center w-full px-6 py-3 gap-2">
+<div class="font-label text-xs text-on-surface-variant dark:text-inverse-on-surface">PINNACLE Internal Control Plane • Strict RBAC Enforced • All actions logged</div>
+<div class="flex items-center gap-5 font-label text-xs text-on-surface-variant dark:text-inverse-on-surface">
+<a class="hover:text-on-surface dark:hover:text-on-primary transition-colors" href="#">Security Policy</a>
+<a class="text-on-surface dark:text-inverse-on-surface font-medium hover:text-on-surface dark:hover:text-on-primary transition-colors" href="#">Audit Trail</a>
+<a class="hover:text-on-surface dark:hover:text-on-primary transition-colors" href="#">Status</a>
+</div>
+</footer>
+</div>
+<script>
+    const diffData = {
+      aud_01: {
+        action: "ADMIN_PRESET_APPLIED",
+        target: "org_9f82a1c4",
+        actor: "op_m.vance",
+        time: "2025-05-14 18:42:11",
+        before: '{\n  "preset_id": "std_tier_v2",\n  "rate_limit_rpm": 1200,\n  "burst_allowance": 150,\n  "worm_retention_days": 90\n}',
+        after: '{\n  "preset_id": "ent_sla_v4",\n  "rate_limit_rpm": 10000,\n  "burst_allowance": 1500,\n  "worm_retention_days": 365\n}',
+        hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      aud_02: {
+        action: "LICENSE_APPROVED",
+        target: "out_44b19e02",
+        actor: "op_k.chen",
+        time: "2025-05-14 17:19:04",
+        before: '{\n  "license_status": "PENDING_LEGAL",\n  "seats_allocated": 50,\n  "sso_enforced": false\n}',
+        after: '{\n  "license_status": "ACTIVE",\n  "seats_allocated": 250,\n  "sso_enforced": true\n}',
+        hash: "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4"
+      },
+      aud_03: {
+        action: "TENANT_REVOKED",
+        target: "org_11c08d77",
+        actor: "op_m.vance",
+        time: "2025-05-14 14:05:52",
+        before: '{\n  "tenant_state": "ACTIVE",\n  "egress_webhooks": true,\n  "api_keys_active": 14\n}',
+        after: '{\n  "tenant_state": "REVOKED",\n  "egress_webhooks": false,\n  "api_keys_active": 0\n}',
+        hash: "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+      },
+      aud_04: {
+        action: "KEY_ROTATED",
+        target: "org_9f82a1c4",
+        actor: "sys_kms_bot",
+        time: "2025-05-13 22:30:00",
+        before: '{\n  "hmac_key_id": "key_2025_q1_09",\n  "algorithm": "HMAC-SHA256"\n}',
+        after: '{\n  "hmac_key_id": "key_2025_q2_14",\n  "algorithm": "HMAC-SHA256"\n}',
+        hash: "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+      },
+      aud_05: {
+        action: "ADMIN_PRESET_APPLIED",
+        target: "out_88a31f90",
+        actor: "op_r.patel",
+        time: "2025-05-13 11:12:38",
+        before: '{\n  "ip_allowlist_mode": "PERMISSIVE",\n  "region_lock": null\n}',
+        after: '{\n  "ip_allowlist_mode": "STRICT",\n  "region_lock": "eu-central-1"\n}',
+        hash: "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
+      },
+      aud_06: {
+        action: "LICENSE_APPROVED",
+        target: "org_55e20b11",
+        actor: "op_k.chen",
+        time: "2025-05-12 09:44:19",
+        before: '{\n  "fips_140_3": false,\n  "renewal_term": "2025-05-12"\n}',
+        after: '{\n  "fips_140_3": true,\n  "renewal_term": "2026-05-12"\n}',
+        hash: "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
+      }
+    };
+
+    const rows = document.querySelectorAll('.audit-row');
+    const searchInput = document.getElementById('audit-search');
+    const filterPills = document.querySelectorAll('.filter-pill');
+    const recordCount = document.getElementById('record-count');
+    let activeFilter = 'ALL';
+
+    function selectRow(row) {
+      const id = row.getAttribute('data-id');
+      const data = diffData[id];
+      if (!data) return;
+
+      rows.forEach(r => {
+        r.classList.remove('bg-secondary-fixed/25', 'hover:bg-secondary-fixed/35');
+        const btn = r.querySelector('.view-diff-btn');
+        btn.classList.remove('bg-primary-container', 'text-on-primary');
+        btn.classList.add('bg-surface-container', 'text-on-surface');
+        btn.querySelector('span').textContent = 'View Diff';
+      });
+
+      row.classList.add('bg-secondary-fixed/25', 'hover:bg-secondary-fixed/35');
+      const activeBtn = row.querySelector('.view-diff-btn');
+      activeBtn.classList.remove('bg-surface-container', 'text-on-surface');
+      activeBtn.classList.add('bg-primary-container', 'text-on-primary');
+      activeBtn.querySelector('span').textContent = 'Viewing';
+
+      document.getElementById('diff-event-id').textContent = id;
+      document.getElementById('diff-action').textContent = data.action;
+      document.getElementById('diff-target').textContent = data.target;
+      document.getElementById('diff-actor').textContent = data.actor;
+      document.getElementById('diff-time').textContent = data.time;
+      document.getElementById('diff-before').textContent = data.before;
+      document.getElementById('diff-after').textContent = data.after;
+      document.getElementById('diff-hash').textContent = data.hash;
+    }
+
+    rows.forEach(row => {
+      row.addEventListener('click', () => selectRow(row));
+    });
+
+    function applyFilters() {
+      const query = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+      rows.forEach(row => {
+        const action = row.getAttribute('data-action');
+        const text = row.textContent.toLowerCase();
+        const matchesFilter = activeFilter === 'ALL' || action === activeFilter;
+        const matchesSearch = !query || text.includes(query);
+        if (matchesFilter && matchesSearch) {
+          row.classList.remove('hidden');
+          visible++;
+        } else {
+          row.classList.add('hidden');
+        }
+      });
+      recordCount.textContent = `${visible} event${visible === 1 ? '' : 's'}`;
+    }
+
+    filterPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        activeFilter = pill.getAttribute('data-filter');
+        filterPills.forEach(p => {
+          p.classList.remove('bg-primary-container', 'text-on-primary');
+          p.classList.add('bg-surface-container', 'text-on-surface-variant');
+        });
+        pill.classList.remove('bg-surface-container', 'text-on-surface-variant');
+        pill.classList.add('bg-primary-container', 'text-on-primary');
+        applyFilters();
+      });
+    });
+
+    searchInput.addEventListener('input', applyFilters);
+  </script>
+</body></html>

@@ -1,0 +1,532 @@
+﻿<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE — Restaurant Owner Portal Dashboard</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#191c1e",
+            "tertiary": "#375da1",
+            "tertiary-container": "#6e92da",
+            "outline": "#807664",
+            "primary": "#565e74",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#d8dadc",
+            "primary-fixed-dim": "#bec6e0",
+            "on-error-container": "#93000a",
+            "outline-variant": "#d1c5b0",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#4e4636",
+            "inverse-on-surface": "#eff1f3",
+            "surface-container-low": "#f2f4f6",
+            "surface-container": "#eceef0",
+            "primary-container": "#8b92aa",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#adc6ff",
+            "surface-variant": "#e0e3e5",
+            "secondary-container": "#fed65b",
+            "surface-bright": "#f7f9fb",
+            "error": "#ba1a1a",
+            "on-background": "#191c1e",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#001a41",
+            "secondary": "#735c00",
+            "surface-container-highest": "#e0e3e5",
+            "inverse-primary": "#bec6e0",
+            "tertiary-fixed": "#d8e2ff",
+            "on-error": "#ffffff",
+            "surface-tint": "#565e74",
+            "background": "#f7f9fb",
+            "on-tertiary-container": "#002960",
+            "surface": "#f7f9fb",
+            "surface-container-high": "#e6e8ea",
+            "on-secondary-fixed-variant": "#574500",
+            "on-primary-fixed": "#131b2e",
+            "on-primary-fixed-variant": "#3f465c",
+            "secondary-fixed-dim": "#e9c349",
+            "secondary-fixed": "#ffe088",
+            "on-secondary": "#ffffff",
+            "on-secondary-container": "#745c00",
+            "on-primary-container": "#232b3f",
+            "on-secondary-fixed": "#241a00",
+            "on-tertiary-fixed-variant": "#1a4588",
+            "primary-fixed": "#dae2fd",
+            "inverse-surface": "#2d3133"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes spin-once {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-once {
+      animation: spin-once 0.6s ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+<div class="min-h-screen flex flex-col lg:flex-row">
+<!-- Left Navigation Sidebar (Customer Portal Only) -->
+<aside class="w-full lg:w-64 shrink-0 bg-surface-container-low border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col justify-between">
+<div>
+<!-- Brand Mark -->
+<div class="px-6 py-5 border-b border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-on-surface text-surface flex items-center justify-center font-headline font-extrabold text-sm tracking-tight">
+              P
+            </div>
+<div>
+<span class="font-headline text-xl font-extrabold tracking-tight text-on-surface block leading-none">PINNACLE</span>
+<span class="font-label text-[10px] text-on-surface-variant tracking-wider uppercase">Owner Portal</span>
+</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Customer Portal Navigation" class="p-4 space-y-1">
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-surface-container-lowest text-on-surface font-semibold shadow-sm border border-outline-variant/60 transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="dashboard">dashboard</span>
+<span class="text-sm">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-medium transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="storefront">storefront</span>
+<span class="text-sm">Restaurant &amp; Outlets</span>
+</a>
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-medium transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="credit_card">credit_card</span>
+<span class="text-sm">Subscription &amp; Billing</span>
+</a>
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-medium transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="receipt_long">receipt_long</span>
+<span class="text-sm">Invoices</span>
+</a>
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-medium transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="verified_user">verified_user</span>
+<span class="text-sm">Licenses &amp; Devices</span>
+</a>
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-medium transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="download">download</span>
+<span class="text-sm">Software Downloads</span>
+</a>
+<a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-medium transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span class="text-sm">Settings &amp; Support</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer: Local-First Sync Status -->
+<div class="hidden lg:block p-4 m-4 rounded-xl bg-surface-container-lowest border border-outline-variant/70">
+<div class="flex items-center gap-2 mb-1.5">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="text-xs font-semibold text-on-surface">Local-First Mesh</span>
+</div>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+          All 3 Bengaluru outlets synced via encrypted Ed25519 outbox.
+        </p>
+</div>
+</aside>
+<!-- Main Workspace Area -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- Top Bar -->
+<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-outline-variant px-6 py-3.5">
+<div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-xs font-medium text-on-surface shadow-sm">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span>Spice Courtyard Bistro • <span class="font-label text-on-surface-variant">IN-GST-DPDP</span></span>
+</span>
+<span class="hidden sm:inline-block font-label text-xs text-on-surface-variant" id="last-sync-text">
+              Last synced: Just now
+            </span>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors active:scale-95" id="refresh-sync-btn" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="sync" id="refresh-icon">sync</span>
+<span>Refresh Sync</span>
+</button>
+<button class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-on-surface text-surface text-xs font-semibold hover:bg-primary transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="logout">logout</span>
+<span>Owner Sign Out</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 px-6 py-8">
+<div class="max-w-7xl mx-auto space-y-8">
+<!-- Page Title -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+<div>
+<h1 class="font-headline text-2xl font-bold tracking-tight text-on-surface">Owner Dashboard</h1>
+<p class="text-sm text-on-surface-variant mt-1">Real-time multi-outlet sync telemetry, remote approvals, and GST-compliant order ledger.</p>
+</div>
+<div class="font-label text-xs text-on-surface-variant">
+              FY 2024–25 • IST (UTC+05:30)
+            </div>
+</div>
+<!-- 1. 4 Crisp KPI Cards -->
+<section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+<!-- KPI 1 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-5 shadow-sm">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Active Outlets</span>
+<span class="material-symbols-outlined text-[20px] text-tertiary" data-icon="store">store</span>
+</div>
+<div class="font-headline text-2xl font-bold text-on-surface tabular-nums">3 / 3 Online</div>
+<div class="mt-2 flex items-center gap-1.5 text-xs text-tertiary font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span>100% POS terminals reachable</span>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-5 shadow-sm">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Synced Orders Today</span>
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="receipt">receipt</span>
+</div>
+<div class="font-headline text-2xl font-bold text-on-surface tabular-nums">418 Orders</div>
+<div class="mt-2 text-xs text-on-surface-variant">
+                Dine-In (330) • QSR Counter (88)
+              </div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-5 shadow-sm">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Gross Revenue Synced</span>
+<span class="material-symbols-outlined text-[20px] text-secondary" data-icon="payments">payments</span>
+</div>
+<div class="font-label text-2xl font-semibold text-on-surface tabular-nums">₹2,84,650</div>
+<div class="mt-2 text-xs text-on-surface-variant">
+                Includes ₹13,554 CGST/SGST
+              </div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-5 shadow-sm">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">License Status &amp; Expiry</span>
+<span class="material-symbols-outlined text-[20px] text-tertiary" data-icon="verified">verified</span>
+</div>
+<div class="font-headline text-lg font-bold text-on-surface">Active • Ed25519 Verified</div>
+<div class="mt-2 font-label text-xs text-on-surface-variant">
+                Expires Dec 2025
+              </div>
+</div>
+</section>
+<!-- 2. Live Synced Multi-Outlet Overview Table -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 shadow-sm overflow-hidden">
+<div class="px-6 py-4 border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div>
+<h2 class="font-headline text-base font-bold text-on-surface">Live Synced Multi-Outlet Overview</h2>
+<p class="text-xs text-on-surface-variant">Local-first outbox replication status across Spice Courtyard Bistro locations.</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium w-fit">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                All Outboxes Healthy
+              </span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+<th class="px-6 py-3">Outlet Name / Code</th>
+<th class="px-6 py-3">POS Edition</th>
+<th class="px-6 py-3 text-right">Today Orders</th>
+<th class="px-6 py-3 text-right">Gross Sales</th>
+<th class="px-6 py-3 text-right">Local Outbox Lag</th>
+<th class="px-6 py-3 text-right">Status</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-sm">
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-4">
+<div class="font-semibold text-on-surface">Indiranagar Flagship</div>
+<div class="font-label text-xs text-on-surface-variant">OUT-BLR-01</div>
+</td>
+<td class="px-6 py-4 text-on-surface-variant">Full Service Dine-In</td>
+<td class="px-6 py-4 text-right font-label tabular-nums text-on-surface">194</td>
+<td class="px-6 py-4 text-right font-label tabular-nums font-medium text-on-surface">₹1,42,800</td>
+<td class="px-6 py-4 text-right font-label tabular-nums text-on-surface-variant">0s</td>
+<td class="px-6 py-4 text-right">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">
+                        Online / Synced
+                      </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-4">
+<div class="font-semibold text-on-surface">Koramangala Bistro</div>
+<div class="font-label text-xs text-on-surface-variant">OUT-BLR-02</div>
+</td>
+<td class="px-6 py-4 text-on-surface-variant">Full Service Dine-In</td>
+<td class="px-6 py-4 text-right font-label tabular-nums text-on-surface">136</td>
+<td class="px-6 py-4 text-right font-label tabular-nums font-medium text-on-surface">₹96,450</td>
+<td class="px-6 py-4 text-right font-label tabular-nums text-on-surface-variant">12ms</td>
+<td class="px-6 py-4 text-right">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">
+                        Online / Synced
+                      </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-4">
+<div class="font-semibold text-on-surface">Whitefield Express</div>
+<div class="font-label text-xs text-on-surface-variant">OUT-BLR-03</div>
+</td>
+<td class="px-6 py-4 text-on-surface-variant">QSR Counter</td>
+<td class="px-6 py-4 text-right font-label tabular-nums text-on-surface">88</td>
+<td class="px-6 py-4 text-right font-label tabular-nums font-medium text-on-surface">₹45,400</td>
+<td class="px-6 py-4 text-right font-label tabular-nums text-on-surface-variant">0s</td>
+<td class="px-6 py-4 text-right">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">
+                        Online / Synced
+                      </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- 3. Owner Mobile Pulse & One-Tap Remote Approvals -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- Summary Metrics (4 cols) -->
+<div class="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant/80 p-6 shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-headline text-base font-bold text-on-surface">Owner Mobile Pulse</h2>
+<span class="material-symbols-outlined text-[20px] text-secondary" data-icon="shield">shield</span>
+</div>
+<p class="text-xs text-on-surface-variant mb-5">Daily exception summary across all active shifts.</p>
+<div class="grid grid-cols-2 gap-3">
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="text-[11px] font-medium text-on-surface-variant">Cash Variance</div>
+<div class="font-label text-lg font-semibold text-on-surface mt-1 tabular-nums">₹0.00</div>
+</div>
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="text-[11px] font-medium text-on-surface-variant">Voids</div>
+<div class="font-label text-lg font-semibold text-on-surface mt-1 tabular-nums">2</div>
+</div>
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="text-[11px] font-medium text-on-surface-variant">Refunds</div>
+<div class="font-label text-lg font-semibold text-on-surface mt-1 tabular-nums">1</div>
+</div>
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="text-[11px] font-medium text-on-surface-variant">Margin Alerts</div>
+<div class="font-label text-lg font-semibold text-on-surface mt-1 tabular-nums">0</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Pending Override Requests (8 cols) -->
+<div class="lg:col-span-8 bg-surface-container-lowest rounded-xl border border-outline-variant/80 shadow-sm overflow-hidden">
+<div class="px-6 py-4 border-b border-outline-variant flex items-center justify-between">
+<div>
+<h2 class="font-headline text-base font-bold text-on-surface">One-Tap Remote Approvals</h2>
+<p class="text-xs text-on-surface-variant">Pending manager override requests requiring owner sign-off.</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold" id="pending-count-badge">
+                  2 Pending
+                </span>
+</div>
+<div class="divide-y divide-outline-variant/60">
+<!-- Request 1 -->
+<div class="approval-row px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-semibold text-sm text-on-surface">Indiranagar Flagship</span>
+<span class="font-label text-xs text-on-surface-variant">• OUT-BLR-01</span>
+</div>
+<p class="text-xs text-on-surface-variant">
+                      Requester: <span class="font-medium text-on-surface">Rohan Verma (Shift Lead)</span> — Reason: <span class="text-on-surface">Full Bill Void (Kitchen Delay, Table T-14)</span>
+</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="font-label text-sm font-semibold text-on-surface tabular-nums mr-2">₹2,450</span>
+<button class="px-3 py-1.5 rounded-lg bg-on-surface text-surface text-xs font-semibold hover:bg-primary transition-colors active:scale-95" onclick="handleApproval(this, 'Approved')" type="button">
+                      One-Tap Approve
+                    </button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant text-error text-xs font-semibold hover:bg-error-container transition-colors active:scale-95" onclick="handleApproval(this, 'Rejected')" type="button">
+                      Reject
+                    </button>
+</div>
+</div>
+<!-- Request 2 -->
+<div class="approval-row px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-semibold text-sm text-on-surface">Koramangala Bistro</span>
+<span class="font-label text-xs text-on-surface-variant">• OUT-BLR-02</span>
+</div>
+<p class="text-xs text-on-surface-variant">
+                      Requester: <span class="font-medium text-on-surface">Meera Nair (Floor Manager)</span> — Reason: <span class="text-on-surface">15% Corporate Comp Discount (Order #ORD-8834)</span>
+</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="font-label text-sm font-semibold text-on-surface tabular-nums mr-2">₹1,120</span>
+<button class="px-3 py-1.5 rounded-lg bg-on-surface text-surface text-xs font-semibold hover:bg-primary transition-colors active:scale-95" onclick="handleApproval(this, 'Approved')" type="button">
+                      One-Tap Approve
+                    </button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant text-error text-xs font-semibold hover:bg-error-container transition-colors active:scale-95" onclick="handleApproval(this, 'Rejected')" type="button">
+                      Reject
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Recent Synced Orders Ledger Table -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/80 shadow-sm overflow-hidden">
+<div class="px-6 py-4 border-b border-outline-variant flex items-center justify-between">
+<div>
+<h2 class="font-headline text-base font-bold text-on-surface">Recent Synced Orders Ledger</h2>
+<p class="text-xs text-on-surface-variant">Verified local POS transactions replicated to owner cloud archive.</p>
+</div>
+<span class="font-label text-xs text-on-surface-variant">Showing latest 5</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+<th class="px-6 py-3">Order ID</th>
+<th class="px-6 py-3">Outlet</th>
+<th class="px-6 py-3">Channel / Table</th>
+<th class="px-6 py-3 text-right">Amount (INR)</th>
+<th class="px-6 py-3 text-right">Tax / GST</th>
+<th class="px-6 py-3">Sync Status</th>
+<th class="px-6 py-3 text-right">Timestamp</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-sm">
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-3.5 font-label text-xs font-medium text-on-surface">ORD-BLR01-9482</td>
+<td class="px-6 py-3.5 text-on-surface">Indiranagar Flagship</td>
+<td class="px-6 py-3.5 text-on-surface-variant">Dine-In • Table 08</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums font-medium text-on-surface">₹3,420.00</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums text-on-surface-variant">₹171.00</td>
+<td class="px-6 py-3.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">Synced</span>
+</td>
+<td class="px-6 py-3.5 text-right font-label text-xs text-on-surface-variant">14:42:18 IST</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-3.5 font-label text-xs font-medium text-on-surface">ORD-BLR03-3109</td>
+<td class="px-6 py-3.5 text-on-surface">Whitefield Express</td>
+<td class="px-6 py-3.5 text-on-surface-variant">QSR Counter • Takeaway</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums font-medium text-on-surface">₹680.00</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums text-on-surface-variant">₹34.00</td>
+<td class="px-6 py-3.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">Synced</span>
+</td>
+<td class="px-6 py-3.5 text-right font-label text-xs text-on-surface-variant">14:39:05 IST</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-3.5 font-label text-xs font-medium text-on-surface">ORD-BLR02-7741</td>
+<td class="px-6 py-3.5 text-on-surface">Koramangala Bistro</td>
+<td class="px-6 py-3.5 text-on-surface-variant">Dine-In • Table 03</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums font-medium text-on-surface">₹1,890.00</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums text-on-surface-variant">₹94.50</td>
+<td class="px-6 py-3.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">Synced</span>
+</td>
+<td class="px-6 py-3.5 text-right font-label text-xs text-on-surface-variant">14:34:51 IST</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-3.5 font-label text-xs font-medium text-on-surface">ORD-BLR01-9481</td>
+<td class="px-6 py-3.5 text-on-surface">Indiranagar Flagship</td>
+<td class="px-6 py-3.5 text-on-surface-variant">Dine-In • Patio P-02</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums font-medium text-on-surface">₹4,150.00</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums text-on-surface-variant">₹207.50</td>
+<td class="px-6 py-3.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">Synced</span>
+</td>
+<td class="px-6 py-3.5 text-right font-label text-xs text-on-surface-variant">14:28:12 IST</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="px-6 py-3.5 font-label text-xs font-medium text-on-surface">ORD-BLR03-3108</td>
+<td class="px-6 py-3.5 text-on-surface">Whitefield Express</td>
+<td class="px-6 py-3.5 text-on-surface-variant">QSR Counter • Kiosk 01</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums font-medium text-on-surface">₹520.00</td>
+<td class="px-6 py-3.5 text-right font-label tabular-nums text-on-surface-variant">₹26.00</td>
+<td class="px-6 py-3.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium">Synced</span>
+</td>
+<td class="px-6 py-3.5 text-right font-label text-xs text-on-surface-variant">14:21:44 IST</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+<script>
+    const refreshBtn = document.getElementById('refresh-sync-btn');
+    const refreshIcon = document.getElementById('refresh-icon');
+    const lastSyncText = document.getElementById('last-sync-text');
+
+    refreshBtn.addEventListener('click', () => {
+      refreshIcon.classList.remove('animate-spin-once');
+      void refreshIcon.offsetWidth;
+      refreshIcon.classList.add('animate-spin-once');
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      lastSyncText.textContent = `Last synced: ${timeStr} IST`;
+    });
+
+    function handleApproval(button, status) {
+      const row = button.closest('.approval-row');
+      const actionsContainer = button.parentElement;
+      const badgeClass = status === 'Approved'
+        ? 'bg-tertiary-fixed text-on-tertiary-fixed'
+        : 'bg-error-container text-on-error-container';
+
+      actionsContainer.innerHTML = `<span class="px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}">${status} by Owner</span>`;
+      row.classList.add('opacity-75');
+
+      const pendingBadge = document.getElementById('pending-count-badge');
+      const remaining = document.querySelectorAll('.approval-row:not(.opacity-75)').length;
+      pendingBadge.textContent = `${remaining} Pending`;
+      if (remaining === 0) {
+        pendingBadge.className = 'px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold';
+      }
+    }
+  </script>
+</body></html>

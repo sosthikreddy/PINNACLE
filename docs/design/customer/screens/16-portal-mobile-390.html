@@ -1,0 +1,339 @@
+﻿<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Spice Courtyard Bistro — PINNACLE Customer Portal</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#d8dadc",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#2d3133",
+            "on-tertiary-fixed-variant": "#1a4588",
+            "secondary-fixed-dim": "#e9c349",
+            "secondary": "#735c00",
+            "secondary-container": "#fed65b",
+            "surface-container-highest": "#e0e3e5",
+            "surface-variant": "#e0e3e5",
+            "on-background": "#191c1e",
+            "surface-container-low": "#f2f4f6",
+            "surface-container-high": "#e6e8ea",
+            "on-tertiary": "#ffffff",
+            "tertiary-fixed": "#d8e2ff",
+            "on-tertiary-container": "#002960",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#eff1f3",
+            "primary": "#565e74",
+            "on-primary-fixed-variant": "#3f465c",
+            "tertiary-container": "#6e92da",
+            "secondary-fixed": "#ffe088",
+            "surface": "#f7f9fb",
+            "error": "#ba1a1a",
+            "on-secondary-fixed-variant": "#574500",
+            "on-primary-container": "#232b3f",
+            "on-primary-fixed": "#131b2e",
+            "background": "#f7f9fb",
+            "tertiary": "#375da1",
+            "on-secondary": "#ffffff",
+            "surface-bright": "#f7f9fb",
+            "on-surface": "#191c1e",
+            "inverse-primary": "#bec6e0",
+            "on-surface-variant": "#4e4636",
+            "outline": "#807664",
+            "error-container": "#ffdad6",
+            "on-secondary-container": "#745c00",
+            "surface-tint": "#565e74",
+            "outline-variant": "#d1c5b0",
+            "on-error-container": "#93000a",
+            "primary-fixed-dim": "#bec6e0",
+            "primary-fixed": "#dae2fd",
+            "surface-container": "#eceef0",
+            "on-tertiary-fixed": "#001a41",
+            "tertiary-fixed-dim": "#adc6ff",
+            "primary-container": "#8b92aa",
+            "on-secondary-fixed": "#241a00",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body antialiased overflow-x-hidden min-h-screen">
+<!-- TopAppBar -->
+<header class="sticky top-0 w-full z-40 bg-surface shadow-sm">
+<div class="flex justify-between items-center w-full px-4 h-16 max-w-7xl mx-auto">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-inverse-surface text-secondary-container flex items-center justify-center shrink-0 shadow-sm">
+<span class="material-symbols-outlined text-xl" data-icon="shield" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div class="min-w-0">
+<h1 class="font-headline text-lg font-bold tracking-tight text-on-surface truncate leading-tight">Spice Courtyard Bistro</h1>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-label text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant tracking-tight">IN-GST-DPDP</span>
+</div>
+</div>
+</div>
+<button aria-label="Open navigation menu" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container active:scale-95 transition-all duration-150 shrink-0" id="drawer-open-btn" type="button">
+<span class="material-symbols-outlined text-2xl" data-icon="menu">menu</span>
+</button>
+</div>
+</header>
+<!-- NavigationDrawer Backdrop -->
+<div aria-hidden="true" class="fixed inset-0 bg-on-surface/40 backdrop-blur-xs z-40 hidden transition-opacity duration-200" id="drawer-backdrop"></div>
+<!-- NavigationDrawer -->
+<aside aria-label="Portal Navigation" class="fixed inset-y-0 left-0 w-72 z-50 bg-surface-container-low border-r border-outline-variant shadow-xl -translate-x-full transition-transform duration-200 ease-out" id="navigation-drawer">
+<div class="flex flex-col h-full p-4 gap-2">
+<!-- Drawer Profile Header -->
+<div class="flex items-start justify-between gap-2 pb-4 mb-2 border-b border-outline-variant/60">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-inverse-surface text-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-2xl" data-icon="shield" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div class="min-w-0">
+<p class="font-headline text-base font-bold text-on-surface truncate">Spice Courtyard Bistro</p>
+<p class="font-body text-xs text-on-surface-variant truncate">PINNACLE Customer Portal</p>
+<span class="inline-block mt-1 font-label text-[10px] font-medium px-2 py-0.5 rounded-full bg-secondary-container/40 text-on-secondary-container">Owner Workspace</span>
+</div>
+</div>
+<button aria-label="Close navigation menu" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container active:scale-95 transition-all" id="drawer-close-btn" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="close">close</span>
+</button>
+</div>
+<!-- Navigation Items -->
+<nav class="flex flex-col gap-1 flex-1">
+<a class="flex items-center gap-3 min-h-[44px] bg-secondary-container text-on-secondary-container rounded-lg px-3 py-2.5 font-semibold transition-colors" href="#portal-home">
+<span class="material-symbols-outlined text-xl" data-icon="dashboard" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="text-sm">Portal Home</span>
+</a>
+<a class="flex items-center gap-3 min-h-[44px] text-on-surface-variant rounded-lg px-3 py-2.5 hover:bg-surface-container transition-colors" href="#outlets">
+<span class="material-symbols-outlined text-xl" data-icon="storefront">storefront</span>
+<span class="text-sm font-medium">Outlets</span>
+</a>
+<a class="flex items-center gap-3 min-h-[44px] text-on-surface-variant rounded-lg px-3 py-2.5 hover:bg-surface-container transition-colors" href="#license-keys">
+<span class="material-symbols-outlined text-xl" data-icon="vpn_key">vpn_key</span>
+<span class="text-sm font-medium">License Keys</span>
+</a>
+<a class="flex items-center gap-3 min-h-[44px] text-on-surface-variant rounded-lg px-3 py-2.5 hover:bg-surface-container transition-colors" href="#android-apks">
+<span class="material-symbols-outlined text-xl" data-icon="android">android</span>
+<span class="text-sm font-medium">Android APKs</span>
+</a>
+<a class="flex items-center gap-3 min-h-[44px] text-on-surface-variant rounded-lg px-3 py-2.5 hover:bg-surface-container transition-colors" href="#remote-overrides">
+<span class="material-symbols-outlined text-xl" data-icon="verified_user">verified_user</span>
+<span class="text-sm font-medium">Remote Overrides</span>
+</a>
+</nav>
+</div>
+</aside>
+<!-- Main Stacked Portal Content -->
+<main class="w-full max-w-md mx-auto px-4 py-5 flex flex-col gap-5">
+<!-- 1. Active License Key Quick Card -->
+<section aria-labelledby="license-card-title" class="bg-inverse-surface text-inverse-on-surface rounded-xl p-4 border border-secondary-container/40 shadow-md">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+<span class="font-label text-[11px] font-semibold tracking-wider text-secondary-fixed-dim" id="license-card-title">MASTER LICENSE ACTIVATION KEY</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container/20 text-secondary-container border border-secondary-container/30 text-[11px] font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+          Active • Hardware Bound
+        </span>
+</div>
+<div class="flex items-center justify-between gap-3 bg-on-surface/40 rounded-lg p-2.5 border border-outline/30">
+<code class="font-label text-xs sm:text-sm text-inverse-on-surface tracking-tight truncate select-all" id="license-key-value">PINN-ED25519-BLR01-9F8A-4C21</code>
+<button class="min-h-[44px] min-w-[76px] px-3.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-headline text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-secondary-fixed active:scale-95 transition-all shrink-0" id="copy-key-btn" type="button">
+<span class="material-symbols-outlined text-base" data-icon="content_copy">content_copy</span>
+<span id="copy-btn-text">Copy</span>
+</button>
+</div>
+</section>
+<!-- 2. 2x2 Compact KPI Grid -->
+<section aria-label="Key Performance Indicators" class="grid grid-cols-2 gap-3">
+<!-- KPI 1: Outlets -->
+<div class="bg-surface-container-lowest rounded-xl p-3.5 border border-outline-variant/50 shadow-xs flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-on-surface-variant">Outlets</span>
+<span class="material-symbols-outlined text-lg text-primary" data-icon="storefront">storefront</span>
+</div>
+<p class="font-headline text-lg font-bold text-on-surface tracking-tight">3 / 3 Online</p>
+</div>
+<!-- KPI 2: Orders Today -->
+<div class="bg-surface-container-lowest rounded-xl p-3.5 border border-outline-variant/50 shadow-xs flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-on-surface-variant">Orders Today</span>
+<span class="material-symbols-outlined text-lg text-primary" data-icon="receipt_long">receipt_long</span>
+</div>
+<p class="font-label text-xl font-semibold text-on-surface tabular-nums">418</p>
+</div>
+<!-- KPI 3: Revenue -->
+<div class="bg-surface-container-lowest rounded-xl p-3.5 border border-outline-variant/50 shadow-xs flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-on-surface-variant">Revenue</span>
+<span class="material-symbols-outlined text-lg text-secondary" data-icon="payments">payments</span>
+</div>
+<p class="font-label text-lg font-semibold text-on-surface tabular-nums">₹2,84,650</p>
+</div>
+<!-- KPI 4: Sync Status -->
+<div class="bg-surface-container-lowest rounded-xl p-3.5 border border-outline-variant/50 shadow-xs flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-on-surface-variant">Sync Status</span>
+<span class="material-symbols-outlined text-lg text-tertiary" data-icon="sync">sync</span>
+</div>
+<p class="font-headline text-sm font-bold text-on-surface leading-snug">Healthy • 0s lag</p>
+</div>
+</section>
+<!-- 3. Collapsible Outlet Status Card -->
+<section aria-labelledby="outlet-status-heading" class="bg-surface-container-lowest rounded-xl border border-outline-variant/50 shadow-xs overflow-hidden">
+<button aria-controls="outlet-list-panel" aria-expanded="true" class="w-full min-h-[52px] px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container-low transition-colors" id="outlet-toggle-btn" type="button">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-xl text-primary" data-icon="hub">hub</span>
+<h2 class="font-headline text-base font-bold text-on-surface" id="outlet-status-heading">Outlet Status (3)</h2>
+</div>
+<span class="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant">
+<span class="material-symbols-outlined text-2xl transition-transform duration-200 rotate-180" data-icon="expand_more" id="outlet-chevron">expand_more</span>
+</span>
+</button>
+<div class="px-4 pb-4 flex flex-col gap-2.5 border-t border-outline-variant/30 pt-3" id="outlet-list-panel">
+<!-- Outlet 1 -->
+<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-container-low">
+<div class="min-w-0">
+<p class="font-headline text-sm font-semibold text-on-surface truncate">Indiranagar Flagship</p>
+<p class="font-label text-xs text-on-surface-variant">OUT-BLR-01</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant text-xs font-medium shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+            Online / Synced
+          </span>
+</div>
+<!-- Outlet 2 -->
+<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-container-low">
+<div class="min-w-0">
+<p class="font-headline text-sm font-semibold text-on-surface truncate">Koramangala Bistro</p>
+<p class="font-label text-xs text-on-surface-variant">OUT-BLR-02</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant text-xs font-medium shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+            Online / Synced
+          </span>
+</div>
+<!-- Outlet 3 -->
+<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-container-low">
+<div class="min-w-0">
+<p class="font-headline text-sm font-semibold text-on-surface truncate">Whitefield Express</p>
+<p class="font-label text-xs text-on-surface-variant">OUT-BLR-03</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant text-xs font-medium shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+            Online / Synced
+          </span>
+</div>
+</div>
+</section>
+<!-- 4. Quick Access Actions -->
+<section aria-label="Quick Access Actions" class="flex flex-col gap-3 pb-4">
+<button class="w-full min-h-[52px] px-4 py-3 rounded-xl bg-inverse-surface text-inverse-on-surface font-headline text-sm font-semibold flex items-center justify-between gap-3 shadow-sm hover:bg-inverse-surface/90 active:scale-[0.99] transition-all" type="button">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-xl text-secondary-container" data-icon="android">android</span>
+<span>Download Android APKs</span>
+</span>
+<span class="material-symbols-outlined text-xl text-inverse-on-surface/70" data-icon="download">download</span>
+</button>
+<button class="w-full min-h-[52px] px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant font-headline text-sm font-semibold flex items-center justify-between gap-3 shadow-xs hover:bg-surface-container-low active:scale-[0.99] transition-all" type="button">
+<span class="flex items-center gap-3 text-left">
+<span class="material-symbols-outlined text-xl text-primary shrink-0" data-icon="verified_user">verified_user</span>
+<span>Approve Pending Remote Override Requests</span>
+</span>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-fixed font-label text-xs font-bold shrink-0">2 Pending</span>
+</button>
+</section>
+</main>
+<script>
+    // Navigation Drawer Toggle
+    const drawer = document.getElementById('navigation-drawer');
+    const backdrop = document.getElementById('drawer-backdrop');
+    const openBtn = document.getElementById('drawer-open-btn');
+    const closeBtn = document.getElementById('drawer-close-btn');
+
+    function openDrawer() {
+      drawer.classList.remove('-translate-x-full');
+      backdrop.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDrawer() {
+      drawer.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    openBtn.addEventListener('click', openDrawer);
+    closeBtn.addEventListener('click', closeDrawer);
+    backdrop.addEventListener('click', closeDrawer);
+
+    // Copy License Key
+    const copyBtn = document.getElementById('copy-key-btn');
+    const copyBtnText = document.getElementById('copy-btn-text');
+    const licenseKey = document.getElementById('license-key-value').textContent;
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(licenseKey);
+      } catch (_) {}
+      copyBtnText.textContent = 'Copied';
+      setTimeout(() => {
+        copyBtnText.textContent = 'Copy';
+      }, 1800);
+    });
+
+    // Collapsible Outlet Status Card
+    const outletToggleBtn = document.getElementById('outlet-toggle-btn');
+    const outletPanel = document.getElementById('outlet-list-panel');
+    const outletChevron = document.getElementById('outlet-chevron');
+
+    outletToggleBtn.addEventListener('click', () => {
+      const isExpanded = outletToggleBtn.getAttribute('aria-expanded') === 'true';
+      outletToggleBtn.setAttribute('aria-expanded', String(!isExpanded));
+      outletPanel.classList.toggle('hidden');
+      outletChevron.classList.toggle('rotate-180');
+    });
+  </script>
+</body></html>
