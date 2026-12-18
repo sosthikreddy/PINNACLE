@@ -321,7 +321,7 @@ public sealed class LocalLicenseAndSyncEngine
 
         var rec = new LocalOutboxOrderRecord
         {
-            LocalOrderRef = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmss}-{UuidV7.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
+            LocalOrderRef = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmssfff}-{UuidV7.NewGuid().ToString("N")[^8..].ToUpperInvariant()}",
             TableOrTokenLabel = string.IsNullOrWhiteSpace(req.TableOrTokenLabel) ? "Counter" : req.TableOrTokenLabel.Trim(),
             Channel = string.IsNullOrWhiteSpace(req.Channel) ? GetDefaultChannelForPos(_license.PosProfile) : req.Channel.Trim().ToUpperInvariant(),
             OrderTotalMinor = subtotal + taxTotal,

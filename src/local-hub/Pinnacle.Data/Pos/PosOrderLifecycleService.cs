@@ -14,6 +14,7 @@
  */
 
 using System.Data;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
@@ -624,149 +625,260 @@ public sealed class PosOrderLifecycleService
         IReadOnlyList<(string TenderMode, long AmountMinor, string GatewayRef, string? MaskedLast4)> tenders,
         CancellationToken ct = default)
     {
-        // Load frozen line snapshots from order
-        var taxLines = new List<TaxCalculationLineInput>();
-        await using (var conn = new NpgsqlConnection(_connectionString))
+        if (tenders is null || tenders.Count == 0 || tenders.Any(t => t.AmountMinor <= 0 || string.IsNullOrWhiteSpace(t.TenderMode)))
         {
-            await conn.OpenAsync(ct);
+            throw new ArgumentException("At least one positive tender allocation with valid mode is required.");
+        }
 
-            await using (var checkIdemp = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn))
+        const int maxRetries = 20;
+        for (var attempt = 0; attempt < maxRetries; attempt++)
+        {
+            try
             {
-                checkIdemp.Parameters.AddWithValue("k", idempotencyKey);
-                if (await checkIdemp.ExecuteScalarAsync(ct) is string cachedJson)
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync(ct);
+                await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+
+                await using (var checkIdemp = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn, tx))
                 {
-                    return JsonSerializer.Deserialize<IssuedInvoiceRecord>(cachedJson)!;
+                    checkIdemp.Parameters.AddWithValue("k", idempotencyKey);
+                    if (await checkIdemp.ExecuteScalarAsync(ct) is string cachedJson)
+                    {
+                        await tx.CommitAsync(ct);
+                        return JsonSerializer.Deserialize<IssuedInvoiceRecord>(cachedJson)!;
+                    }
                 }
-            }
 
-            await using var lineCmd = new NpgsqlCommand(
-                @"SELECT l.item_name_snapshot, l.hsn_sac_code, l.quantity, l.unit_price_minor, m.is_tax_inclusive
-                  FROM public.pos_order_lines l
-                  JOIN public.menu_items m ON m.item_id = l.item_id
-                  WHERE l.order_id = @oid;",
-                conn);
-            lineCmd.Parameters.AddWithValue("oid", orderId);
-            await using var r = await lineCmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct))
+                await using (var lockOrd = new NpgsqlCommand(
+                    "SELECT status FROM public.pos_orders WHERE order_id = @oid AND outlet_id = @out FOR UPDATE;",
+                    conn, tx))
+                {
+                    lockOrd.Parameters.AddWithValue("oid", orderId);
+                    lockOrd.Parameters.AddWithValue("out", outletId);
+                    var ordStatus = await lockOrd.ExecuteScalarAsync(ct) as string;
+                    if (!string.Equals(ordStatus, "OPEN", StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException($"ORDER_NOT_OPEN_FOR_SETTLEMENT: Order {orderId} is '{ordStatus ?? "MISSING"}'.");
+                    }
+                }
+
+                var taxLines = new List<TaxCalculationLineInput>();
+                await using (var lineCmd = new NpgsqlCommand(
+                    @"SELECT l.item_name_snapshot, l.hsn_sac_code, l.quantity, l.unit_price_minor, m.is_tax_inclusive
+                      FROM public.pos_order_lines l
+                      JOIN public.menu_items m ON m.item_id = l.item_id
+                      WHERE l.order_id = @oid;",
+                    conn, tx))
+                {
+                    lineCmd.Parameters.AddWithValue("oid", orderId);
+                    await using var r = await lineCmd.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct))
+                    {
+                        taxLines.Add(new TaxCalculationLineInput(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt64(3), 0, r.GetBoolean(4), taxGroup));
+                    }
+                }
+
+                if (taxLines.Count == 0)
+                {
+                    throw new InvalidOperationException($"EMPTY_ORDER_SETTLEMENT_BLOCKED: Order {orderId} has zero line items.");
+                }
+
+                var expectedGrandTotal = taxLines.Sum(l => JurisdictionTaxEngine.ComputeLine(l).LineGrossTotalMinor);
+                var tenderSum = tenders.Sum(t => t.AmountMinor);
+                if (tenderSum != expectedGrandTotal)
+                {
+                    throw new InvalidOperationException($"PAYMENT_MISMATCH: Tenders {tenderSum} != Invoice GrandTotal {expectedGrandTotal}.");
+                }
+
+                var invoice = await _invoiceLedger.IssueClosedInvoiceWithinTxAsync(
+                    conn, tx,
+                    new IssueInvoiceRequest(tenantId, outletId, orderId, shiftId, actorUserId, actorDeviceId, seriesPrefix, jurisdictionPackId, currencyCode, taxLines),
+                    ct);
+
+                foreach (var (mode, amt, gwRef, last4) in tenders)
+                {
+                    await using var payCmd = new NpgsqlCommand(
+                        @"INSERT INTO public.payments (payment_id, outlet_id, invoice_id, shift_id, tender_mode, amount_minor, gateway_reference, masked_last4)
+                          VALUES (@pid, @out, @iid, @sid, @mode, @amt, @gw, @l4);",
+                        conn, tx);
+                    payCmd.Parameters.AddWithValue("pid", UuidV7.NewGuid());
+                    payCmd.Parameters.AddWithValue("out", outletId);
+                    payCmd.Parameters.AddWithValue("iid", invoice.InvoiceId);
+                    payCmd.Parameters.AddWithValue("sid", shiftId);
+                    payCmd.Parameters.AddWithValue("mode", mode.Trim().ToUpperInvariant());
+                    payCmd.Parameters.AddWithValue("amt", amt);
+                    payCmd.Parameters.AddWithValue("gw", gwRef ?? string.Empty);
+                    payCmd.Parameters.AddWithValue("l4", (object?)last4 ?? DBNull.Value);
+                    await payCmd.ExecuteNonQueryAsync(ct);
+                }
+
+                await using (var closeOrd = new NpgsqlCommand("UPDATE public.pos_orders SET status = 'CLOSED' WHERE order_id = @oid AND outlet_id = @out;", conn, tx))
+                {
+                    closeOrd.Parameters.AddWithValue("oid", orderId);
+                    closeOrd.Parameters.AddWithValue("out", outletId);
+                    await closeOrd.ExecuteNonQueryAsync(ct);
+                }
+
+                await RecordIdempotencyAsync(conn, tx, idempotencyKey, "SETTLE_ORDER", invoice.InvoiceId, invoice, ct);
+                await tx.CommitAsync(ct);
+                return invoice;
+            }
+            catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01" && attempt < maxRetries - 1)
             {
-                taxLines.Add(new TaxCalculationLineInput(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt64(3), 0, r.GetBoolean(4), taxGroup));
+                await Task.Delay(RandomNumberGenerator.GetInt32(4, 28), ct);
             }
         }
 
-        var invoice = await _invoiceLedger.IssueClosedInvoiceAsync(
-            new IssueInvoiceRequest(tenantId, outletId, orderId, shiftId, actorUserId, actorDeviceId, seriesPrefix, jurisdictionPackId, currencyCode, taxLines),
-            ct);
-
-        var tenderSum = tenders.Sum(t => t.AmountMinor);
-        if (tenderSum != invoice.GrandTotalMinor)
-        {
-            throw new InvalidOperationException($"PAYMENT_MISMATCH: Tenders {tenderSum} != Invoice GrandTotal {invoice.GrandTotalMinor}.");
-        }
-
-        await using var pConn = new NpgsqlConnection(_connectionString);
-        await pConn.OpenAsync(ct);
-        await using var tx = await pConn.BeginTransactionAsync(ct);
-
-        foreach (var (mode, amt, gwRef, last4) in tenders)
-        {
-            await using var payCmd = new NpgsqlCommand(
-                @"INSERT INTO public.payments (payment_id, outlet_id, invoice_id, shift_id, tender_mode, amount_minor, gateway_reference, masked_last4)
-                  VALUES (@pid, @out, @iid, @sid, @mode, @amt, @gw, @l4);",
-                pConn,
-                tx);
-            payCmd.Parameters.AddWithValue("pid", UuidV7.NewGuid());
-            payCmd.Parameters.AddWithValue("out", outletId);
-            payCmd.Parameters.AddWithValue("iid", invoice.InvoiceId);
-            payCmd.Parameters.AddWithValue("sid", shiftId);
-            payCmd.Parameters.AddWithValue("mode", mode);
-            payCmd.Parameters.AddWithValue("amt", amt);
-            payCmd.Parameters.AddWithValue("gw", gwRef);
-            payCmd.Parameters.AddWithValue("l4", (object?)last4 ?? DBNull.Value);
-            await payCmd.ExecuteNonQueryAsync(ct);
-        }
-
-        await using (var closeOrd = new NpgsqlCommand("UPDATE public.pos_orders SET status = 'CLOSED' WHERE order_id = @oid;", pConn, tx))
-        {
-            closeOrd.Parameters.AddWithValue("oid", orderId);
-            await closeOrd.ExecuteNonQueryAsync(ct);
-        }
-
-        await RecordIdempotencyAsync(pConn, tx, idempotencyKey, "SETTLE_ORDER", invoice.InvoiceId, invoice, ct);
-        await tx.CommitAsync(ct);
-        return invoice;
+        throw new InvalidOperationException("ORDER_SETTLEMENT_RETRY_EXHAUSTED");
     }
 
     public async Task<ShiftCloseReport> BlindCloseShiftAsync(Guid shiftId, long countedCashMinor, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
-
-        var recon = await KhataLedgerService.ComputeShiftReconciliationAsync(conn, null, shiftId, countedCashMinor, ct);
-
-        await using (var chkCols = new NpgsqlCommand(
-            @"SELECT
-                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'petty_cash_payouts_minor'),
-                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'cash_advance_deposits_minor');",
-            conn))
+        if (countedCashMinor < 0)
         {
-            var hasSnapCols = false;
-            var hasAdvCols = false;
-            await using (var cr = await chkCols.ExecuteReaderAsync(ct))
-            {
-                if (await cr.ReadAsync(ct))
-                {
-                    hasSnapCols = cr.GetBoolean(0);
-                    hasAdvCols = cr.GetBoolean(1);
-                }
-            }
-
-            var sql = hasAdvCols && hasSnapCols
-                ? @"UPDATE public.register_shifts
-                    SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
-                        cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr,
-                        petty_cash_payouts_minor = @pc, cash_advance_deposits_minor = @ca,
-                        status = 'CLOSED', closed_at_utc = NOW()
-                    WHERE shift_id = @sid;"
-                : hasSnapCols
-                    ? @"UPDATE public.register_shifts
-                        SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
-                            cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr, petty_cash_payouts_minor = @pc,
-                            status = 'CLOSED', closed_at_utc = NOW()
-                        WHERE shift_id = @sid;"
-                    : @"UPDATE public.register_shifts
-                        SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var, status = 'CLOSED', closed_at_utc = NOW()
-                        WHERE shift_id = @sid;";
-
-            await using var upd = new NpgsqlCommand(sql, conn);
-            upd.Parameters.AddWithValue("cnt", countedCashMinor);
-            upd.Parameters.AddWithValue("exp", recon.ExpectedCashDrawerMinor);
-            upd.Parameters.AddWithValue("var", recon.DrawerVarianceMinor);
-            if (hasSnapCols)
-            {
-                upd.Parameters.AddWithValue("cs", recon.TodayCashSalesMinor);
-                upd.Parameters.AddWithValue("kc", recon.KhataCashCollectionsMinor);
-                upd.Parameters.AddWithValue("cr", recon.CashRefundsTodayMinor);
-                upd.Parameters.AddWithValue("pc", recon.PettyCashPayoutsMinor);
-            }
-            if (hasAdvCols && hasSnapCols)
-            {
-                upd.Parameters.AddWithValue("ca", recon.CashAdvanceDepositsMinor);
-            }
-            upd.Parameters.AddWithValue("sid", shiftId);
-            await upd.ExecuteNonQueryAsync(ct);
+            throw new ArgumentOutOfRangeException(nameof(countedCashMinor), "Counted drawer cash cannot be negative.");
         }
 
-        return new ShiftCloseReport(
-            shiftId,
-            recon.OpeningFloatMinor,
-            recon.TodayCashSalesMinor,
-            recon.ExpectedCashDrawerMinor,
-            countedCashMinor,
-            recon.DrawerVarianceMinor,
-            recon.KhataCashCollectionsMinor,
-            recon.CashRefundsTodayMinor,
-            recon.PettyCashPayoutsMinor,
-            recon.CashAdvanceDepositsMinor);
+        const int maxRetries = 20;
+        for (var attempt = 0; attempt < maxRetries; attempt++)
+        {
+            try
+            {
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync(ct);
+                await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+
+                Guid outletId;
+                Guid openedByUserId;
+                Guid terminalId;
+                string shiftStatus;
+                await using (var lockShift = new NpgsqlCommand(
+                    "SELECT outlet_id, terminal_id, opened_by_user_id, status FROM public.register_shifts WHERE shift_id = @sid FOR UPDATE;",
+                    conn, tx))
+                {
+                    lockShift.Parameters.AddWithValue("sid", shiftId);
+                    await using var r = await lockShift.ExecuteReaderAsync(ct);
+                    if (!await r.ReadAsync(ct))
+                    {
+                        throw new InvalidOperationException("Shift not found.");
+                    }
+
+                    outletId = r.GetGuid(0);
+                    terminalId = r.GetGuid(1);
+                    openedByUserId = r.GetGuid(2);
+                    shiftStatus = r.GetString(3);
+                }
+
+                if (!string.Equals(shiftStatus, "OPEN", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"SHIFT_ALREADY_CLOSED: Shift {shiftId} is already '{shiftStatus}'.");
+                }
+
+                var recon = await KhataLedgerService.ComputeShiftReconciliationAsync(conn, outletId, shiftId, countedCashMinor, ct, tx);
+
+                bool hasSnapCols = false;
+                bool hasAdvCols = false;
+                await using (var chkCols = new NpgsqlCommand(
+                    @"SELECT
+                        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'petty_cash_payouts_minor'),
+                        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'register_shifts' AND column_name = 'cash_advance_deposits_minor');",
+                    conn, tx))
+                {
+                    await using var cr = await chkCols.ExecuteReaderAsync(ct);
+                    if (await cr.ReadAsync(ct))
+                    {
+                        hasSnapCols = cr.GetBoolean(0);
+                        hasAdvCols = cr.GetBoolean(1);
+                    }
+                }
+
+                var sql = hasAdvCols && hasSnapCols
+                    ? @"UPDATE public.register_shifts
+                        SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
+                            cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr,
+                            petty_cash_payouts_minor = @pc, cash_advance_deposits_minor = @ca,
+                            status = 'CLOSED', closed_at_utc = NOW()
+                        WHERE shift_id = @sid;"
+                    : hasSnapCols
+                        ? @"UPDATE public.register_shifts
+                            SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var,
+                                cash_sales_minor = @cs, khata_cash_collected_minor = @kc, cash_refunds_minor = @cr, petty_cash_payouts_minor = @pc,
+                                status = 'CLOSED', closed_at_utc = NOW()
+                            WHERE shift_id = @sid;"
+                        : @"UPDATE public.register_shifts
+                            SET counted_cash_minor = @cnt, expected_cash_minor = @exp, variance_minor = @var, status = 'CLOSED', closed_at_utc = NOW()
+                            WHERE shift_id = @sid;";
+
+                await using (var upd = new NpgsqlCommand(sql, conn, tx))
+                {
+                    upd.Parameters.AddWithValue("cnt", countedCashMinor);
+                    upd.Parameters.AddWithValue("exp", recon.ExpectedCashDrawerMinor);
+                    upd.Parameters.AddWithValue("var", recon.DrawerVarianceMinor);
+                    if (hasSnapCols)
+                    {
+                        upd.Parameters.AddWithValue("cs", recon.TodayCashSalesMinor);
+                        upd.Parameters.AddWithValue("kc", recon.KhataCashCollectionsMinor);
+                        upd.Parameters.AddWithValue("cr", recon.CashRefundsTodayMinor);
+                        upd.Parameters.AddWithValue("pc", recon.PettyCashPayoutsMinor);
+                    }
+                    if (hasAdvCols && hasSnapCols)
+                    {
+                        upd.Parameters.AddWithValue("ca", recon.CashAdvanceDepositsMinor);
+                    }
+                    upd.Parameters.AddWithValue("sid", shiftId);
+                    await upd.ExecuteNonQueryAsync(ct);
+                }
+
+                await using (var aud = new NpgsqlCommand(
+                    @"INSERT INTO public.audit_events
+                      (event_id, tenant_id, outlet_id, actor_user_id, actor_device_id, action, resource_type, resource_id, details_json)
+                      VALUES (
+                        @eid,
+                        COALESCE((SELECT tenant_id FROM public.invoices WHERE outlet_id = @oid LIMIT 1), '00000000-0000-0000-0000-000000000000'::uuid),
+                        @oid, @uid, @tid, 'SHIFT_BLIND_CLOSED', 'Shift', @rid, @det::jsonb);",
+                    conn, tx))
+                {
+                    aud.Parameters.AddWithValue("eid", UuidV7.NewGuid());
+                    aud.Parameters.AddWithValue("oid", outletId);
+                    aud.Parameters.AddWithValue("uid", openedByUserId);
+                    aud.Parameters.AddWithValue("tid", terminalId);
+                    aud.Parameters.AddWithValue("rid", shiftId.ToString("D"));
+                    aud.Parameters.AddWithValue("det", JsonSerializer.Serialize(new
+                    {
+                        openingFloatMinor = recon.OpeningFloatMinor,
+                        cashSalesMinor = recon.TodayCashSalesMinor,
+                        khataCashCollectedMinor = recon.KhataCashCollectionsMinor,
+                        cashAdvanceDepositsMinor = recon.CashAdvanceDepositsMinor,
+                        cashRefundsMinor = recon.CashRefundsTodayMinor,
+                        pettyCashPayoutsMinor = recon.PettyCashPayoutsMinor,
+                        expectedCashMinor = recon.ExpectedCashDrawerMinor,
+                        countedCashMinor,
+                        varianceMinor = recon.DrawerVarianceMinor
+                    }));
+                    await aud.ExecuteNonQueryAsync(ct);
+                }
+
+                await tx.CommitAsync(ct);
+
+                return new ShiftCloseReport(
+                    shiftId,
+                    recon.OpeningFloatMinor,
+                    recon.TodayCashSalesMinor,
+                    recon.ExpectedCashDrawerMinor,
+                    countedCashMinor,
+                    recon.DrawerVarianceMinor,
+                    recon.KhataCashCollectionsMinor,
+                    recon.CashRefundsTodayMinor,
+                    recon.PettyCashPayoutsMinor,
+                    recon.CashAdvanceDepositsMinor);
+            }
+            catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01" && attempt < maxRetries - 1)
+            {
+                await Task.Delay(RandomNumberGenerator.GetInt32(4, 28), ct);
+            }
+        }
+
+        throw new InvalidOperationException("BLIND_SHIFT_CLOSE_RETRY_EXHAUSTED");
     }
 
     public async Task<IReadOnlyList<KdsTicketSummary>> ListKitchenTicketsForOutletAsync(

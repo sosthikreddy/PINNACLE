@@ -120,7 +120,7 @@ public sealed class PayFirstAtomicCheckoutService
                 $"TENDER_MISMATCH: Invoice total is {expectedGrandTotalMinor} minor units, but split tenders summed to {tendersSumMinor}.");
         }
 
-        const int maxRetries = 3;
+        const int maxRetries = 25;
         for (var attempt = 1; ; attempt++)
         {
             await using var conn = new NpgsqlConnection(_connectionString);
@@ -138,6 +138,7 @@ public sealed class PayFirstAtomicCheckoutService
                     if (await checkIdemp.ExecuteScalarAsync(ct) is string cachedJson)
                     {
                         var cached = JsonSerializer.Deserialize<PayFirstCheckoutResult>(cachedJson)!;
+                        await tx.CommitAsync(ct);
                         return cached with { ReplayedFromIdempotency = true };
                     }
                 }
@@ -345,6 +346,7 @@ public sealed class PayFirstAtomicCheckoutService
             catch (PostgresException pgEx) when ((pgEx.SqlState == "40001" || pgEx.SqlState == "40P01") && attempt < maxRetries)
             {
                 await tx.RollbackAsync(ct);
+                await Task.Delay(RandomNumberGenerator.GetInt32(5, 30), ct);
             }
         }
     }

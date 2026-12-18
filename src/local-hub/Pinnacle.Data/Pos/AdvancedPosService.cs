@@ -14,6 +14,8 @@
  */
 
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Npgsql;
 using Pinnacle.Data.Ledger;
@@ -305,9 +307,53 @@ public sealed class AdvancedPosService
         IReadOnlyList<SplitTenderAllocation> allocations,
         CancellationToken ct = default)
     {
-        await using var checkConn = new NpgsqlConnection(_connectionString);
-        await checkConn.OpenAsync(ct);
-        await using (var checkCmd = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", checkConn))
+        if (taxLines is null || taxLines.Count == 0)
+            throw new ArgumentException("At least one tax line is required.", nameof(taxLines));
+        if (allocations is null || allocations.Count == 0 || allocations.Any(a => a.AmountMinor <= 0 || string.IsNullOrWhiteSpace(a.TenderMode)))
+            throw new InvalidOperationException("Split allocation must contain positive amounts and valid tender modes.");
+
+        const int maxRetries = 20;
+        for (var attempt = 0; attempt < maxRetries; attempt++)
+        {
+            try
+            {
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync(ct);
+                await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+
+                var invoice = await SettleOrderWithSplitsAndKhataWithinTxAsync(
+                    conn, tx, idempotencyKey, tenantId, outletId, orderId, shiftId, actorUserId, actorDeviceId,
+                    seriesPrefix, jurisdictionPackId, currencyCode, taxLines, allocations, ct);
+                await tx.CommitAsync(ct);
+                return invoice;
+            }
+            catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01" && attempt < maxRetries - 1)
+            {
+                await Task.Delay(RandomNumberGenerator.GetInt32(4, 28), ct);
+            }
+        }
+
+        throw new InvalidOperationException("SPLIT_SETTLEMENT_RETRY_EXHAUSTED");
+    }
+
+    private async Task<IssuedInvoiceRecord> SettleOrderWithSplitsAndKhataWithinTxAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        Guid idempotencyKey,
+        Guid tenantId,
+        Guid outletId,
+        Guid orderId,
+        Guid shiftId,
+        Guid actorUserId,
+        Guid actorDeviceId,
+        string seriesPrefix,
+        string jurisdictionPackId,
+        string currencyCode,
+        IReadOnlyList<TaxCalculationLineInput> taxLines,
+        IReadOnlyList<SplitTenderAllocation> allocations,
+        CancellationToken ct)
+    {
+        await using (var checkCmd = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn, tx))
         {
             checkCmd.Parameters.AddWithValue("k", idempotencyKey);
             if (await checkCmd.ExecuteScalarAsync(ct) is string cached)
@@ -316,17 +362,23 @@ public sealed class AdvancedPosService
             }
         }
 
-        var invoice = await _invoiceLedger.IssueClosedInvoiceAsync(
+        var expectedGrandTotal = taxLines.Sum(l => JurisdictionTaxEngine.ComputeLine(l).LineGrossTotalMinor);
+        var totalAllocated = allocations.Sum(a => a.AmountMinor);
+        if (totalAllocated != expectedGrandTotal)
+        {
+            throw new InvalidOperationException($"SETTLEMENT_CONSERVATION_ERROR: Allocated {totalAllocated} != GrandTotal {expectedGrandTotal}.");
+        }
+
+        var invoice = await _invoiceLedger.IssueClosedInvoiceWithinTxAsync(
+            conn, tx,
             new IssueInvoiceRequest(tenantId, outletId, orderId, shiftId, actorUserId, actorDeviceId, seriesPrefix, jurisdictionPackId, currencyCode, taxLines),
             ct);
 
-        var totalAllocated = allocations.Sum(a => a.AmountMinor);
         if (totalAllocated != invoice.GrandTotalMinor)
         {
             throw new InvalidOperationException($"SETTLEMENT_CONSERVATION_ERROR: Allocated {totalAllocated} != GrandTotal {invoice.GrandTotalMinor}.");
         }
 
-        await using var tx = await checkConn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         foreach (var a in allocations)
         {
             if (a.AmountMinor <= 0) throw new InvalidOperationException("Split allocation must be positive.");
@@ -336,7 +388,7 @@ public sealed class AdvancedPosService
                 await using var kCmd = new NpgsqlCommand(
                     @"INSERT INTO public.khata_invoice_debits (debit_id, outlet_id, invoice_id, khata_account_id, amount_minor)
                       VALUES (@did, @out, @iid, @kid, @amt);",
-                    checkConn, tx);
+                    conn, tx);
                 kCmd.Parameters.AddWithValue("did", UuidV7.NewGuid());
                 kCmd.Parameters.AddWithValue("out", outletId);
                 kCmd.Parameters.AddWithValue("iid", invoice.InvoiceId);
@@ -349,28 +401,29 @@ public sealed class AdvancedPosService
                 await using var pCmd = new NpgsqlCommand(
                     @"INSERT INTO public.payments (payment_id, outlet_id, invoice_id, shift_id, tender_mode, amount_minor, gateway_reference, masked_last4)
                       VALUES (@pid, @out, @iid, @sid, @mode, @amt, @gw, @l4);",
-                    checkConn, tx);
+                    conn, tx);
                 pCmd.Parameters.AddWithValue("pid", UuidV7.NewGuid());
                 pCmd.Parameters.AddWithValue("out", outletId);
                 pCmd.Parameters.AddWithValue("iid", invoice.InvoiceId);
                 pCmd.Parameters.AddWithValue("sid", shiftId);
-                pCmd.Parameters.AddWithValue("mode", a.TenderMode);
+                pCmd.Parameters.AddWithValue("mode", a.TenderMode.Trim().ToUpperInvariant());
                 pCmd.Parameters.AddWithValue("amt", a.AmountMinor);
-                pCmd.Parameters.AddWithValue("gw", a.GatewayRef);
+                pCmd.Parameters.AddWithValue("gw", a.GatewayRef ?? string.Empty);
                 pCmd.Parameters.AddWithValue("l4", (object?)a.MaskedLast4 ?? DBNull.Value);
                 await pCmd.ExecuteNonQueryAsync(ct);
             }
         }
 
-        await using (var closeOrd = new NpgsqlCommand("UPDATE public.pos_orders SET status = 'CLOSED' WHERE order_id = @oid;", checkConn, tx))
+        await using (var closeOrd = new NpgsqlCommand("UPDATE public.pos_orders SET status = 'CLOSED' WHERE order_id = @oid AND outlet_id = @out;", conn, tx))
         {
             closeOrd.Parameters.AddWithValue("oid", orderId);
+            closeOrd.Parameters.AddWithValue("out", outletId);
             await closeOrd.ExecuteNonQueryAsync(ct);
         }
 
         await using (var idemp = new NpgsqlCommand(
             "INSERT INTO public.idempotency_ledger (idempotency_key, operation_type, resource_id, response_json) VALUES (@k, 'SETTLE_SPLIT', @rid, @json::jsonb) ON CONFLICT DO NOTHING;",
-            checkConn, tx))
+            conn, tx))
         {
             idemp.Parameters.AddWithValue("k", idempotencyKey);
             idemp.Parameters.AddWithValue("rid", invoice.InvoiceId);
@@ -378,7 +431,6 @@ public sealed class AdvancedPosService
             await idemp.ExecuteNonQueryAsync(ct);
         }
 
-        await tx.CommitAsync(ct);
         return invoice;
     }
 
@@ -395,162 +447,167 @@ public sealed class AdvancedPosService
             throw new ArgumentOutOfRangeException(nameof(req.RefundAmountMinor), "Credit note refund must be positive.");
         }
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
-
-        await using (var checkIdemp = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn))
+        const string seriesPrefix = "CN";
+        const int maxRetries = 20;
+        for (var attempt = 0; attempt < maxRetries; attempt++)
         {
-            checkIdemp.Parameters.AddWithValue("k", req.IdempotencyKey);
-            if (await checkIdemp.ExecuteScalarAsync(ct) is string cached)
+            try
             {
-                return JsonSerializer.Deserialize<IssuedCreditNoteResult>(cached)! with { ReplayedFromIdempotency = true };
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync(ct);
+                await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+
+                await using (var checkIdemp = new NpgsqlCommand("SELECT response_json FROM public.idempotency_ledger WHERE idempotency_key = @k;", conn, tx))
+                {
+                    checkIdemp.Parameters.AddWithValue("k", req.IdempotencyKey);
+                    if (await checkIdemp.ExecuteScalarAsync(ct) is string cached)
+                    {
+                        await tx.CommitAsync(ct);
+                        return JsonSerializer.Deserialize<IssuedCreditNoteResult>(cached)! with { ReplayedFromIdempotency = true };
+                    }
+                }
+
+                long origGrand;
+                Guid origOrderId;
+                string origPack;
+                string origCurr;
+                await using (var invCmd = new NpgsqlCommand(
+                    "SELECT grand_total_minor, order_id, jurisdiction_pack_id, currency_code FROM public.invoices WHERE invoice_id = @iid AND outlet_id = @oid FOR UPDATE;",
+                    conn, tx))
+                {
+                    invCmd.Parameters.AddWithValue("iid", req.OriginalInvoiceId);
+                    invCmd.Parameters.AddWithValue("oid", req.OutletId);
+                    await using var r = await invCmd.ExecuteReaderAsync(ct);
+                    if (!await r.ReadAsync(ct)) throw new InvalidOperationException("Original invoice not found.");
+                    origGrand = r.GetInt64(0);
+                    origOrderId = r.GetGuid(1);
+                    origPack = r.GetString(2);
+                    origCurr = r.GetString(3);
+                }
+
+                long existingCredited;
+                await using (var sumCn = new NpgsqlCommand(
+                    "SELECT COALESCE(SUM(refund_total_minor), 0)::bigint FROM public.credit_notes WHERE original_invoice_id = @iid;",
+                    conn, tx))
+                {
+                    sumCn.Parameters.AddWithValue("iid", req.OriginalInvoiceId);
+                    existingCredited = (long)(await sumCn.ExecuteScalarAsync(ct) ?? 0L);
+                }
+
+                if (existingCredited + req.RefundAmountMinor > origGrand)
+                {
+                    throw new InvalidOperationException($"OVER_REFUND_BLOCKED: Requested refund {req.RefundAmountMinor} exceeds remaining refundable balance {origGrand - existingCredited}.");
+                }
+
+                Guid? replacementInvoiceId = null;
+                if (req.IssueReplacementInvoice && req.ReplacementLines is not null && req.ReplacementSettlement is not null)
+                {
+                    var repKeyBytes = SHA256.HashData(Encoding.UTF8.GetBytes($"CN_REP:{req.IdempotencyKey:N}"));
+                    var repIdempKey = new Guid(repKeyBytes[..16]);
+                    var repInv = await SettleOrderWithSplitsAndKhataWithinTxAsync(
+                        conn, tx, repIdempKey, req.TenantId, req.OutletId, origOrderId, req.ShiftId,
+                        req.Actor.UserId, req.Actor.TerminalId ?? Guid.Empty, "REP", origPack, origCurr,
+                        req.ReplacementLines, req.ReplacementSettlement, ct);
+                    replacementInvoiceId = repInv.InvoiceId;
+                }
+
+                await using (var initCnSeq = new NpgsqlCommand(
+                    @"INSERT INTO public.credit_note_sequences (outlet_id, series_prefix, last_sequence_no)
+                      VALUES (@oid, @prefix, 0) ON CONFLICT (outlet_id) DO NOTHING;",
+                    conn, tx))
+                {
+                    initCnSeq.Parameters.AddWithValue("oid", req.OutletId);
+                    initCnSeq.Parameters.AddWithValue("prefix", seriesPrefix);
+                    await initCnSeq.ExecuteNonQueryAsync(ct);
+                }
+
+                long nextCnSeq;
+                await using (var incCnSeq = new NpgsqlCommand(
+                    @"UPDATE public.credit_note_sequences
+                      SET last_sequence_no = last_sequence_no + 1
+                      WHERE outlet_id = @oid
+                      RETURNING last_sequence_no;",
+                    conn, tx))
+                {
+                    incCnSeq.Parameters.AddWithValue("oid", req.OutletId);
+                    nextCnSeq = (long)(await incCnSeq.ExecuteScalarAsync(ct))!;
+                }
+
+                var cnId = UuidV7.NewGuid();
+                var cnNum = $"{seriesPrefix}-{nextCnSeq:D6}";
+                var cnType = (existingCredited + req.RefundAmountMinor == origGrand) ? "FULL" : "PARTIAL";
+
+                await using (var insCn = new NpgsqlCommand(
+                    @"INSERT INTO public.credit_notes
+                      (credit_note_id, tenant_id, outlet_id, original_invoice_id, credit_note_number, reason, refund_total_minor, credit_note_type, replacement_invoice_id, actor_user_id, override_approval_token)
+                      VALUES (@id, @tid, @oid, @orig, @num, @rsn, @amt, @type, @rep, @act, @ovr);",
+                    conn, tx))
+                {
+                    insCn.Parameters.AddWithValue("id", cnId);
+                    insCn.Parameters.AddWithValue("tid", req.TenantId);
+                    insCn.Parameters.AddWithValue("oid", req.OutletId);
+                    insCn.Parameters.AddWithValue("orig", req.OriginalInvoiceId);
+                    insCn.Parameters.AddWithValue("num", cnNum);
+                    insCn.Parameters.AddWithValue("rsn", req.Reason);
+                    insCn.Parameters.AddWithValue("amt", req.RefundAmountMinor);
+                    insCn.Parameters.AddWithValue("type", cnType);
+                    insCn.Parameters.AddWithValue("rep", (object?)replacementInvoiceId ?? DBNull.Value);
+                    insCn.Parameters.AddWithValue("act", req.Actor.UserId);
+                    insCn.Parameters.AddWithValue("ovr", (object?)req.Actor.OverrideTicket?.TokenId ?? DBNull.Value);
+                    await insCn.ExecuteNonQueryAsync(ct);
+                }
+
+                await using (var insRef = new NpgsqlCommand(
+                    @"INSERT INTO public.credit_note_refunds (refund_id, outlet_id, credit_note_id, shift_id, tender_mode, amount_minor, gateway_reference)
+                      VALUES (@rid, @oid, @cid, @sid, @mode, @amt, @gw);",
+                    conn, tx))
+                {
+                    insRef.Parameters.AddWithValue("rid", UuidV7.NewGuid());
+                    insRef.Parameters.AddWithValue("oid", req.OutletId);
+                    insRef.Parameters.AddWithValue("cid", cnId);
+                    insRef.Parameters.AddWithValue("sid", req.ShiftId);
+                    insRef.Parameters.AddWithValue("mode", req.RefundTenderMode);
+                    insRef.Parameters.AddWithValue("amt", req.RefundAmountMinor);
+                    insRef.Parameters.AddWithValue("gw", req.GatewayReference);
+                    await insRef.ExecuteNonQueryAsync(ct);
+                }
+
+                await using (var insAudit = new NpgsqlCommand(
+                    @"INSERT INTO public.audit_events (event_id, tenant_id, outlet_id, actor_user_id, actor_device_id, action, resource_type, resource_id, details_json)
+                      VALUES (@eid, @tid, @oid, @act, @dev, 'CREDIT_NOTE_ISSUED', 'CREDIT_NOTE', @rid, @det::jsonb);",
+                    conn, tx))
+                {
+                    insAudit.Parameters.AddWithValue("eid", UuidV7.NewGuid());
+                    insAudit.Parameters.AddWithValue("tid", req.TenantId);
+                    insAudit.Parameters.AddWithValue("oid", req.OutletId);
+                    insAudit.Parameters.AddWithValue("act", req.Actor.UserId);
+                    insAudit.Parameters.AddWithValue("dev", req.Actor.TerminalId ?? Guid.Empty);
+                    insAudit.Parameters.AddWithValue("rid", cnId.ToString());
+                    insAudit.Parameters.AddWithValue("det", JsonSerializer.Serialize(new { req.Reason, req.RefundAmountMinor, req.RefundTenderMode, replacementInvoiceId }));
+                    await insAudit.ExecuteNonQueryAsync(ct);
+                }
+
+                var result = new IssuedCreditNoteResult(cnId, cnNum, req.RefundAmountMinor, replacementInvoiceId, ReplayedFromIdempotency: false);
+                await using (var idemp = new NpgsqlCommand(
+                    "INSERT INTO public.idempotency_ledger (idempotency_key, operation_type, resource_id, response_json) VALUES (@k, 'CREDIT_NOTE', @rid, @json::jsonb) ON CONFLICT DO NOTHING;",
+                    conn, tx))
+                {
+                    idemp.Parameters.AddWithValue("k", req.IdempotencyKey);
+                    idemp.Parameters.AddWithValue("rid", cnId);
+                    idemp.Parameters.AddWithValue("json", JsonSerializer.Serialize(result));
+                    await idemp.ExecuteNonQueryAsync(ct);
+                }
+
+                await tx.CommitAsync(ct);
+                return result;
+            }
+            catch (PostgresException ex) when (ex.SqlState is "40001" or "40P01" && attempt < maxRetries - 1)
+            {
+                await Task.Delay(RandomNumberGenerator.GetInt32(4, 28), ct);
             }
         }
 
-        long origGrand;
-        Guid origOrderId;
-        string origPack;
-        string origCurr;
-        string seriesPrefix = "CN";
-        await using (var invCmd = new NpgsqlCommand(
-            "SELECT grand_total_minor, order_id, jurisdiction_pack_id, currency_code FROM public.invoices WHERE invoice_id = @iid AND outlet_id = @oid;",
-            conn))
-        {
-            invCmd.Parameters.AddWithValue("iid", req.OriginalInvoiceId);
-            invCmd.Parameters.AddWithValue("oid", req.OutletId);
-            await using var r = await invCmd.ExecuteReaderAsync(ct);
-            if (!await r.ReadAsync(ct)) throw new InvalidOperationException("Original invoice not found.");
-            origGrand = r.GetInt64(0);
-            origOrderId = r.GetGuid(1);
-            origPack = r.GetString(2);
-            origCurr = r.GetString(3);
-        }
-
-        long existingCredited;
-        await using (var sumCn = new NpgsqlCommand(
-            "SELECT COALESCE(SUM(refund_total_minor), 0)::bigint FROM public.credit_notes WHERE original_invoice_id = @iid;",
-            conn))
-        {
-            sumCn.Parameters.AddWithValue("iid", req.OriginalInvoiceId);
-            existingCredited = (long)(await sumCn.ExecuteScalarAsync(ct) ?? 0L);
-        }
-
-        if (existingCredited + req.RefundAmountMinor > origGrand)
-        {
-            throw new InvalidOperationException($"OVER_REFUND_BLOCKED: Requested refund {req.RefundAmountMinor} exceeds remaining refundable balance {origGrand - existingCredited}.");
-        }
-
-        Guid? replacementInvoiceId = null;
-        if (req.IssueReplacementInvoice && req.ReplacementLines is not null && req.ReplacementSettlement is not null)
-        {
-            var repInv = await SettleOrderWithSplitsAndKhataAsync(
-                UuidV7.NewGuid(),
-                req.TenantId,
-                req.OutletId,
-                origOrderId,
-                req.ShiftId,
-                req.Actor.UserId,
-                req.Actor.TerminalId ?? Guid.Empty,
-                "REP",
-                origPack,
-                origCurr,
-                req.ReplacementLines,
-                req.ReplacementSettlement,
-                ct);
-            replacementInvoiceId = repInv.InvoiceId;
-        }
-
-        await using var tx = await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-
-        await using (var initCnSeq = new NpgsqlCommand(
-            @"INSERT INTO public.credit_note_sequences (outlet_id, series_prefix, last_sequence_no)
-              VALUES (@oid, @prefix, 0) ON CONFLICT (outlet_id) DO NOTHING;",
-            conn, tx))
-        {
-            initCnSeq.Parameters.AddWithValue("oid", req.OutletId);
-            initCnSeq.Parameters.AddWithValue("prefix", seriesPrefix);
-            await initCnSeq.ExecuteNonQueryAsync(ct);
-        }
-
-        long nextCnSeq;
-        await using (var incCnSeq = new NpgsqlCommand(
-            @"UPDATE public.credit_note_sequences
-              SET last_sequence_no = last_sequence_no + 1
-              WHERE outlet_id = @oid
-              RETURNING last_sequence_no;",
-            conn, tx))
-        {
-            incCnSeq.Parameters.AddWithValue("oid", req.OutletId);
-            nextCnSeq = (long)(await incCnSeq.ExecuteScalarAsync(ct))!;
-        }
-
-        var cnId = UuidV7.NewGuid();
-        var cnNum = $"{seriesPrefix}-{nextCnSeq:D6}";
-        var cnType = (existingCredited + req.RefundAmountMinor == origGrand) ? "FULL" : "PARTIAL";
-
-        await using (var insCn = new NpgsqlCommand(
-            @"INSERT INTO public.credit_notes
-              (credit_note_id, tenant_id, outlet_id, original_invoice_id, credit_note_number, reason, refund_total_minor, credit_note_type, replacement_invoice_id, actor_user_id, override_approval_token)
-              VALUES (@id, @tid, @oid, @orig, @num, @rsn, @amt, @type, @rep, @act, @ovr);",
-            conn, tx))
-        {
-            insCn.Parameters.AddWithValue("id", cnId);
-            insCn.Parameters.AddWithValue("tid", req.TenantId);
-            insCn.Parameters.AddWithValue("oid", req.OutletId);
-            insCn.Parameters.AddWithValue("orig", req.OriginalInvoiceId);
-            insCn.Parameters.AddWithValue("num", cnNum);
-            insCn.Parameters.AddWithValue("rsn", req.Reason);
-            insCn.Parameters.AddWithValue("amt", req.RefundAmountMinor);
-            insCn.Parameters.AddWithValue("type", cnType);
-            insCn.Parameters.AddWithValue("rep", (object?)replacementInvoiceId ?? DBNull.Value);
-            insCn.Parameters.AddWithValue("act", req.Actor.UserId);
-            insCn.Parameters.AddWithValue("ovr", (object?)req.Actor.OverrideTicket?.TokenId ?? DBNull.Value);
-            await insCn.ExecuteNonQueryAsync(ct);
-        }
-
-        await using (var insRef = new NpgsqlCommand(
-            @"INSERT INTO public.credit_note_refunds (refund_id, outlet_id, credit_note_id, shift_id, tender_mode, amount_minor, gateway_reference)
-              VALUES (@rid, @oid, @cid, @sid, @mode, @amt, @gw);",
-            conn, tx))
-        {
-            insRef.Parameters.AddWithValue("rid", UuidV7.NewGuid());
-            insRef.Parameters.AddWithValue("oid", req.OutletId);
-            insRef.Parameters.AddWithValue("cid", cnId);
-            insRef.Parameters.AddWithValue("sid", req.ShiftId);
-            insRef.Parameters.AddWithValue("mode", req.RefundTenderMode);
-            insRef.Parameters.AddWithValue("amt", req.RefundAmountMinor);
-            insRef.Parameters.AddWithValue("gw", req.GatewayReference);
-            await insRef.ExecuteNonQueryAsync(ct);
-        }
-
-        await using (var insAudit = new NpgsqlCommand(
-            @"INSERT INTO public.audit_events (event_id, tenant_id, outlet_id, actor_user_id, actor_device_id, action, resource_type, resource_id, details_json)
-              VALUES (@eid, @tid, @oid, @act, @dev, 'CREDIT_NOTE_ISSUED', 'CREDIT_NOTE', @rid, @det::jsonb);",
-            conn, tx))
-        {
-            insAudit.Parameters.AddWithValue("eid", UuidV7.NewGuid());
-            insAudit.Parameters.AddWithValue("tid", req.TenantId);
-            insAudit.Parameters.AddWithValue("oid", req.OutletId);
-            insAudit.Parameters.AddWithValue("act", req.Actor.UserId);
-            insAudit.Parameters.AddWithValue("dev", req.Actor.TerminalId ?? Guid.Empty);
-            insAudit.Parameters.AddWithValue("rid", cnId.ToString());
-            insAudit.Parameters.AddWithValue("det", JsonSerializer.Serialize(new { req.Reason, req.RefundAmountMinor, req.RefundTenderMode, replacementInvoiceId }));
-            await insAudit.ExecuteNonQueryAsync(ct);
-        }
-
-        var result = new IssuedCreditNoteResult(cnId, cnNum, req.RefundAmountMinor, replacementInvoiceId, ReplayedFromIdempotency: false);
-        await using (var idemp = new NpgsqlCommand(
-            "INSERT INTO public.idempotency_ledger (idempotency_key, operation_type, resource_id, response_json) VALUES (@k, 'CREDIT_NOTE', @rid, @json::jsonb) ON CONFLICT DO NOTHING;",
-            conn, tx))
-        {
-            idemp.Parameters.AddWithValue("k", req.IdempotencyKey);
-            idemp.Parameters.AddWithValue("rid", cnId);
-            idemp.Parameters.AddWithValue("json", JsonSerializer.Serialize(result));
-            await idemp.ExecuteNonQueryAsync(ct);
-        }
-
-        await tx.CommitAsync(ct);
-        return result;
+        throw new InvalidOperationException("CREDIT_NOTE_RETRY_EXHAUSTED");
     }
 
     public async Task<AccountingConservationSummary> VerifyAccountingConservationAsync(Guid outletId, CancellationToken ct = default)

@@ -527,12 +527,13 @@ public sealed class KhataLedgerService
         Guid? outletId,
         Guid shiftId,
         long countedCashDrawerMinor,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        NpgsqlTransaction? tx = null)
     {
         var resolvedOutletId = outletId;
         if (!resolvedOutletId.HasValue)
         {
-            await using var findOid = new NpgsqlCommand("SELECT outlet_id FROM public.register_shifts WHERE shift_id = @sid;", conn);
+            await using var findOid = new NpgsqlCommand("SELECT outlet_id FROM public.register_shifts WHERE shift_id = @sid;", conn, tx);
             findOid.Parameters.AddWithValue("sid", shiftId);
             var oidObj = await findOid.ExecuteScalarAsync(ct);
             if (oidObj is not Guid foundOid) throw new InvalidOperationException("Shift not found.");
@@ -541,7 +542,7 @@ public sealed class KhataLedgerService
 
         async Task<long> Query(string sql)
         {
-            await using var c = new NpgsqlCommand(sql, conn);
+            await using var c = new NpgsqlCommand(sql, conn, tx);
             c.Parameters.AddWithValue("oid", resolvedOutletId.Value);
             c.Parameters.AddWithValue("sid", shiftId);
             return (long)(await c.ExecuteScalarAsync(ct) ?? 0L);
@@ -549,13 +550,13 @@ public sealed class KhataLedgerService
 
         async Task<long> QueryIfTableExists(string tableName, string sql)
         {
-            await using var chk = new NpgsqlCommand("SELECT to_regclass(@t) IS NOT NULL;", conn);
+            await using var chk = new NpgsqlCommand("SELECT to_regclass(@t) IS NOT NULL;", conn, tx);
             chk.Parameters.AddWithValue("t", $"public.{tableName}");
             if (!Convert.ToBoolean(await chk.ExecuteScalarAsync(ct))) return 0L;
             return await Query(sql);
         }
 
-        await using var floatCmd = new NpgsqlCommand("SELECT opening_float_minor FROM public.register_shifts WHERE outlet_id = @oid AND shift_id = @sid;", conn);
+        await using var floatCmd = new NpgsqlCommand("SELECT opening_float_minor FROM public.register_shifts WHERE outlet_id = @oid AND shift_id = @sid;", conn, tx);
         floatCmd.Parameters.AddWithValue("oid", resolvedOutletId.Value);
         floatCmd.Parameters.AddWithValue("sid", shiftId);
         var floatObj = await floatCmd.ExecuteScalarAsync(ct) ?? throw new InvalidOperationException("Shift not found.");
@@ -575,7 +576,7 @@ public sealed class KhataLedgerService
         long cashAdvanceDeposits = 0;
         await using (var chkAdvCol = new NpgsqlCommand(
             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deferred_revenue_ledger' AND column_name = 'shift_id');",
-            conn))
+            conn, tx))
         {
             if (Convert.ToBoolean(await chkAdvCol.ExecuteScalarAsync(ct)))
             {

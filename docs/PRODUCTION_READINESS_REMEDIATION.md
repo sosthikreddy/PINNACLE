@@ -152,8 +152,20 @@ Tracked under P0-P3 below.
 
 ### ISSUE-P1-04 — Financial & Offline Transactional Integrity Verification
 - **Severity:** High (P1)
-- **Status:** `NOT_STARTED`
-- **Root Cause:** Audit all financial calculation paths (no float math), shift reconciliation, credit notes, idempotency keys, offline SQLite/PostgreSQL survival across restarts, and cloud sync conflict/replay safety.
+- **Status:** `TESTED`
+- **Root Cause:** (1) `PosOrderLifecycleService.CloseOrderAndRecordPaymentsAsync` and `AdvancedPosService.SettleOrderWithSplitsAndKhataAsync` issued and committed closed invoices before validating payment tenders and before inserting payments/closing orders, leaving orphaned unpaid invoices on tender mismatch; (2) `AdvancedPosService.IssueAuditedCreditNoteAsync` checked `SUM(credit_notes)` outside `Serializable` tx (`TOCTOU` over-refund race), lacked `40001`/`40P01` retry handling, and committed replacement invoices outside the Credit Note transaction; (3) `PosOrderLifecycleService.BlindCloseShiftAsync` updated `register_shifts` without a transaction, without locking `status = 'OPEN'`, and without an `audit_events` entry; (4) `LocalLicenseAndSyncEngine.RecordLocalPosOrder` generated `LocalOrderRef` using `UuidV7.NewGuid()[..6]` (constant timestamp MSB bits across seconds), causing same-second offline orders to collide and drop silently on `ON CONFLICT DO NOTHING` during cloud sync.
+- **Affected Files:**
+  - `src/local-hub/Pinnacle.Data/Pos/PosOrderLifecycleService.cs` (atomic `Serializable` `CloseOrderAndRecordPaymentsAsync` with `OPEN` lock + tender conservation check + retries; atomic `BlindCloseShiftAsync` locking `OPEN` shift + `SHIFT_BLIND_CLOSED` audit event)
+  - `src/local-hub/Pinnacle.Data/Pos/AdvancedPosService.cs` (atomic `SettleOrderWithSplitsAndKhataAsync` + shared `SettleOrderWithSplitsAndKhataWithinTxAsync`; `IssueAuditedCreditNoteAsync` single `Serializable` tx with `FOR UPDATE` on `invoices`, inside-tx refund sum guard, retry loop, and shared-tx replacement invoice)
+  - `src/local-hub/Pinnacle.Data/Khata/KhataLedgerService.cs` (optional `NpgsqlTransaction? tx` parameter on `ComputeShiftReconciliationAsync`)
+  - `src/local-hub/Pinnacle.Data/Pos/PayFirstAtomicCheckoutService.cs` (raised `Serializable` contention retry limit to 25 + clean idempotency replay commit)
+  - `src/local-hub/Pinnacle.LocalQrHost/LocalLicenseAndSyncEngine.cs` (millisecond + random UUIDv7 tail `[^8..]` `LocalOrderRef` eliminating same-second outbox collisions)
+  - `tests/integration/Pinnacle.IntegrationTests/Phase5FinancialIntegrityTests.cs` *(new)*
+  - `tests/security/Pinnacle.SecurityTests/OfflineRestartAndCloudSyncTests.cs` *(new)*
+- **Changes Implemented:** Eliminated split-transaction settlement commits, eliminated Credit Note TOCTOU double-refund races and non-atomic replacements, serialized shift closure with audit logging, verified zero floating-point money arithmetic across `Pinnacle.Data` and `Pinnacle.Domain`, and eliminated outbox reference collisions across process restarts and cloud replay.
+- **Tests Added:** `Phase5FinancialIntegrityTests.AtomicSettlement_RollsBackCleanly_And_ConcurrentCreditNotes_Prevent_OverRefund` and `OfflineRestartAndCloudSyncTests.OfflineOrders_SurviveProcessRestart_And_CloudSyncIsStrictlyIdempotent`.
+- **Build Result:** `dotnet test Pinnacle.sln` passed `111/111` (`SecurityTests: 67/67`, `IntegrationTests: 33/33`, `HardwareSimTests: 2/2`, `WindowsViewModelsTests: 4/4`, `ChaosTests: 5/5`); `scripts/verify-governance.ps1` passed (`536` dependencies).
+- **Remaining Risks:** Android local Room/SQLite financial flows verified in separate Gradle suite during Phase 6/8.
 
 ### ISSUE-P1-05 — CI/CD Pipeline Failures
 - **Severity:** High (P1)
