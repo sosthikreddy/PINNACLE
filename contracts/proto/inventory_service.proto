@@ -1,0 +1,69 @@
+// Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+// Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+// Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+// licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+// Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+// Convention and WIPO).
+//
+// Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+// no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+// bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+// PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+// criminal law.
+
+syntax = "proto3";
+
+package pinnacle.v1;
+
+import "common.proto";
+
+option csharp_namespace = "Pinnacle.Contracts.Grpc.V1";
+option java_package = "com.pinnacle.contracts.grpc.v1";
+option java_multiple_files = true;
+
+// 14. InventoryService
+service InventoryService {
+  rpc RecordPurchaseGrn(RecordGrnRequest) returns (OperationAck);
+  rpc RecordWasteOrStaffMeal(RecordWasteRequest) returns (OperationAck);
+  rpc RecordPhysicalAudit(PhysicalAuditRequest) returns (OperationAck);
+  rpc GetAvTVarianceReport(AvTRequest) returns (AvTReportResponse);
+}
+
+message StockQuantityLine {
+  string stock_item_id = 1;
+  double quantity_base_units = 2;
+  string batch_code = 3;
+  int64 expiry_unix_utc = 4;
+}
+
+message RecordGrnRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string supplier_id = 3;
+  repeated StockQuantityLine lines = 4;
+}
+
+message RecordWasteRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string movement_type = 3;
+  repeated StockQuantityLine lines = 4;
+  string reason = 5;
+}
+
+message PhysicalAuditRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  repeated StockQuantityLine counted_lines = 3;
+}
+
+message AvTRequest {
+  string outlet_id = 1;
+  int64 from_unix_utc = 2;
+  int64 to_unix_utc = 3;
+}
+
+message AvTReportResponse {
+  string data_source = 1;
+  double total_variance_cost_minor = 2;
+}

@@ -1,0 +1,57 @@
+// Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+// Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+// Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+// licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+// Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+// Convention and WIPO).
+//
+// Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+// no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+// bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+// PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+// criminal law.
+
+syntax = "proto3";
+
+package pinnacle.v1;
+
+option csharp_namespace = "Pinnacle.Contracts.Grpc.V1";
+option java_package = "com.pinnacle.contracts.grpc.v1";
+option java_multiple_files = true;
+
+// 3. MediaService
+service MediaService {
+  rpc UploadFoodPhoto(UploadFoodPhotoRequest) returns (UploadFoodPhotoResponse);
+  rpc GetFoodPhotoRendition(GetFoodPhotoRequest) returns (GetFoodPhotoResponse);
+}
+
+message UploadFoodPhotoRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  bytes raw_image_bytes = 3;
+  float focal_x = 4;
+  float focal_y = 5;
+}
+
+message UploadFoodPhotoResponse {
+  string media_id = 1;
+  string etag_sha256 = 2;
+  string thumb_128_url = 3;
+  string card_400_url = 4;
+  string hero_1080_url = 5;
+  string aggregator_square_1200_url = 6;
+}
+
+message GetFoodPhotoRequest {
+  string outlet_id = 1;
+  string media_id = 2;
+  string profile = 3;
+  string if_none_match_etag = 4;
+}
+
+message GetFoodPhotoResponse {
+  bool not_modified = 1;
+  string etag_sha256 = 2;
+  string content_type = 3;
+  bytes content = 4;
+}

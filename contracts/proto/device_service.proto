@@ -1,0 +1,47 @@
+// Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+// Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+// Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+// licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+// Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+// Convention and WIPO).
+//
+// Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+// no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+// bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+// PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+// criminal law.
+
+syntax = "proto3";
+
+package pinnacle.v1;
+
+import "common.proto";
+
+option csharp_namespace = "Pinnacle.Contracts.Grpc.V1";
+option java_package = "com.pinnacle.contracts.grpc.v1";
+option java_multiple_files = true;
+
+// 19. DeviceService
+service DeviceService {
+  rpc CreatePairingTicket(CreateDevicePairingRequest) returns (DevicePairingTicketResponse);
+  rpc RevokePairedDevice(RevokePairedDeviceRequest) returns (OperationAck);
+}
+
+message CreateDevicePairingRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  StaffRoleProto role = 3;
+}
+
+message DevicePairingTicketResponse {
+  string short_code = 1;
+  string qr_payload = 2;
+  int64 expires_unix_utc = 3;
+}
+
+message RevokePairedDeviceRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string device_id = 3;
+  string reason = 4;
+}

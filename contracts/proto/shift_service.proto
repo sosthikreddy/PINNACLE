@@ -1,0 +1,89 @@
+// Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
+// Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+// Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+// licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+// Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+// Convention and WIPO).
+//
+// Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+// no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+// bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+// PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+// criminal law.
+
+syntax = "proto3";
+
+package pinnacle.v1;
+
+import "common.proto";
+
+option csharp_namespace = "Pinnacle.Contracts.Grpc.V1";
+option java_package = "com.pinnacle.contracts.grpc.v1";
+option java_multiple_files = true;
+
+// 7. ShiftService
+service ShiftService {
+  rpc OpenRegisterShift(OpenShiftRequest) returns (ShiftStateResponse);
+  rpc RecordCashDrop(CashDropRequest) returns (OperationAck);
+  rpc RecordPettyCashVoucher(PettyCashVoucherRequest) returns (OperationAck);
+  rpc CloseRegisterShift(CloseShiftRequest) returns (ShiftCloseSummary);
+  rpc OpenCashDrawerNoSale(OpenCashDrawerRequest) returns (OperationAck);
+}
+
+message PettyCashVoucherRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string shift_id = 3;
+  string expense_category = 4;
+  MoneyMinor amount = 5;
+  string reason = 6;
+  string override_approval_token = 7;
+}
+
+message OpenShiftRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string terminal_id = 3;
+  MoneyMinor opening_float = 4;
+}
+
+message CashDropRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string shift_id = 3;
+  MoneyMinor amount = 4;
+  string reason = 5;
+}
+
+message CloseShiftRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string shift_id = 3;
+  MoneyMinor counted_cash = 4;
+  bool blind_close = 5;
+}
+
+message OpenCashDrawerRequest {
+  string idempotency_key = 1;
+  string outlet_id = 2;
+  string terminal_id = 3;
+  string reason = 4;
+  string override_approval_token = 5;
+}
+
+message ShiftStateResponse {
+  string shift_id = 1;
+  string status = 2;
+  int64 opened_unix_utc = 3;
+}
+
+message ShiftCloseSummary {
+  string shift_id = 1;
+  MoneyMinor todays_sales_total = 2;
+  MoneyMinor prior_day_khata_collections = 3;
+  MoneyMinor expected_cash = 4;
+  MoneyMinor counted_cash = 5;
+  MoneyMinor variance = 6;
+  MoneyMinor cash_refunds = 7;
+  MoneyMinor petty_cash_payouts = 8;
+}
