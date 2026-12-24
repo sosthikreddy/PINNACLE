@@ -1175,6 +1175,7 @@ app.MapGet("/api/v1/admin/releases", async (TenantDbSessionFactory db, Cancellat
 app.MapSaaSLicensingAndCloudOwnerRoutes();
 app.MapSaasPlatformFlowRoutes();
 app.MapStoreProfileConfigRoutes();
+app.MapPortalAndOpsExtensionRoutes();
 
 app.Run();
 

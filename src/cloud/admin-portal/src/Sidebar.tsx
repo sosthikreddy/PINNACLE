@@ -13,15 +13,33 @@
  * criminal law.
  */
 
-import { Building2, Inbox, LogOut, Moon, PackageOpen, ShieldCheck, Sun, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Building2,
+  CalendarClock,
+  Cpu,
+  CreditCard,
+  FileClock,
+  KeyRound,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Moon,
+  PackageCheck,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  Users
+} from "lucide-react";
+import { AdminLink, useAdminRouter } from "./router";
 import type { ThemeMode } from "./types";
 
-export type OpsTab = "queue" | "tenants" | "releases" | "policy";
-
 interface Props {
-  tab: OpsTab;
-  onTab: (t: OpsTab) => void;
-  counts: { pending: number; tenants: number; revoked: number; releases: number };
+  counts: {
+    pending: number;
+    tenants: number;
+    releases: number;
+  };
   adminUser: string;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -29,74 +47,176 @@ interface Props {
   approvalMode: "MANUAL" | "AUTO";
 }
 
-export function Sidebar({ tab, onTab, counts, adminUser, theme, onToggleTheme, onSignOut, approvalMode }: Props) {
-  const items: Array<{ id: OpsTab; label: string; icon: LucideIcon; count?: number; urgent?: boolean }> = [
-    { id: "queue", label: "Approvals", icon: Inbox, count: counts.pending, urgent: counts.pending > 0 },
-    { id: "tenants", label: "Tenants", icon: Building2, count: counts.tenants },
-    { id: "releases", label: "Releases", icon: PackageOpen, count: counts.releases },
-    { id: "policy", label: "Policy", icon: ShieldCheck }
+interface NavEntry {
+  to: string;
+  match: (path: string) => boolean;
+  label: string;
+  icon: typeof LayoutDashboard;
+  badge?: number;
+  urgent?: boolean;
+}
+
+export function Sidebar({
+  counts,
+  adminUser,
+  theme,
+  onToggleTheme,
+  onSignOut,
+  approvalMode
+}: Props) {
+  const { pathname } = useAdminRouter();
+
+  const items: NavEntry[] = [
+    {
+      to: "/dashboard",
+      match: (p) => p === "/" || p === "/dashboard",
+      label: "Overview",
+      icon: LayoutDashboard
+    },
+    {
+      to: "/tenants",
+      match: (p) => p === "/tenants" || p.startsWith("/tenants/"),
+      label: "Tenants",
+      icon: Building2,
+      badge: counts.tenants
+    },
+    {
+      to: "/subscriptions",
+      match: (p) => p === "/subscriptions" || p === "/licenses",
+      label: "Subscriptions & Licenses",
+      icon: KeyRound,
+      badge: counts.pending,
+      urgent: counts.pending > 0
+    },
+    {
+      to: "/plans",
+      match: (p) => p === "/plans",
+      label: "Plans & Trials",
+      icon: CalendarClock
+    },
+    {
+      to: "/payments",
+      match: (p) => p === "/payments",
+      label: "Payments",
+      icon: CreditCard
+    },
+    {
+      to: "/releases",
+      match: (p) => p === "/releases",
+      label: "Software Releases",
+      icon: PackageCheck,
+      badge: counts.releases
+    },
+    {
+      to: "/devices",
+      match: (p) => p === "/devices",
+      label: "Fleet Devices",
+      icon: Cpu
+    },
+    {
+      to: "/audit-logs",
+      match: (p) => p === "/audit-logs",
+      label: "Audit Logs",
+      icon: FileClock
+    },
+    {
+      to: "/admin-users",
+      match: (p) => p === "/admin-users" || p === "/roles",
+      label: "Admin Users & Roles",
+      icon: Users
+    },
+    {
+      to: "/support",
+      match: (p) => p === "/support" || p === "/system-health",
+      label: "Support & Health",
+      icon: LifeBuoy
+    },
+    {
+      to: "/settings",
+      match: (p) => p === "/settings",
+      label: "Platform Settings",
+      icon: SlidersHorizontal
+    }
   ];
 
+  const initials = (adminUser || "OP").slice(0, 2).toUpperCase();
+
   return (
-    <aside className="rail" aria-label="Operations navigation">
+    <aside className="rail" aria-label="Platform Operations Navigation">
       <div className="rail-brand">
-        <img src="/pinnacle-favicon.svg" alt="" className="rail-mark" width={32} height={32} />
+        <img
+          src="/pinnacle-favicon.svg"
+          alt="PINNACLE Ops"
+          width={30}
+          height={30}
+          className="rail-mark"
+        />
         <div className="rail-brand-text">
-          <span className="rail-name">PINNACLE</span>
-          <span className="rail-sub">Ops Console</span>
+          <span className="rail-name">PINNACLE OPS</span>
+          <span className="rail-sub">Internal Control Plane</span>
         </div>
       </div>
 
       <nav className="rail-nav">
-        {items.map(({ id, label, icon: Icon, count, urgent }) => (
-          <button
-            key={id}
-            type="button"
-            className={`rail-link ${tab === id ? "is-active" : ""}`}
-            aria-current={tab === id ? "page" : undefined}
-            onClick={() => onTab(id)}
-          >
-            <Icon size={17} aria-hidden="true" />
-            <span className="rail-link-label">{label}</span>
-            {count !== undefined && (
-              <span className={`rail-count ${urgent ? "is-urgent" : ""}`}>
-                {count}
-                <span className="sr-only">{id === "queue" ? " pending" : " total"}</span>
-              </span>
-            )}
-          </button>
-        ))}
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = item.match(pathname);
+          return (
+            <AdminLink
+              key={item.to}
+              to={item.to}
+              className={`rail-link ${active ? "is-active" : ""}`}
+            >
+              <Icon size={16} strokeWidth={1.9} />
+              <span className="rail-link-label">{item.label}</span>
+              {item.badge !== undefined && (
+                <span className={`rail-count ${item.urgent ? "is-urgent" : ""}`}>
+                  {item.badge}
+                </span>
+              )}
+            </AdminLink>
+          );
+        })}
       </nav>
 
-      <div className="rail-mode" aria-label="Approval engine status">
-        <span className="rail-mode-label">Approval engine</span>
+      <div className="rail-mode">
+        <span className="rail-mode-label">Approval Engine</span>
         <span className={`rail-mode-value ${approvalMode === "AUTO" ? "is-auto" : ""}`}>
-          {approvalMode === "AUTO" ? "Automated" : "Manual review"}
+          <ShieldCheck size={14} style={{ verticalAlign: "middle", marginRight: 5 }} />
+          {approvalMode === "AUTO" ? "AUTO-PROVISION" : "MANUAL GATE"}
         </span>
       </div>
 
       <div className="rail-foot">
         <div className="rail-user">
-          <span className="rail-avatar" aria-hidden="true">
-            {adminUser.slice(0, 2).toUpperCase()}
-          </span>
-          <span className="rail-user-text">
+          <div className="rail-avatar">{initials}</div>
+          <div className="rail-user-text">
             <span className="rail-user-name">{adminUser}</span>
-            <span className="rail-user-role">Super admin</span>
-          </span>
+            <span className="rail-user-role">
+              <Activity size={11} style={{ verticalAlign: "middle", marginRight: 4 }} />
+              PlatformAdmin
+            </span>
+          </div>
         </div>
+
         <div className="rail-actions">
           <button
             type="button"
             className="rail-icon-btn"
             onClick={onToggleTheme}
-            aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
-            title={theme === "light" ? "Dark mode" : "Light mode"}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label="Toggle color theme"
           >
-            {theme === "light" ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           </button>
-          <button type="button" className="rail-icon-btn" onClick={onSignOut} aria-label="Lock and sign out" title="Lock & sign out">
-            <LogOut size={16} aria-hidden="true" />
+          <button
+            type="button"
+            className="rail-icon-btn"
+            onClick={onSignOut}
+            title="Lock console & sign out"
+            aria-label="Sign out"
+          >
+            <LogOut size={15} />
           </button>
         </div>
       </div>

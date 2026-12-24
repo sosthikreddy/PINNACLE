@@ -326,26 +326,151 @@ export function fetchSoftwareDownloads(token: string): Promise<SoftwareDownloads
 
 // Owner Cloud Portal
 export async function fetchOwnerDashboard(token: string): Promise<CloudDashboardResponse> {
-  const raw = await apiRequest<CloudDashboardResponse>("/api/v1/owner/cloud/dashboard", { token });
+  const raw = await apiRequest<{
+    tenant: CloudDashboardResponse["tenant"];
+    totals?: {
+      outletCount?: number;
+      activeOutlets?: number;
+      totalOrdersToday?: number;
+      ordersToday?: number;
+      totalGrossSalesMinorToday?: number;
+      grossSalesMinor?: number;
+      totalTaxMinorToday?: number;
+      taxCollectedMinor?: number;
+    };
+    outlets?: Array<{
+      outletId: string;
+      outletCode: string;
+      displayName?: string;
+      outletName?: string;
+      status?: string;
+      isOnline?: boolean;
+      todayOrdersCount?: number;
+      ordersToday?: number;
+      todayGrossSalesMinor?: number;
+      grossSalesMinor?: number;
+      pendingOutboxCount?: number;
+      outboxBacklog?: number;
+      lastSyncUtc?: string;
+    }>;
+    recentSyncedOrders?: Array<{
+      syncRecordId?: string;
+      syncEventId?: string;
+      outletId: string;
+      localOrderRef?: string;
+      orderNumber?: string;
+      channel: string;
+      orderTotalMinor?: number;
+      grandTotalMinor?: number;
+      taxMinor?: number;
+      taxTotalMinor?: number;
+      occurredAtUtc: string;
+      syncedAtUtc: string;
+    }>;
+  }>("/api/v1/owner/cloud/dashboard", { token });
+
+  const outletsList = Array.isArray(raw.outlets) ? raw.outlets : [];
   return {
     tenant: raw.tenant,
-    totals: raw.totals ?? { activeOutlets: 0, ordersToday: 0, grossSalesMinor: 0, taxCollectedMinor: 0 },
-    outlets: Array.isArray(raw.outlets) ? raw.outlets : [],
-    recentSyncedOrders: Array.isArray(raw.recentSyncedOrders) ? raw.recentSyncedOrders : []
+    totals: {
+      activeOutlets: raw.totals?.outletCount ?? raw.totals?.activeOutlets ?? outletsList.length,
+      ordersToday: raw.totals?.totalOrdersToday ?? raw.totals?.ordersToday ?? 0,
+      grossSalesMinor: raw.totals?.totalGrossSalesMinorToday ?? raw.totals?.grossSalesMinor ?? 0,
+      taxCollectedMinor: raw.totals?.totalTaxMinorToday ?? raw.totals?.taxCollectedMinor ?? 0
+    },
+    outlets: outletsList.map((o) => ({
+      outletId: o.outletId,
+      outletCode: o.outletCode,
+      outletName: o.displayName ?? o.outletName ?? o.outletCode,
+      isOnline: Boolean(o.isOnline ?? o.lastSyncUtc) || o.status === "ACTIVE",
+      ordersToday: o.todayOrdersCount ?? o.ordersToday ?? 0,
+      grossSalesMinor: o.todayGrossSalesMinor ?? o.grossSalesMinor ?? 0,
+      outboxBacklog: o.pendingOutboxCount ?? o.outboxBacklog ?? 0,
+      lastSyncUtc: o.lastSyncUtc
+    })),
+    recentSyncedOrders: (Array.isArray(raw.recentSyncedOrders) ? raw.recentSyncedOrders : []).map((ord) => ({
+      syncEventId: ord.syncRecordId ?? ord.syncEventId ?? `${ord.outletId}-${ord.occurredAtUtc}`,
+      outletId: ord.outletId,
+      orderNumber: ord.localOrderRef ?? ord.orderNumber ?? "—",
+      channel: ord.channel,
+      grandTotalMinor: ord.orderTotalMinor ?? ord.grandTotalMinor ?? 0,
+      taxTotalMinor: ord.taxMinor ?? ord.taxTotalMinor ?? 0,
+      occurredAtUtc: ord.occurredAtUtc,
+      syncedAtUtc: ord.syncedAtUtc
+    }))
   };
 }
 
 export async function fetchOwnerPulse(token: string): Promise<CloudPulseResponse> {
-  const raw = await apiRequest<CloudPulseResponse>("/api/v1/owner/cloud/pulse", { token });
-  return {
-    metrics: raw.metrics ?? {
+  const raw = await apiRequest<{
+    metrics?:
+      | Array<{
+          outletId: string;
+          outletName: string;
+          cashVarianceMinor: number;
+          voidCountToday: number;
+          refundCountToday: number;
+          unacknowledgedMarginAlerts: number;
+          updatedAtUtc: string;
+        }>
+      | CloudPulseResponse["metrics"];
+    approvals?: Array<{
+      approvalId: string;
+      outletId: string;
+      outletName?: string;
+      requestType?: string;
+      actionType?: string;
+      requestedByName?: string;
+      requestedBy?: string;
+      requestedAmountMinor?: number;
+      amountMinor?: number;
+      reason: string;
+      status: string;
+      createdAtUtc: string;
+    }>;
+  }>("/api/v1/owner/cloud/pulse", { token });
+
+  let summaryMetrics: CloudPulseResponse["metrics"];
+  if (Array.isArray(raw.metrics)) {
+    summaryMetrics = {
+      totalCashVarianceMinor: raw.metrics.reduce((s, m) => s + (m.cashVarianceMinor || 0), 0),
+      totalVoidCount: raw.metrics.reduce((s, m) => s + (m.voidCountToday || 0), 0),
+      totalRefundCount: raw.metrics.reduce((s, m) => s + (m.refundCountToday || 0), 0),
+      totalMarginAlertCount: raw.metrics.reduce((s, m) => s + (m.unacknowledgedMarginAlerts || 0), 0),
+      outletSnapshots: raw.metrics.map((m) => ({
+        outletId: m.outletId,
+        outletCode: m.outletId.slice(0, 8),
+        outletName: m.outletName,
+        cashVarianceMinor: m.cashVarianceMinor,
+        voidCount: m.voidCountToday,
+        refundCount: m.refundCountToday,
+        marginAlertCount: m.unacknowledgedMarginAlerts,
+        capturedAtUtc: m.updatedAtUtc
+      }))
+    };
+  } else {
+    summaryMetrics = raw.metrics ?? {
       totalCashVarianceMinor: 0,
       totalVoidCount: 0,
       totalRefundCount: 0,
       totalMarginAlertCount: 0,
       outletSnapshots: []
-    },
-    approvals: Array.isArray(raw.approvals) ? raw.approvals : []
+    };
+  }
+
+  return {
+    metrics: summaryMetrics,
+    approvals: (Array.isArray(raw.approvals) ? raw.approvals : []).map((a) => ({
+      approvalId: a.approvalId,
+      outletId: a.outletId,
+      outletName: a.outletName,
+      actionType: a.requestType ?? a.actionType ?? "OVERRIDE",
+      requestedBy: a.requestedByName ?? a.requestedBy ?? "Manager",
+      amountMinor: a.requestedAmountMinor ?? a.amountMinor ?? 0,
+      reason: a.reason,
+      status: a.status,
+      createdAtUtc: a.createdAtUtc
+    }))
   };
 }
 
@@ -366,17 +491,58 @@ export function fetchActivationKit(token: string): Promise<ActivationKitPayload>
 }
 
 export async function fetchOutlets(token: string): Promise<TenantOutletSummary[]> {
-  const res = await apiRequest<TenantOutletSummary[] | { items: TenantOutletSummary[] }>(
-    "/api/v1/tenants/me/outlets",
-    { token }
-  );
-  return Array.isArray(res) ? res : res.items || [];
+  const res = await apiRequest<
+    Array<{
+      outletId: string;
+      outletCode: string;
+      displayName?: string;
+      outletName?: string;
+      posProfile?: string;
+      status: string;
+    }>
+  >("/api/v1/tenants/me/outlets", { token });
+  const list = Array.isArray(res) ? res : [];
+  return list.map((o) => ({
+    outletId: o.outletId,
+    outletCode: o.outletCode,
+    outletName: o.displayName ?? o.outletName ?? o.outletCode,
+    posProfile: o.posProfile ?? "FULL_DINE_IN_TABLE",
+    status: o.status
+  }));
 }
 
-export function fetchOutletDetail(token: string, outletId: string): Promise<TenantOutletDetail> {
-  return apiRequest<TenantOutletDetail>(`/api/v1/tenants/me/outlets/${encodeURIComponent(outletId)}`, {
-    token
-  });
+export async function fetchOutletDetail(token: string, outletId: string): Promise<TenantOutletDetail> {
+  const raw = await apiRequest<{
+    outletId: string;
+    outletCode: string;
+    displayName?: string;
+    outletName?: string;
+    posProfile?: string;
+    status: string;
+    paymentProviders?: TenantOutletDetail["paymentProviders"];
+  }>(`/api/v1/tenants/me/outlets/${encodeURIComponent(outletId)}`, { token });
+
+  let paymentProviders = Array.isArray(raw.paymentProviders) ? raw.paymentProviders : [];
+  if (paymentProviders.length === 0) {
+    try {
+      const pp = await apiRequest<TenantOutletDetail["paymentProviders"]>(
+        `/api/v1/tenants/me/outlets/${encodeURIComponent(outletId)}/payment-providers`,
+        { token }
+      );
+      if (Array.isArray(pp)) paymentProviders = pp;
+    } catch {
+      paymentProviders = [];
+    }
+  }
+
+  return {
+    outletId: raw.outletId,
+    outletCode: raw.outletCode,
+    outletName: raw.displayName ?? raw.outletName ?? raw.outletCode,
+    posProfile: raw.posProfile ?? "FULL_DINE_IN_TABLE",
+    status: raw.status,
+    paymentProviders
+  };
 }
 
 export function saveOutletPaymentProvider(

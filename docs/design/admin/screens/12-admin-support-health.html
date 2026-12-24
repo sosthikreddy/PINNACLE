@@ -389,9 +389,9 @@
 <div class="flex flex-wrap items-center gap-2">
 <div class="relative w-full sm:w-72">
 <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-<input class="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-container-low border border-outline-variant/70 rounded focus:outline-none focus:border-primary-container" id="ticket-search" placeholder="Search Ticket ID, Tenant, or Subject..." type="text"/>
+<input aria-label="Search Ticket ID, Tenant, or Subject..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-container-low border border-outline-variant/70 rounded focus:outline-none focus:border-primary-container" id="ticket-search" placeholder="Search Ticket ID, Tenant, or Subject..." type="text"/>
 </div>
-<select class="text-xs bg-surface-container-low border border-outline-variant/70 rounded px-2.5 py-1.5 text-on-surface focus:outline-none focus:border-primary-container" id="severity-filter">
+<select aria-label="severity filter" class="text-xs bg-surface-container-low border border-outline-variant/70 rounded px-2.5 py-1.5 text-on-surface focus:outline-none focus:border-primary-container" id="severity-filter">
 <option value="ALL">All Severities</option>
 <option value="CRITICAL">CRITICAL</option>
 <option value="HIGH">HIGH</option>
@@ -570,7 +570,7 @@
 <div class="font-label text-[11px] text-on-surface-variant">TICKET INSPECTION (READ-ONLY)</div>
 <h3 class="text-lg font-label font-bold text-on-surface" id="drawer-ticket-id">TKT-9042</h3>
 </div>
-<button class="p-1.5 rounded text-on-surface-variant hover:bg-surface-container transition-colors" id="close-drawer-btn" type="button">
+<button aria-label="Remove or close" class="p-1.5 rounded text-on-surface-variant hover:bg-surface-container transition-colors" id="close-drawer-btn" type="button">
 <span class="material-symbols-outlined">close</span>
 </button>
 </div>

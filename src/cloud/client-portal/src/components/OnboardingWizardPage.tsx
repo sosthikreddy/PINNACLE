@@ -61,12 +61,12 @@ export const OnboardingWizardPage: React.FC<{ session: ClientSession }> = ({ ses
   const [presets, setPresets] = useState<BusinessProfilePreset[]>([]);
   const [existingReq, setExistingReq] = useState<ClientLicenseRequestRecord | null>(null);
   const [downloads, setDownloads] = useState<SoftwareDownloadsResponse | null>(null);
-  const [selectedPreset, setSelectedPreset] = useState<string>(query.get("preset") || "fine-dining");
-  const [posProfile, setPosProfile] = useState<string>(query.get("plan") || "FullService");
+  const [selectedPreset, setSelectedPreset] = useState<string>(query.get("preset") || "FULL_DINING");
+  const [posProfile, setPosProfile] = useState<string>(query.get("plan") || "FULL_DINE_IN_TABLE");
   const [outletName, setOutletName] = useState<string>(`${session.restaurantBrandName} Main`);
   const [outletCount, setOutletCount] = useState<number>(1);
   const [hardwareNotes, setHardwareNotes] = useState<string>("1x Windows Master Hub, 1x LAN ESC/POS Printer");
-  const [enabledModules, setEnabledModules] = useState<string[]>(["POS_CORE", "KDS", "OWNER_PULSE"]);
+  const [enabledModules, setEnabledModules] = useState<string[]>(["pos_core", "kds", "owner_remote_approvals"]);
   const [terminalCounts, setTerminalCounts] = useState<TerminalCounts>(EMPTY_COUNTS);
   const [billingMode, setBillingMode] = useState<"FREE_TRIAL" | "MONTHLY" | "ANNUAL">("FREE_TRIAL");
   const [selectedGateway, setSelectedGateway] = useState<string>("RAZORPAY");
@@ -92,6 +92,9 @@ export const OnboardingWizardPage: React.FC<{ session: ClientSession }> = ({ ses
       if (planRes.supportedGateways?.length > 0) {
         setSelectedGateway(planRes.supportedGateways[0]);
       }
+      if (planRes.posVariants?.length > 0 && !planRes.posVariants.some((v) => v.id === posProfile)) {
+        setPosProfile(planRes.posVariants[0].id);
+      }
 
       if (reqRes.exists && reqRes.request) {
         const r = reqRes.request;
@@ -101,7 +104,7 @@ export const OnboardingWizardPage: React.FC<{ session: ClientSession }> = ({ ses
         setOutletCount(Math.max(1, r.outletCountRequested || 1));
         setHardwareNotes(r.requirementsNotes || hardwareNotes);
         if (r.requestedModules?.length) {
-          setEnabledModules(Array.from(new Set(["POS_CORE", ...r.requestedModules])));
+          setEnabledModules(Array.from(new Set(["pos_core", ...r.requestedModules])));
         }
         if (r.terminalCounts) {
           setTerminalCounts({
@@ -131,7 +134,7 @@ export const OnboardingWizardPage: React.FC<{ session: ClientSession }> = ({ ses
       setPosProfile(preset.legacyPosProfile);
     }
     if (preset.recommendedModules?.length) {
-      setEnabledModules(Array.from(new Set(["POS_CORE", ...preset.recommendedModules])));
+      setEnabledModules(Array.from(new Set(["pos_core", ...preset.recommendedModules])));
     }
   };
 
@@ -166,7 +169,7 @@ export const OnboardingWizardPage: React.FC<{ session: ClientSession }> = ({ ses
     try {
       const saved = await saveLicenseDraft(session.accessToken, {
         posProfile,
-        enabledModules: Array.from(new Set(["POS_CORE", ...enabledModules])),
+        enabledModules: Array.from(new Set(["pos_core", ...enabledModules.map((m) => m.toLowerCase())])),
         terminalCounts,
         requirementsNotes: hardwareNotes,
         primaryOutletName: outletName.trim() || `${session.restaurantBrandName} Main`,

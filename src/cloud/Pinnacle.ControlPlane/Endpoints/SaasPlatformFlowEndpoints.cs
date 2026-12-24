@@ -159,24 +159,8 @@ public static class SaasPlatformFlowEndpoints
                 p.DisplayName,
                 p.Description,
                 p.RecommendedModules,
-                monthlyPriceInr = p.Id switch
-                {
-                    "QUICK_SERVICE_COUNTER" => 1999,
-                    "CAFE_BAKERY_SCALE" => 2499,
-                    "FULL_DINE_IN_TABLE" => 3499,
-                    "CLOUD_KITCHEN_AGGREGATOR" => 3999,
-                    "ENTERPRISE_FRANCHISE" => 7999,
-                    _ => 2999
-                },
-                monthlyPriceUsd = p.Id switch
-                {
-                    "QUICK_SERVICE_COUNTER" => 29,
-                    "CAFE_BAKERY_SCALE" => 39,
-                    "FULL_DINE_IN_TABLE" => 59,
-                    "CLOUD_KITCHEN_AGGREGATOR" => 69,
-                    "ENTERPRISE_FRANCHISE" => 149,
-                    _ => 49
-                }
+                monthlyPriceInr = GetMonthlyPriceMajor(p.Id, "INR"),
+                monthlyPriceUsd = GetMonthlyPriceMajor(p.Id, "USD")
             });
 
             return Results.Ok(new
@@ -598,8 +582,11 @@ public static class SaasPlatformFlowEndpoints
             string termsText;
             string packId = "IN-GST-DPDP";
 
+            int outletCount = 1;
             await using (var q = new NpgsqlCommand(
-                @"SELECT r.status, r.pos_profile, r.outlet_id, r.requested_modules, r.terminal_counts_json::text, t.jurisdiction_pack_id
+                @"SELECT r.status, r.pos_profile, r.outlet_id, r.requested_modules, r.terminal_counts_json::text,
+                         t.jurisdiction_pack_id,
+                         GREATEST(1, (SELECT COUNT(*)::int FROM public.outlets o2 WHERE o2.tenant_id = r.tenant_id))
                   FROM public.license_requests r
                   JOIN public.tenants t ON t.tenant_id = r.tenant_id
                   WHERE r.request_id = @rid AND r.tenant_id = @tid;",
@@ -615,6 +602,7 @@ public static class SaasPlatformFlowEndpoints
                 mods = r.GetFieldValue<string[]>(3);
                 termsText = r.GetString(4);
                 packId = r.GetString(5);
+                outletCount = Math.Max(1, r.GetInt32(6));
             }
 
             if (!LicenseRequestStates.CanTransition(curStatus, LicenseRequestStates.PendingApproval))
@@ -622,44 +610,93 @@ public static class SaasPlatformFlowEndpoints
                 return Results.Conflict(new { error = "INVALID_STATE_TRANSITION", currentStatus = curStatus });
             }
 
+            var billingCycleNorm = string.IsNullOrWhiteSpace(req.BillingCycle)
+                ? (plan == "FREE_TRIAL" ? "TRIAL" : "MONTHLY")
+                : req.BillingCycle.Trim().ToUpperInvariant();
             var gateway = plan == "FREE_TRIAL" ? "TRIAL_ZERO" : req.PaymentGateway!.Trim().ToUpperInvariant();
+
+            // Check whether a cryptographically verified PAID webhook order already settled this request.
+            string? verifiedOrderRef = null;
+            long? verifiedOrderAmountMinor = null;
+            if (plan == "PAID_PREMIUM")
+            {
+                await using var ordChk = new NpgsqlCommand(
+                    @"SELECT gateway_order_ref, amount_minor
+                      FROM public.payment_orders
+                      WHERE request_id = @rid AND tenant_id = @tid AND status = 'PAID' AND webhook_verified_at_utc IS NOT NULL
+                      ORDER BY webhook_verified_at_utc DESC
+                      LIMIT 1;",
+                    session.Connection, session.Transaction);
+                ordChk.Parameters.AddWithValue("rid", req.RequestId);
+                ordChk.Parameters.AddWithValue("tid", tenantId);
+                await using var ordr = await ordChk.ExecuteReaderAsync(ct);
+                if (await ordr.ReadAsync(ct))
+                {
+                    verifiedOrderRef = ordr.GetString(0);
+                    verifiedOrderAmountMinor = ordr.GetInt64(1);
+                }
+            }
+
+            var hasVerifiedGatewayPayment = plan == "PAID_PREMIUM" && verifiedOrderRef is not null;
+            var currency = ResolveCurrencyForJurisdiction(packId);
+            var serverComputedAmountMinor = plan == "FREE_TRIAL"
+                ? 0L
+                : ComputeAuthoritativePlanAmountMinor(posProfile, billingCycleNorm, currency, outletCount);
+
             var payRef = plan == "FREE_TRIAL"
                 ? $"TRIAL-{DateTime.UtcNow:yyyyMMddHHmmss}"
-                : (string.IsNullOrWhiteSpace(req.PaymentReference) ? $"{gateway}-TXN-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}" : req.PaymentReference.Trim());
-            var payStatus = plan == "FREE_TRIAL" ? "TRIAL_ACTIVE" : "PAID";
-            var amountMinor = plan == "FREE_TRIAL" ? 0L : Math.Max(199900L, req.PaymentAmountMinor ?? 349900L);
+                : verifiedOrderRef;
+            var payStatus = plan == "FREE_TRIAL"
+                ? "TRIAL_ACTIVE"
+                : (hasVerifiedGatewayPayment ? "PAID" : "UNPAID");
+            var amountMinor = plan == "FREE_TRIAL"
+                ? 0L
+                : (verifiedOrderAmountMinor ?? serverComputedAmountMinor);
 
-            var shouldAutoApprove = approvalMode == "AUTO" && ((plan == "PAID_PREMIUM" && autoPaid) || (plan == "FREE_TRIAL" && autoTrial));
+            // Commercial subscriptions MUST NEVER auto-approve without verified payment gateway settlement.
+            var shouldAutoApprove = approvalMode == "AUTO" && ((plan == "FREE_TRIAL" && autoTrial) || (hasVerifiedGatewayPayment && autoPaid));
             var targetStatus = shouldAutoApprove ? LicenseRequestStates.ApprovedAwaitingActivation : LicenseRequestStates.PendingApproval;
             var licenseKey = shouldAutoApprove ? GenerateLicenseKey() : null;
+            var validDays = plan == "FREE_TRIAL" ? trialDays : (billingCycleNorm == "ANNUAL" ? 365 : 30);
+            DateTimeOffset? deterministicExpiry = shouldAutoApprove ? DateTimeOffset.UtcNow.AddDays(validDays) : null;
 
             await using (var upd = new NpgsqlCommand(
                 @"UPDATE public.license_requests
                   SET plan_type = @pt, billing_cycle = @bc, payment_gateway = @gw, payment_reference = @pref,
                       payment_amount_minor = @amt, payment_status = @pstat, status = @st, trial_days = @td,
                       license_key = COALESCE(@lk, license_key),
-                      approved_at_utc = CASE WHEN @st = 'APPROVED_AWAITING_ACTIVATION' THEN NOW() ELSE NULL END,
+                      approved_at_utc = CASE WHEN @st = 'APPROVED_AWAITING_ACTIVATION' THEN COALESCE(approved_at_utc, NOW()) ELSE NULL END,
+                      expires_at_utc = CASE WHEN @st = 'APPROVED_AWAITING_ACTIVATION' THEN COALESCE(expires_at_utc, @exp) ELSE expires_at_utc END,
                       updated_at_utc = NOW()
                   WHERE request_id = @rid;",
                 session.Connection, session.Transaction))
             {
                 upd.Parameters.AddWithValue("pt", plan);
-                upd.Parameters.AddWithValue("bc", string.IsNullOrWhiteSpace(req.BillingCycle) ? (plan == "FREE_TRIAL" ? "TRIAL" : "MONTHLY") : req.BillingCycle.Trim().ToUpperInvariant());
+                upd.Parameters.AddWithValue("bc", billingCycleNorm);
                 upd.Parameters.AddWithValue("gw", gateway);
-                upd.Parameters.AddWithValue("pref", payRef);
+                upd.Parameters.Add(new NpgsqlParameter("pref", NpgsqlTypes.NpgsqlDbType.Text)
+                {
+                    Value = (object?)payRef ?? DBNull.Value
+                });
                 upd.Parameters.AddWithValue("amt", amountMinor);
                 upd.Parameters.AddWithValue("pstat", payStatus);
                 upd.Parameters.AddWithValue("st", targetStatus);
                 upd.Parameters.AddWithValue("td", trialDays);
-                upd.Parameters.AddWithValue("lk", (object?)licenseKey ?? DBNull.Value);
+                upd.Parameters.Add(new NpgsqlParameter("lk", NpgsqlTypes.NpgsqlDbType.Text)
+                {
+                    Value = (object?)licenseKey ?? DBNull.Value
+                });
+                upd.Parameters.Add(new NpgsqlParameter("exp", NpgsqlTypes.NpgsqlDbType.TimestampTz)
+                {
+                    Value = deterministicExpiry.HasValue ? deterministicExpiry.Value.UtcDateTime : DBNull.Value
+                });
                 upd.Parameters.AddWithValue("rid", req.RequestId);
                 await upd.ExecuteNonQueryAsync(ct);
             }
 
-            if (shouldAutoApprove)
+            if (shouldAutoApprove && deterministicExpiry.HasValue)
             {
-                var validDays = plan == "FREE_TRIAL" ? trialDays : 365;
-                await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, posProfile, mods, termsText, validDays, 7, ct);
+                await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, posProfile, mods, termsText, validDays, 7, ct, deterministicExpiry.Value);
             }
 
             await session.CommitAsync(ct);
@@ -671,7 +708,8 @@ public static class SaasPlatformFlowEndpoints
                 licenseKey,
                 paymentReference = payRef,
                 paymentStatus = payStatus,
-                trialDays = plan == "FREE_TRIAL" ? trialDays : (int?)null
+                trialDays = plan == "FREE_TRIAL" ? trialDays : (int?)null,
+                expiresAtUtc = deterministicExpiry
             });
         }).RequireAuthorization("TenantOwner");
 
@@ -1126,13 +1164,17 @@ public static class SaasPlatformFlowEndpoints
             var finalMods = req?.OverrideModules is { Length: > 0 } ? req.OverrideModules : mods;
             var validDays = req?.ValidDays ?? (planType == "FREE_TRIAL" ? trialDays : 365);
             var licenseKey = GenerateLicenseKey();
+            var approvalExpiry = DateTimeOffset.UtcNow.AddDays(validDays);
 
             await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
             await using (var upd = new NpgsqlCommand(
                 @"UPDATE public.license_requests
                   SET status = 'APPROVED_AWAITING_ACTIVATION', pos_profile = @pos, requested_modules = @mods,
                       license_key = COALESCE(license_key, @lk), review_notes = @rn, rejection_reason = NULL,
-                      reviewed_by_admin_id = @adm, approved_at_utc = NOW(), updated_at_utc = NOW()
+                      reviewed_by_admin_id = @adm,
+                      approved_at_utc = COALESCE(approved_at_utc, NOW()),
+                      expires_at_utc = COALESCE(expires_at_utc, @exp),
+                      updated_at_utc = NOW()
                   WHERE request_id = @rid;",
                 session.Connection, session.Transaction))
             {
@@ -1141,14 +1183,24 @@ public static class SaasPlatformFlowEndpoints
                 upd.Parameters.AddWithValue("lk", licenseKey);
                 upd.Parameters.AddWithValue("rn", (object?)req?.ReviewNotes ?? DBNull.Value);
                 upd.Parameters.AddWithValue("adm", (object?)adminId ?? DBNull.Value);
+                upd.Parameters.AddWithValue("exp", approvalExpiry.UtcDateTime);
                 upd.Parameters.AddWithValue("rid", requestId);
                 await upd.ExecuteNonQueryAsync(ct);
             }
 
-            await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, finalPos, finalMods, termsText, validDays, 7, ct);
+            await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, finalPos, finalMods, termsText, validDays, 7, ct, approvalExpiry);
             await session.CommitAsync(ct);
 
-            return Results.Ok(new { requestId, tenantId, status = LicenseRequestStates.ApprovedAwaitingActivation, licenseKey, posProfile = finalPos, enabledModules = finalMods });
+            await PortalAndOpsExtensionEndpoints.RecordAdminAuditAsync(
+                db,
+                PortalAndOpsExtensionEndpoints.ResolveAdminUsername(adminUser),
+                "LICENSE_REQUEST_APPROVED",
+                tenantId,
+                new { requestId, posProfile = finalPos, expiresAtUtc = approvalExpiry },
+                null,
+                ct);
+
+            return Results.Ok(new { requestId, tenantId, status = LicenseRequestStates.ApprovedAwaitingActivation, licenseKey, posProfile = finalPos, enabledModules = finalMods, expiresAtUtc = approvalExpiry });
         }).RequireAuthorization("PlatformAdmin");
 
         app.MapPost("/api/v1/admin/license-requests/{requestId:guid}/reject", async (
@@ -1422,6 +1474,7 @@ public static class SaasPlatformFlowEndpoints
             string[] mods;
             int trialDays;
             bool isActive;
+            DateTime? existingExpiresUtc = null;
 
             await using (var admConn = await db.OpenAdminCatalogConnectionAsync(ct))
             {
@@ -1455,7 +1508,7 @@ public static class SaasPlatformFlowEndpoints
 
                 await using (var reqCmd = new NpgsqlCommand(
                     @"SELECT r.request_id, r.outlet_id, o.display_name, r.status, r.pos_profile, r.requested_modules,
-                             r.terminal_counts_json::text, r.plan_type, r.trial_days
+                             r.terminal_counts_json::text, r.plan_type, r.trial_days, r.expires_at_utc
                       FROM public.license_requests r
                       JOIN public.outlets o ON o.outlet_id = r.outlet_id
                       WHERE r.tenant_id = @tid AND UPPER(r.license_key) = @lk
@@ -1479,76 +1532,85 @@ public static class SaasPlatformFlowEndpoints
                     termsText = rr.GetString(6);
                     planType = rr.GetString(7);
                     trialDays = rr.GetInt32(8);
+                    existingExpiresUtc = rr.IsDBNull(9) ? null : rr.GetDateTime(9);
                 }
             }
 
-            if (tenantStatus == "REVOKED" || reqStatus == LicenseRequestStates.Suspended || reqStatus == LicenseRequestStates.Expired)
-            {
-                return Results.Json(new { error = "LICENSE_SUSPENDED_OR_EXPIRED", status = reqStatus }, statusCode: StatusCodes.Status403Forbidden);
-            }
+                if (existingExpiresUtc.HasValue && existingExpiresUtc.Value <= DateTime.UtcNow)
+                {
+                    return Results.Json(new { error = "LICENSE_SUSPENDED_OR_EXPIRED", status = LicenseRequestStates.Expired }, statusCode: StatusCodes.Status403Forbidden);
+                }
 
-            if (reqStatus != LicenseRequestStates.ApprovedAwaitingActivation && reqStatus != LicenseRequestStates.Active)
-            {
-                return Results.Json(new { error = "LICENSE_NOT_APPROVED_FOR_ACTIVATION", status = reqStatus }, statusCode: StatusCodes.Status403Forbidden);
-            }
+                if (tenantStatus == "REVOKED" || reqStatus == LicenseRequestStates.Suspended || reqStatus == LicenseRequestStates.Expired)
+                {
+                    return Results.Json(new { error = "LICENSE_SUSPENDED_OR_EXPIRED", status = reqStatus }, statusCode: StatusCodes.Status403Forbidden);
+                }
 
-            var validDays = planType == "FREE_TRIAL" ? trialDays : 365;
-            var deviceName = string.IsNullOrWhiteSpace(req.DeviceName) ? Environment.MachineName : req.DeviceName.Trim();
-            var fingerprint = string.IsNullOrWhiteSpace(req.MachineFingerprint) ? $"FP-{Guid.NewGuid():N}"[..16] : req.MachineFingerprint.Trim();
+                if (reqStatus != LicenseRequestStates.ApprovedAwaitingActivation && reqStatus != LicenseRequestStates.Active)
+                {
+                    return Results.Json(new { error = "LICENSE_NOT_APPROVED_FOR_ACTIVATION", status = reqStatus }, statusCode: StatusCodes.Status403Forbidden);
+                }
 
-            await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
+                var validDays = planType == "FREE_TRIAL" ? trialDays : 365;
+                var anchoredExpiry = existingExpiresUtc.HasValue
+                    ? new DateTimeOffset(existingExpiresUtc.Value, TimeSpan.Zero)
+                    : DateTimeOffset.UtcNow.AddDays(validDays);
+                var deviceName = string.IsNullOrWhiteSpace(req.DeviceName) ? Environment.MachineName : req.DeviceName.Trim();
+                var fingerprint = string.IsNullOrWhiteSpace(req.MachineFingerprint) ? $"FP-{Guid.NewGuid():N}"[..16] : req.MachineFingerprint.Trim();
 
-            await using (var actReq = new NpgsqlCommand(
-                @"UPDATE public.license_requests
-                  SET status = 'ACTIVE',
-                      activated_at_utc = COALESCE(activated_at_utc, NOW()),
-                      expires_at_utc = COALESCE(expires_at_utc, NOW() + make_interval(days => @vd)),
-                      bound_device_name = @dn,
-                      bound_device_fingerprint = @fp,
-                      updated_at_utc = NOW()
-                  WHERE request_id = @rid;",
-                session.Connection, session.Transaction))
-            {
-                actReq.Parameters.AddWithValue("vd", validDays);
-                actReq.Parameters.AddWithValue("dn", deviceName);
-                actReq.Parameters.AddWithValue("fp", fingerprint);
-                actReq.Parameters.AddWithValue("rid", requestId);
-                await actReq.ExecuteNonQueryAsync(ct);
-            }
+                await using var session = await db.OpenTenantSessionAsync(tenantId, ct);
 
-            await using (var actT = new NpgsqlCommand(
-                "UPDATE public.tenants SET license_status = 'ACTIVE', revoked_at_utc = NULL, revocation_reason = NULL WHERE tenant_id = @tid;",
-                session.Connection, session.Transaction))
-            {
-                actT.Parameters.AddWithValue("tid", tenantId);
-                await actT.ExecuteNonQueryAsync(ct);
-            }
+                await using (var actReq = new NpgsqlCommand(
+                    @"UPDATE public.license_requests
+                      SET status = 'ACTIVE',
+                          activated_at_utc = COALESCE(activated_at_utc, NOW()),
+                          expires_at_utc = COALESCE(expires_at_utc, @exp),
+                          bound_device_name = @dn,
+                          bound_device_fingerprint = @fp,
+                          updated_at_utc = NOW()
+                      WHERE request_id = @rid;",
+                    session.Connection, session.Transaction))
+                {
+                    actReq.Parameters.AddWithValue("exp", anchoredExpiry.UtcDateTime);
+                    actReq.Parameters.AddWithValue("dn", deviceName);
+                    actReq.Parameters.AddWithValue("fp", fingerprint);
+                    actReq.Parameters.AddWithValue("rid", requestId);
+                    await actReq.ExecuteNonQueryAsync(ct);
+                }
 
-            await using (var actO = new NpgsqlCommand(
-                "UPDATE public.outlets SET status = 'ACTIVE', pos_profile = @pos WHERE outlet_id = @oid;",
-                session.Connection, session.Transaction))
-            {
-                actO.Parameters.AddWithValue("pos", posProfile);
-                actO.Parameters.AddWithValue("oid", outletId);
-                await actO.ExecuteNonQueryAsync(ct);
-            }
+                await using (var actT = new NpgsqlCommand(
+                    "UPDATE public.tenants SET license_status = 'ACTIVE', revoked_at_utc = NULL, revocation_reason = NULL WHERE tenant_id = @tid;",
+                    session.Connection, session.Transaction))
+                {
+                    actT.Parameters.AddWithValue("tid", tenantId);
+                    await actT.ExecuteNonQueryAsync(ct);
+                }
 
-            await using (var upsertLive = new NpgsqlCommand(
-                @"INSERT INTO public.cloud_outlet_live_status
-                  (outlet_id, tenant_id, outlet_name, pos_profile, app_version, license_state, last_heartbeat_utc, last_sync_utc)
-                  VALUES (@oid, @tid, @oname, @pos, '2026.2-master', 'ACTIVE', NOW(), NOW())
-                  ON CONFLICT (outlet_id) DO UPDATE SET
-                    pos_profile = EXCLUDED.pos_profile, license_state = 'ACTIVE', last_heartbeat_utc = NOW(), last_sync_utc = NOW();",
-                session.Connection, session.Transaction))
-            {
-                upsertLive.Parameters.AddWithValue("oid", outletId);
-                upsertLive.Parameters.AddWithValue("tid", tenantId);
-                upsertLive.Parameters.AddWithValue("oname", outletName);
-                upsertLive.Parameters.AddWithValue("pos", posProfile);
-                await upsertLive.ExecuteNonQueryAsync(ct);
-            }
+                await using (var actO = new NpgsqlCommand(
+                    "UPDATE public.outlets SET status = 'ACTIVE', pos_profile = @pos WHERE outlet_id = @oid;",
+                    session.Connection, session.Transaction))
+                {
+                    actO.Parameters.AddWithValue("pos", posProfile);
+                    actO.Parameters.AddWithValue("oid", outletId);
+                    await actO.ExecuteNonQueryAsync(ct);
+                }
 
-            var (bundleJson, bundleSig) = await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, posProfile, mods, termsText, validDays, 7, ct);
+                await using (var upsertLive = new NpgsqlCommand(
+                    @"INSERT INTO public.cloud_outlet_live_status
+                      (outlet_id, tenant_id, outlet_name, pos_profile, app_version, license_state, last_heartbeat_utc, last_sync_utc)
+                      VALUES (@oid, @tid, @oname, @pos, '2026.2-master', 'ACTIVE', NOW(), NOW())
+                      ON CONFLICT (outlet_id) DO UPDATE SET
+                        pos_profile = EXCLUDED.pos_profile, license_state = 'ACTIVE', last_heartbeat_utc = NOW(), last_sync_utc = NOW();",
+                    session.Connection, session.Transaction))
+                {
+                    upsertLive.Parameters.AddWithValue("oid", outletId);
+                    upsertLive.Parameters.AddWithValue("tid", tenantId);
+                    upsertLive.Parameters.AddWithValue("oname", outletName);
+                    upsertLive.Parameters.AddWithValue("pos", posProfile);
+                    await upsertLive.ExecuteNonQueryAsync(ct);
+                }
+
+                var (bundleJson, bundleSig) = await IssueBundleWithinSessionAsync(session, keys, tenantId, outletId, packId, posProfile, mods, termsText, validDays, 7, ct, anchoredExpiry);
             var storeProfile = await StoreProfileConfigEndpoints.ReadOrInitInSessionAsync(session.Connection, session.Transaction, tenantId, outletId, ct);
             await session.CommitAsync(ct);
 
@@ -1693,7 +1755,8 @@ public static class SaasPlatformFlowEndpoints
         string terminalCountsJson,
         int validDays,
         int graceDays,
-        CancellationToken ct)
+        CancellationToken ct,
+        DateTimeOffset? exactValidUntilUtc = null)
     {
         var limits = new Dictionary<StaffRole, int>();
         try
@@ -1720,6 +1783,7 @@ public static class SaasPlatformFlowEndpoints
         }
 
         var now = DateTimeOffset.UtcNow;
+        var effectiveValidUntil = exactValidUntilUtc ?? now.AddDays(validDays);
         var bundleId = Guid.NewGuid();
         var payload = new EntitlementPayload(
             bundleId,
@@ -1729,8 +1793,8 @@ public static class SaasPlatformFlowEndpoints
             enabledModules,
             limits,
             now,
-            now.AddDays(validDays),
-            now.AddDays(validDays + graceDays),
+            effectiveValidUntil,
+            effectiveValidUntil.AddDays(graceDays),
             "ed25519-control-k1",
             posProfile,
             7);
@@ -1750,7 +1814,7 @@ public static class SaasPlatformFlowEndpoints
         cmd.Parameters.AddWithValue("json", json);
         cmd.Parameters.AddWithValue("sig", sig);
         cmd.Parameters.AddWithValue("issued", now.UtcDateTime);
-        cmd.Parameters.AddWithValue("valid", now.AddDays(validDays).UtcDateTime);
+        cmd.Parameters.AddWithValue("valid", effectiveValidUntil.UtcDateTime);
         cmd.Parameters.AddWithValue("pos", posProfile);
         await cmd.ExecuteNonQueryAsync(ct);
 
@@ -1781,7 +1845,49 @@ public static class SaasPlatformFlowEndpoints
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    private static string GenerateLicenseKey()
+    internal static string ResolveCurrencyForJurisdiction(string? packId) =>
+        (packId ?? string.Empty).Trim().ToUpperInvariant() switch
+        {
+            "IN-GST-DPDP" => "INR",
+            _ => "USD"
+        };
+
+    internal static long GetMonthlyPriceMajor(string? posProfile, string currency) =>
+        currency.ToUpperInvariant() == "INR"
+            ? posProfile switch
+            {
+                "QUICK_SERVICE_COUNTER" => 1999,
+                "CAFE_BAKERY_SCALE" => 2499,
+                "FULL_DINE_IN_TABLE" => 3499,
+                "CLOUD_KITCHEN_AGGREGATOR" => 3999,
+                "ENTERPRISE_FRANCHISE" => 7999,
+                _ => 2999
+            }
+            : posProfile switch
+            {
+                "QUICK_SERVICE_COUNTER" => 29,
+                "CAFE_BAKERY_SCALE" => 39,
+                "FULL_DINE_IN_TABLE" => 59,
+                "CLOUD_KITCHEN_AGGREGATOR" => 69,
+                "ENTERPRISE_FRANCHISE" => 149,
+                _ => 49
+            };
+
+    internal static long ComputeAuthoritativePlanAmountMinor(
+        string? posProfile,
+        string? billingCycle,
+        string currency,
+        int outletCount)
+    {
+        var monthlyMajor = GetMonthlyPriceMajor(posProfile, currency);
+        var outlets = Math.Max(1, outletCount);
+        var isAnnual = string.Equals(billingCycle?.Trim(), "ANNUAL", StringComparison.OrdinalIgnoreCase);
+        return isAnnual
+            ? monthlyMajor * 12L * 80L * outlets
+            : monthlyMajor * 100L * outlets;
+    }
+
+    internal static string GenerateLicenseKey()
     {
         var hex = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToUpperInvariant();
         return $"PINNACLE-{hex[..4]}-{hex[4..8]}-{hex[8..12]}-{hex[12..16]}";

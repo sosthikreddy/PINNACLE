@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 
 <html lang="en"><head>
 <meta charset="utf-8"/>
@@ -235,27 +235,27 @@
 <section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 <!-- Filter Tabs -->
 <div aria-label="License Status Filters" class="flex flex-wrap items-center gap-1.5" role="tablist">
-<button class="filter-tab active inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-semibold bg-primary-container text-on-primary transition-colors" data-filter="pending" type="button">
+<button aria-selected="true" class="filter-tab active inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-semibold bg-primary-container text-on-primary transition-colors" data-filter="pending" role="tab" type="button">
 <span>Pending Approval</span>
 <span class="font-label px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-fixed text-[11px]">4</span>
 </button>
-<button class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="awaiting" type="button">
+<button aria-selected="false" class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" role="tab" data-filter="awaiting" type="button">
 <span>Awaiting Activation</span>
 <span class="font-label px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-[11px]">7</span>
 </button>
-<button class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="active" type="button">
+<button aria-selected="false" class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" role="tab" data-filter="active" type="button">
 <span>Active</span>
 <span class="font-label px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-[11px]">1,284</span>
 </button>
-<button class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="suspended" type="button">
+<button aria-selected="false" class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" role="tab" data-filter="suspended" type="button">
 <span>Suspended</span>
 <span class="font-label px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-[11px]">19</span>
 </button>
-<button class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="rejected" type="button">
+<button aria-selected="false" class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" role="tab" data-filter="rejected" type="button">
 <span>Rejected</span>
 <span class="font-label px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-[11px]">12</span>
 </button>
-<button class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="all" type="button">
+<button aria-selected="false" class="filter-tab inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" role="tab" data-filter="all" type="button">
 <span>All</span>
 <span class="font-label px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-[11px]">1,326</span>
 </button>
@@ -263,7 +263,7 @@
 <!-- Search Input -->
 <div class="relative w-full lg:w-96">
 <span class="material-symbols-outlined text-on-surface-variant text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
-<input class="w-full pl-9 pr-3 py-1.5 text-xs bg-surface-container-low border border-outline-variant rounded text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="license-search" placeholder="Search by brand, outlet, owner email, or Ed25519 license key..." type="text"/>
+<input aria-label="Search by brand, outlet, owner email, or Ed25519 license key..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-surface-container-low border border-outline-variant rounded text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="license-search" placeholder="Search by brand, outlet, owner email, or Ed25519 license key..." type="text"/>
 </div>
 </section>
 <!-- 3. High-Density License Request Queue -->
@@ -362,7 +362,7 @@
 </div>
 <button class="text-xs text-on-surface-variant hover:text-on-surface" onclick="toggleRejectDrawer('reject-drawer-1')" type="button">Close</button>
 </div>
-<textarea class="w-full text-xs p-2 rounded border border-error/40 bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-error" placeholder="Specify compliance, KYC, or billing discrepancy reason for org_9f82a1c4..." rows="2"></textarea>
+<textarea aria-label="Specify compliance, KYC, or billing discrepancy reason for org_9f82a1c4..." class="w-full text-xs p-2 rounded border border-error/40 bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-error" placeholder="Specify compliance, KYC, or billing discrepancy reason for org_9f82a1c4..." rows="2"></textarea>
 <div class="flex justify-end gap-2">
 <button class="px-3 py-1 rounded border border-outline-variant bg-surface-container-lowest text-xs font-medium text-on-surface" onclick="toggleRejectDrawer('reject-drawer-1')" type="button">Cancel</button>
 <button class="px-3 py-1 rounded bg-error text-on-error text-xs font-semibold hover:bg-error/90 transition-colors" type="button">Confirm Rejection</button>

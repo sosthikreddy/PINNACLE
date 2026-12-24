@@ -208,6 +208,7 @@ const adminServer = http.createServer((req, res) => {
     pathname === "/health" ||
     pathname.startsWith("/api/v1/admin") ||
     pathname.startsWith("/api/v1/catalog") ||
+    pathname.startsWith("/api/v1/public") ||
     pathname.startsWith("/api/v1/onboarding")
   ) {
     proxyRequest(

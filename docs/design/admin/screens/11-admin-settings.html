@@ -191,7 +191,7 @@
 <span class="material-symbols-outlined text-secondary-container text-lg" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
 <span class="font-medium" id="policy-toast-msg">Security policy updated and propagated to edge ingress nodes.</span>
 </div>
-<button class="text-on-primary-container hover:text-on-primary transition-colors" onclick="hideToast()" type="button">
+<button aria-label="Remove or close" class="text-on-primary-container hover:text-on-primary transition-colors" onclick="hideToast()" type="button">
 <span class="material-symbols-outlined text-lg" data-icon="close">close</span>
 </button>
 </div>
@@ -261,7 +261,7 @@
 </div>
 <!-- Add CIDR Input + Action -->
 <div class="flex flex-col sm:flex-row gap-2.5">
-<input class="flex-1 rounded-lg border-outline-variant bg-surface text-on-surface font-label text-xs px-3 py-2 focus:border-primary-container focus:ring-primary-container" id="new-cidr-input" placeholder="e.g. 203.0.113.0/24" type="text"/>
+<input aria-label="e.g. 203.0.113.0/24" class="flex-1 rounded-lg border-outline-variant bg-surface text-on-surface font-label text-xs px-3 py-2 focus:border-primary-container focus:ring-primary-container" id="new-cidr-input" placeholder="e.g. 203.0.113.0/24" type="text"/>
 <button class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors active:scale-95" onclick="addCidr()" type="button">
 <span class="material-symbols-outlined text-base" data-icon="add">add</span>
 <span>Add CIDR</span>

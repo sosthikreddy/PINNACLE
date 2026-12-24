@@ -391,7 +391,7 @@ export const RestaurantProfilePage: React.FC<{
   const [brandName, setBrandName] = useState(session.restaurantBrandName);
   const [legalName, setLegalName] = useState(session.restaurantBrandName);
   const [stateOrRegion, setStateOrRegion] = useState("");
-  const [posProfile, setPosProfile] = useState("FullService");
+  const [posProfile, setPosProfile] = useState("FULL_DINE_IN_TABLE");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -473,12 +473,12 @@ export const RestaurantProfilePage: React.FC<{
             <input id="prof-region" className="pnc-input" value={stateOrRegion} onChange={(e) => setStateOrRegion(e.target.value)} placeholder="Karnataka" />
           </div>
           <div className="pnc-field">
-            <span className="pnc-label">Tax Jurisdiction Pack (Locked per tenant)</span>
-            <input className="pnc-input pnc-mono" value={session.jurisdictionPackId} readOnly />
+            <label className="pnc-label" htmlFor="prof-pack">Tax Jurisdiction Pack (Locked per tenant)</label>
+            <input id="prof-pack" className="pnc-input pnc-mono" value={session.jurisdictionPackId} readOnly />
           </div>
           <div className="pnc-field">
-            <span className="pnc-label">POS Engine Edition</span>
-            <input className="pnc-input pnc-mono" value={posProfile} readOnly />
+            <label className="pnc-label" htmlFor="prof-edition">POS Engine Edition</label>
+            <input id="prof-edition" className="pnc-input pnc-mono" value={posProfile} readOnly />
           </div>
         </div>
 

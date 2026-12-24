@@ -93,7 +93,7 @@ export const SubscriptionPage: React.FC<{ session: ClientSession }> = ({ session
     try {
       await saveLicenseDraft(session.accessToken, {
         posProfile: selectedProfile || req.posProfile,
-        enabledModules: Array.from(new Set(["POS_CORE", ...selectedModules])),
+        enabledModules: Array.from(new Set(["pos_core", ...selectedModules.map((m) => m.toLowerCase())])),
         terminalCounts: {
           owner: req.terminalCounts.owner ?? 1,
           manager: req.terminalCounts.manager ?? 1,

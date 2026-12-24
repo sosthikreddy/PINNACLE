@@ -14,192 +14,177 @@
  */
 
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { TenantFeatureEditor, TenantPresetEditor } from "./TenantEditors";
-import { FleetUsagePanel, TenantActivity, buildUsageIndex } from "./TenantUsage";
-import { errorMessage, type AdminFetch, type Notify } from "./api";
-import { EmptyState, PageHeader, SearchField, StatusBadge, formatDate, humanize } from "./ui";
-import type { BusinessProfilePresetDefinition, TenantMetadata, TenantUsageReport } from "./types";
+import { ArrowRight } from "lucide-react";
+import type { AdminFetch, Notify } from "./api";
+import { AdminLink } from "./router";
+import { FleetUsagePanel, type UsageIndex } from "./TenantUsage";
+import type { BusinessProfilePresetDefinition, TenantMetadata } from "./types";
+import { Badge, EmptyState, PageHeader, SearchField, StatusBadge, formatDate } from "./ui";
 
 interface Props {
   adminFetch: AdminFetch;
   tenants: TenantMetadata[];
-  usage: TenantUsageReport | null;
+  usage: UsageIndex | null;
   businessProfiles: BusinessProfilePresetDefinition[];
   notify: Notify;
   onRefresh: () => Promise<void>;
 }
 
-type Panel = "preset" | "features";
+export function TenantsView({ tenants, usage }: Props) {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [packFilter, setPackFilter] = useState("ALL");
 
-export function TenantsView({ adminFetch, tenants, usage, businessProfiles, notify, onRefresh }: Props) {
-  const usageIndex = useMemo(() => buildUsageIndex(usage), [usage]);
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<{ id: string; panel: Panel } | null>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const packs = useMemo(
+    () => Array.from(new Set(tenants.map((t) => t.jurisdictionPackId))).sort(),
+    [tenants]
+  );
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return tenants;
-    return tenants.filter((t) =>
-      [t.brandName, t.legalName, t.tenantId, t.ownerUsername ?? "", t.stateOrRegion].some((v) => v.toLowerCase().includes(q))
-    );
-  }, [tenants, query]);
+  const filtered = useMemo(() => {
+    return tenants.filter((t) => {
+      if (statusFilter !== "ALL" && t.licenseStatus !== statusFilter) return false;
+      if (packFilter !== "ALL" && t.jurisdictionPackId !== packFilter) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        t.brandName.toLowerCase().includes(q) ||
+        (t.legalName || "").toLowerCase().includes(q) ||
+        t.tenantId.toLowerCase().includes(q)
+      );
+    });
+  }, [tenants, statusFilter, packFilter, search]);
 
-  async function toggleRevoke(t: TenantMetadata) {
-    const isRevoked = t.licenseStatus === "REVOKED";
-    setBusyId(t.tenantId);
-    try {
-      const resp = await adminFetch(`/api/v1/admin/tenants/${t.tenantId}/${isRevoked ? "restore" : "revoke"}`, {
-        method: "POST",
-        body: isRevoked ? undefined : { reason: "Revoked via Platform Operations Portal" }
-      });
-      if (!resp.ok) throw new Error("Tenant update failed.");
-      notify("ok", `${t.brandName} ${isRevoked ? "restored" : "revoked"}.`);
-      setConfirmRevoke(null);
-      await onRefresh();
-    } catch (ex) {
-      notify("danger", errorMessage(ex));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const togglePanel = (id: string, panel: Panel) =>
-    setOpen((cur) => (cur?.id === id && cur.panel === panel ? null : { id, panel }));
+  const activeCount = tenants.filter((t) => t.licenseStatus === "ACTIVE").length;
+  const revokedCount = tenants.filter(
+    (t) => t.licenseStatus === "REVOKED" || t.licenseStatus === "SUSPENDED"
+  ).length;
 
   return (
-    <div className="view">
+    <div className="page">
       <PageHeader
-        eyebrow="Isolation & kill-switch registry"
-        title="Tenants"
-        description={`${tenants.length} provisioned restaurant ${tenants.length === 1 ? "tenant" : "tenants"}. Config and feature changes re-sign the license bundle.`}
+        eyebrow="Control Plane / Tenants"
+        title="Tenants &amp; Isolation Registry"
+        description="Search provisioned hospitality organizations, verify RLS boundaries, and inspect store presets or entitlements."
+        actions={<Badge tone="info">Zero Restaurant Bills / Menus / Guest PII Exposed</Badge>}
       />
 
-      {tenants.length > 0 && <FleetUsagePanel usage={usageIndex} tenants={tenants} />}
-
-      <div className="toolbar">
-        <SearchField value={query} onChange={setQuery} label="Search tenants" placeholder="Search brand, legal name, ID…" />
+      <div className="ops-kpi-grid">
+        <div className="ops-kpi-card">
+          <div className="ops-kpi-head"><span>Total Tenants</span></div>
+          <div className="ops-kpi-num">{tenants.length}</div>
+          <div className="hint">{packs.length} statutory tax packs</div>
+        </div>
+        <div className="ops-kpi-card">
+          <div className="ops-kpi-head"><span>Active Licenses</span></div>
+          <div className="ops-kpi-num">{activeCount}</div>
+          <div className="hint">Verified operational groups</div>
+        </div>
+        <div className="ops-kpi-card">
+          <div className="ops-kpi-head"><span>Pending / Trial</span></div>
+          <div className="ops-kpi-num">
+            {tenants.length - activeCount - revokedCount}
+          </div>
+          <div className="hint">Onboarding or trial setup</div>
+        </div>
+        <div className="ops-kpi-card">
+          <div className="ops-kpi-head"><span>Revoked / Suspended</span></div>
+          <div className="ops-kpi-num">{revokedCount}</div>
+          <div className="hint">Isolated by kill-switch</div>
+        </div>
       </div>
 
-      {visible.length === 0 ? (
-        <EmptyState title={query ? "No matching tenants" : "No tenants yet"}>
-          {query ? "Try a different brand or tenant ID." : "Tenants appear here once a license request is approved."}
+      <div className="toolbar" style={{ marginBottom: 14 }}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {["ALL", "ACTIVE", "TRIAL_ACTIVE", "REVOKED", "SUSPENDED"].map((st) => (
+            <button
+              key={st}
+              type="button"
+              className={`btn btn-sm ${statusFilter === st ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => setStatusFilter(st)}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+        <SearchField
+          label="Search Tenants"
+          value={search}
+          onChange={setSearch}
+          placeholder="Search brand, legal name, tenant ID..."
+        />
+      </div>
+
+      {packs.length > 0 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16 }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${packFilter === "ALL" ? "btn-primary" : "btn-secondary"}`}
+            onClick={() => setPackFilter("ALL")}
+          >
+            All Packs
+          </button>
+          {packs.map((pack) => (
+            <button
+              key={pack}
+              type="button"
+              className={`btn btn-sm mono ${packFilter === pack ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => setPackFilter(pack)}
+            >
+              {pack}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <EmptyState title="No tenants match your search criteria">
+          Clear status or jurisdiction filters to inspect all provisioned organizations.
         </EmptyState>
       ) : (
-        <ul className="tenant-list">
-          {visible.map((t) => {
-            const revoked = t.licenseStatus === "REVOKED";
-            const panel = open?.id === t.tenantId ? open.panel : null;
-            return (
-              <li key={t.tenantId} className={`tenant ${revoked ? "is-revoked" : ""}`}>
-                <div className="tenant-row">
-                  <div className="tenant-id">
-                    <h2 className="tenant-name">{t.brandName}</h2>
-                    <p className="tenant-sub">
-                      {t.legalName} · <code>{t.tenantId}</code>
-                    </p>
-                  </div>
-                  <StatusBadge status={t.licenseStatus || "ACTIVE"} />
-                </div>
-
-                <dl className="tenant-facts">
-                  <div>
-                    <dt>Vertical</dt>
-                    <dd>
-                      {humanize(t.businessProfile || "FULL_DINING")} <span className="ver">v{t.configVersion || 1}</span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Region</dt>
-                    <dd>
-                      {t.stateOrRegion ? `${t.stateOrRegion}, ` : ""}
-                      {t.countryCode} · {t.jurisdictionPackId}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Outlets</dt>
-                    <dd>{t.outletCount}</dd>
-                  </div>
-                  <div>
-                    <dt>Valid until</dt>
-                    <dd>{formatDate(t.validUntilUtc)}</dd>
-                  </div>
-                </dl>
-
-                <TenantActivity usage={usageIndex} tenant={t} />
-
-                {revoked && t.revocationReason && <p className="req-note req-note-danger">{t.revocationReason}</p>}
-
-                <div className="tenant-actions">
-                  <button
-                    type="button"
-                    className={`btn btn-ghost btn-sm ${panel === "preset" ? "is-open" : ""}`}
-                    aria-expanded={panel === "preset"}
-                    onClick={() => togglePanel(t.tenantId, "preset")}
-                  >
-                    Vertical config
-                    <ChevronDown size={14} aria-hidden="true" className="chev" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-ghost btn-sm ${panel === "features" ? "is-open" : ""}`}
-                    aria-expanded={panel === "features"}
-                    onClick={() => togglePanel(t.tenantId, "features")}
-                  >
-                    Features · {(t.enabledModules ?? []).length}
-                    <ChevronDown size={14} aria-hidden="true" className="chev" />
-                  </button>
-                  <span className="spacer" />
-                  {revoked ? (
-                    <button type="button" className="btn btn-primary btn-sm" disabled={busyId === t.tenantId} onClick={() => void toggleRevoke(t)}>
-                      Restore tenant
-                    </button>
-                  ) : confirmRevoke === t.tenantId ? (
-                    <span className="btn-group">
-                      <button type="button" className="btn btn-quiet btn-sm" onClick={() => setConfirmRevoke(null)}>
-                        Cancel
-                      </button>
-                      <button type="button" className="btn btn-danger btn-sm" disabled={busyId === t.tenantId} onClick={() => void toggleRevoke(t)}>
-                        Confirm revoke
-                      </button>
-                    </span>
-                  ) : (
-                    <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => setConfirmRevoke(t.tenantId)}>
-                      Revoke
-                    </button>
-                  )}
-                </div>
-
-                {panel === "preset" && (
-                  <TenantPresetEditor
-                    tenant={t}
-                    adminFetch={adminFetch}
-                    businessProfiles={businessProfiles}
-                    notify={notify}
-                    onDone={async () => {
-                      setOpen(null);
-                      await onRefresh();
-                    }}
-                  />
-                )}
-                {panel === "features" && (
-                  <TenantFeatureEditor
-                    tenant={t}
-                    adminFetch={adminFetch}
-                    notify={notify}
-                    onDone={async () => {
-                      setOpen(null);
-                      await onRefresh();
-                    }}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="ops-card">
+          <div className="ops-table-wrap">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Brand &amp; Legal Name</th>
+                  <th>Tenant ID</th>
+                  <th>POS Edition</th>
+                  <th>Jurisdiction Pack</th>
+                  <th>Outlets</th>
+                  <th>License Status</th>
+                  <th>Created UTC</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((t) => (
+                  <tr key={t.tenantId}>
+                    <td>
+                      <strong>{t.brandName}</strong>
+                      <div className="hint">{t.legalName || "—"}</div>
+                    </td>
+                    <td className="mono" style={{ fontSize: 12 }}>{t.tenantId.slice(0, 12)}…</td>
+                    <td className="mono">{t.posProfile || "FullService"}</td>
+                    <td className="mono">{t.jurisdictionPackId}</td>
+                    <td className="mono">{t.outletCount}</td>
+                    <td><StatusBadge status={t.licenseStatus || "ACTIVE"} /></td>
+                    <td style={{ fontSize: 12 }}>{formatDate(t.createdAtUtc)}</td>
+                    <td>
+                      <AdminLink to={`/tenants/${t.tenantId}`} className="btn btn-secondary btn-sm">
+                        Inspect <ArrowRight size={13} />
+                      </AdminLink>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
+
+      <div style={{ marginTop: 18 }}>
+        <FleetUsagePanel usage={usage} tenants={tenants} />
+      </div>
     </div>
   );
 }

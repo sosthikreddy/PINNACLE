@@ -194,7 +194,7 @@
 <span class="material-symbols-outlined text-secondary-container text-lg" data-icon="check_circle">check_circle</span>
 <span>Policy configuration committed to control plane. Audit record <span class="font-label text-xs text-secondary-container">evt_9482a1</span> logged.</span>
 </div>
-<button class="text-on-primary-container hover:text-on-primary" onclick="document.getElementById('save-toast').classList.add('hidden')" type="button">
+<button aria-label="Remove or close" class="text-on-primary-container hover:text-on-primary" onclick="document.getElementById('save-toast').classList.add('hidden')" type="button">
 <span class="material-symbols-outlined text-lg" data-icon="close">close</span>
 </button>
 </div>
@@ -214,14 +214,14 @@
 <label class="block text-xs font-headline font-semibold text-on-surface mb-2.5">Approval Mode</label>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="approval-mode-group">
 <label class="cursor-pointer flex items-start gap-3 p-3.5 rounded-lg border-2 border-primary-container bg-surface-container-low transition-colors">
-<input checked="" class="mt-0.5 text-primary-container focus:ring-primary-container" name="approval_mode" type="radio" value="MANUAL"/>
+<input aria-label="approval mode" checked="" class="mt-0.5 text-primary-container focus:ring-primary-container" name="approval_mode" type="radio" value="MANUAL"/>
 <div>
 <div class="text-xs font-headline font-bold text-on-surface">MANUAL — Operator Review Required</div>
 <div class="text-xs text-on-surface-variant mt-0.5">All tenant provisioning requests queue for explicit sign-off.</div>
 </div>
 </label>
 <label class="cursor-pointer flex items-start gap-3 p-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors">
-<input class="mt-0.5 text-primary-container focus:ring-primary-container" name="approval_mode" type="radio" value="AUTO"/>
+<input aria-label="approval mode" class="mt-0.5 text-primary-container focus:ring-primary-container" name="approval_mode" type="radio" value="AUTO"/>
 <div>
 <div class="text-xs font-headline font-bold text-on-surface">AUTO — Automated Policy Engine</div>
 <div class="text-xs text-on-surface-variant mt-0.5">Evaluates risk score &amp; payment verification automatically.</div>
@@ -236,7 +236,7 @@
 <div class="text-sm font-medium text-on-surface">Auto-Approve Verified Paid Requests</div>
 <div class="text-xs text-on-surface-variant">Bypass manual queue when Stripe/Razorpay settlement is confirmed.</div>
 </div>
-<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<button aria-label="action action" aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
 <span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow transition duration-200 ease-in-out"></span>
 </button>
 </div>
@@ -245,7 +245,7 @@
 <div class="text-sm font-medium text-on-surface">Auto-Approve Free Trials</div>
 <div class="text-xs text-on-surface-variant">Provision sandboxed trial tenants immediately upon domain verification.</div>
 </div>
-<button aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-outline-variant transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<button aria-label="action action" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-outline-variant transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
 <span class="translate-x-0 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow transition duration-200 ease-in-out"></span>
 </button>
 </div>
@@ -273,25 +273,25 @@
 <div class="flex flex-wrap gap-2" id="cidr-tags">
 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant font-label text-xs text-on-surface">
                     10.24.0.0/16
-                    <button class="text-on-surface-variant hover:text-error transition-colors" onclick="this.parentElement.remove()" type="button">
+                    <button aria-label="Remove or close" class="text-on-surface-variant hover:text-error transition-colors" onclick="this.parentElement.remove()" type="button">
 <span class="material-symbols-outlined text-sm" data-icon="close">close</span>
 </button>
 </span>
 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant font-label text-xs text-on-surface">
                     192.168.10.42
-                    <button class="text-on-surface-variant hover:text-error transition-colors" onclick="this.parentElement.remove()" type="button">
+                    <button aria-label="Remove or close" class="text-on-surface-variant hover:text-error transition-colors" onclick="this.parentElement.remove()" type="button">
 <span class="material-symbols-outlined text-sm" data-icon="close">close</span>
 </button>
 </span>
 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant font-label text-xs text-on-surface">
                     172.16.4.0/24
-                    <button class="text-on-surface-variant hover:text-error transition-colors" onclick="this.parentElement.remove()" type="button">
+                    <button aria-label="Remove or close" class="text-on-surface-variant hover:text-error transition-colors" onclick="this.parentElement.remove()" type="button">
 <span class="material-symbols-outlined text-sm" data-icon="close">close</span>
 </button>
 </span>
 </div>
 <div class="flex gap-2">
-<input class="flex-1 rounded border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 font-label text-xs text-on-surface focus:border-primary-container focus:ring-primary-container" id="new-cidr-input" placeholder="Add CIDR block (e.g. 10.80.0.0/16)" type="text"/>
+<input aria-label="Add CIDR block (e.g. 10.80.0.0/16)" class="flex-1 rounded border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 font-label text-xs text-on-surface focus:border-primary-container focus:ring-primary-container" id="new-cidr-input" placeholder="Add CIDR block (e.g. 10.80.0.0/16)" type="text"/>
 <button class="px-3 py-1.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-xs font-headline font-semibold text-on-surface border border-outline-variant transition-colors" onclick="addCidrTag()" type="button">
                     Add CIDR
                   </button>
@@ -443,7 +443,7 @@
       const container = document.getElementById('cidr-tags');
       const tag = document.createElement('span');
       tag.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant font-label text-xs text-on-surface';
-      tag.innerHTML = `${val}<button type="button" onclick="this.parentElement.remove()" class="text-on-surface-variant hover:text-error transition-colors"><span class="material-symbols-outlined text-sm" data-icon="close">close</span></button>`;
+      tag.innerHTML = `${val}<button aria-label="Remove or close" type="button" onclick="this.parentElement.remove()" class="text-on-surface-variant hover:text-error transition-colors"><span class="material-symbols-outlined text-sm" data-icon="close">close</span></button>`;
       container.appendChild(tag);
       input.value = '';
     }
