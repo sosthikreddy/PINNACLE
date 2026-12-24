@@ -1,30 +1,51 @@
 {
-  "brandName": "PINNACLE",
-  "version": "2.0.0",
-  "legalEntity": "PINNACLE Software Technologies Pvt. Ltd.",
-  "logoConcept": "Geometric chamfered P monogram pillar with vibrant emerald loop and amber hospitality spark",
+  "brand": "PINNACLE",
+  "legalName": "PINNACLE Software Technologies Pvt. Ltd.",
+  "markName": "Ascending Summit & Culinary Hearth Crest",
   "palette": {
-    "obsidianInk": "#0A0F1A",
-    "midnightCarbon": "#111827",
-    "signalEmerald": "#10B981",
-    "deepJade": "#059669",
-    "mintGlow": "#34D399",
-    "warmSaffron": "#F59E0B",
-    "electricCobalt": "#2563EB",
-    "porcelainCanvas": "#FAFBF9",
-    "crispSurface": "#FFFFFF",
-    "slateBorder": "#E2E8F0",
-    "mutedSlate": "#64748B"
+    "obsidianBg": "#090E1A",
+    "obsidianSurface": "#111827",
+    "obsidianSlate": "#1E293B",
+    "emeraldPrimary": "#006948",
+    "emeraldBright": "#10B981",
+    "emeraldHighlight": "#34D399",
+    "emeraldDeep": "#064E3B",
+    "saffronSpark": "#F59E0B",
+    "saffronHighlight": "#FDE68A",
+    "saffronDeep": "#D97706",
+    "porcelainBg": "#F8FAFC",
+    "pureWhite": "#FFFFFF",
+    "ivoryInk": "#F1F5F9"
   },
-  "typography": {
-    "display": "Plus Jakarta Sans, Inter, Segoe UI, sans-serif",
-    "body": "Inter, Segoe UI, Roboto, sans-serif",
-    "mono": "JetBrains Mono, Cascadia Code, monospace"
-  },
-  "assets": {
-    "markSvg": "brand/logo/pinnacle-mark.svg",
-    "faviconSvg": "brand/logo/pinnacle-favicon.svg",
-    "wordmarkSvg": "brand/logo/pinnacle-wordmark-horizontal.svg",
-    "monochromeSvg": "brand/logo/pinnacle-mark-mono.svg"
+  "modes": {
+    "obsidianDark": {
+      "file": "brand/logo/pinnacle-crest-dark.svg",
+      "usage": "Desktop POS shell, Platform Admin sidebar, 1080p Pickup Display, dark hero banners",
+      "minSizePx": 28
+    },
+    "porcelainLight": {
+      "file": "brand/logo/pinnacle-crest-light.svg",
+      "usage": "Public SaaS Website, Owner Cloud Portal, A4 GST Invoices, daylight signage",
+      "minSizePx": 28
+    },
+    "emeraldSurface": {
+      "file": "brand/logo/pinnacle-crest-emerald.svg",
+      "usage": "Emerald onboarding CTAs, branded table QR acrylic tent cards, promo headers",
+      "minSizePx": 32
+    },
+    "microFavicon": {
+      "file": "brand/logo/pinnacle-favicon.svg",
+      "usage": "Browser tab favicons (16px/32px), compact nav toggles, PWA manifest",
+      "minSizePx": 16
+    },
+    "thermalMono1Bit": {
+      "file": "brand/logo/pinnacle-thermal-mono.svg",
+      "usage": "80mm Epson/Star ESC/POS thermal KOT tickets & printed diner receipts (GS v 0 1-bit)",
+      "widthPx": 384
+    },
+    "horizontalWordmark": {
+      "file": "brand/logo/pinnacle-wordmark-horizontal.svg",
+      "usage": "Top navbars, PDF letterheads, desktop installer splash header"
+    }
   }
 }

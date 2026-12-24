@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="PINNACLE Monochrome Mark">
-  <g fill="#000000">
-    <path d="M 272 288 L 392 192 L 392 832 L 272 832 Z"/>
-    <path d="M 392 224 L 598 224 C 736 224 812 312 812 434 C 812 556 736 644 598 644 L 444 644 L 444 528 L 584 528 C 652 528 692 490 692 434 C 692 378 652 340 584 340 L 392 340 Z"/>
-    <circle cx="520" cy="434" r="44"/>
-  </g>
-</svg>

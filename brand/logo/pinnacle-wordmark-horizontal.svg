@@ -1,23 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 144" width="640" height="144" role="img" aria-label="PINNACLE Wordmark">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" fill="none" role="img" aria-label="PINNACLE Horizontal Wordmark">
   <defs>
-    <linearGradient id="pwBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#111827"/>
-      <stop offset="100%" stop-color="#04070E"/>
+    <linearGradient id="hwObs" x1="12" y1="8" x2="72" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1E293B"/>
+      <stop offset="1" stop-color="#090E1A"/>
     </linearGradient>
-    <linearGradient id="pwEm" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#34D399"/>
-      <stop offset="100%" stop-color="#059669"/>
+    <linearGradient id="hwEm" x1="46" y1="16" x2="78" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#006948"/>
+    </linearGradient>
+    <linearGradient id="hwGold" x1="36" y1="30" x2="58" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FDE68A"/>
+      <stop offset="0.5" stop-color="#F59E0B"/>
+      <stop offset="1" stop-color="#B45309"/>
     </linearGradient>
   </defs>
+  <!-- Emblem scaled smoothly into 84x84 frame -->
+  <polygon points="15,43 45,13 45,23 22,46" fill="#1E293B"/>
+  <polygon points="15,43 22,46 24,50 15,47" fill="#090E1A"/>
+  <polygon points="25,48 31,42 31,85 25,79" fill="#1E293B"/>
+  <polygon points="31,42 36,37 36,75 31,85" fill="url(#hwObs)"/>
 
-  <rect x="8" y="12" width="120" height="120" rx="28" fill="url(#pwBg)"/>
-  <rect x="11" y="15" width="114" height="114" rx="25" fill="none" stroke="#10B981" stroke-opacity="0.34" stroke-width="1.5"/>
-  <g transform="translate(8,12) scale(0.1171875)">
-    <path d="M 272 288 L 392 192 L 392 832 L 272 832 Z" fill="#F8FAFC"/>
-    <path d="M 392 224 L 598 224 C 736 224 812 312 812 434 C 812 556 736 644 598 644 L 444 644 L 444 528 L 584 528 C 652 528 692 490 692 434 C 692 378 652 340 584 340 L 392 340 Z" fill="url(#pwEm)"/>
-    <circle cx="520" cy="434" r="44" fill="#F59E0B"/>
-  </g>
+  <polygon points="49,18 55,13 76,34 68,38" fill="#10B981"/>
+  <polygon points="68,38 76,34 76,57 68,53" fill="url(#hwEm)"/>
+  <polygon points="68,53 76,57 54,76 49,66" fill="#047857"/>
+  <polygon points="49,66 54,76 39,63 39,53" fill="#065F46"/>
 
-  <text x="152" y="76" fill="#0F172A" font-family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif" font-size="44" font-weight="800" letter-spacing="5">PINNACLE</text>
-  <text x="154" y="106" fill="#059669" font-family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif" font-size="14" font-weight="700" letter-spacing="3">HOSPITALITY &amp; POS CLOUD</text>
+  <path d="M47 32 C48.5 39.5 50.8 41.8 58.5 43.2 C50.8 44.6 48.5 47 47 54.5 C45.5 47 43.2 44.6 35.5 43.2 C43.2 41.8 45.5 39.5 47 32 Z" fill="url(#hwGold)"/>
+
+  <text x="98" y="51" font-family="Segoe UI, system-ui, sans-serif" font-weight="800" font-size="34" letter-spacing="5.5" fill="#090E1A">PINNACLE</text>
+  <text x="99" y="69" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" font-size="8.1" letter-spacing="1.35" fill="#006948">HOSPITALITY OPERATING SYSTEM</text>
 </svg>

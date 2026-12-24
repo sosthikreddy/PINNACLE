@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="PINNACLE Obsidian Dark Mode Crest">
+  <defs>
+    <linearGradient id="bgObs" x1="12" y1="8" x2="116" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1E293B"/>
+      <stop offset="0.45" stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#060A13"/>
+    </linearGradient>
+    <radialGradient id="emAura" cx="0.55" cy="0.48" r="0.52">
+      <stop offset="0" stop-color="#10B981" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spireLight" x1="22" y1="14" x2="64" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="spireShadow" x1="34" y1="44" x2="50" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="emTop" x1="66" y1="22" x2="100" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="emBottom" x1="94" y1="60" x2="50" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#064E3B"/>
+    </linearGradient>
+    <linearGradient id="sparkWarm" x1="50" y1="46" x2="76" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FEF3C7"/>
+      <stop offset="0.45" stop-color="#FBBF24"/>
+      <stop offset="1" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Beveled obsidian squircle plaque -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgObs)" stroke="#334155" stroke-width="1.8"/>
+  <rect x="9" y="9" width="110" height="110" rx="25" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#emAura)"/>
+
+  <!-- Faceted Ascending Summit Roofline (2-plane chiseled ivory) -->
+  <polygon points="24,57 62,19 62,31 32,61" fill="url(#spireLight)"/>
+  <polygon points="24,57 32,61 36,68 24,63" fill="#94A3B8"/>
+  <polygon points="62,19 69,26 62,31" fill="#E2E8F0"/>
+
+  <!-- Faceted Vertical Pillar Column (2-plane beveled blade) -->
+  <polygon points="36,64 43,57 43,111 36,104" fill="#FFFFFF"/>
+  <polygon points="43,57 50,51 50,99 43,111" fill="url(#spireShadow)"/>
+
+  <!-- Interlocking Faceted Emerald Hospitality Arch -->
+  <polygon points="67,25 74,19 101,46 91,50" fill="url(#emTop)"/>
+  <polygon points="91,50 101,46 101,75 91,71" fill="#059669"/>
+  <polygon points="91,71 101,75 73,99 67,87" fill="url(#emBottom)"/>
+  <polygon points="67,87 73,99 54,83 54,71" fill="#047857"/>
+  <!-- Inner emerald bevel rim -->
+  <polygon points="67,25 91,50 85,54 65,34" fill="#6EE7B7" fill-opacity="0.45"/>
+  <polygon points="54,71 67,87 70,80 59,70" fill="#34D399" fill-opacity="0.5"/>
+
+  <!-- Central 4-Point Culinary Hearth Diamond Spark -->
+  <path d="M64 44 C65.8 53.5 68.5 56.2 78 58 C68.5 59.8 65.8 62.5 64 72 C62.2 62.5 59.5 59.8 50 58 C59.5 56.2 62.2 53.5 64 44 Z" fill="url(#sparkWarm)"/>
+  <polygon points="64,44 64,58 50,58" fill="#FFFBEB" fill-opacity="0.65"/>
+</svg>

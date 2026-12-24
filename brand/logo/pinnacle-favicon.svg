@@ -1,17 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PINNACLE Favicon">
-  <defs>
-    <linearGradient id="pfBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#111827"/>
-      <stop offset="100%" stop-color="#050811"/>
-    </linearGradient>
-    <linearGradient id="pfEm" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#34D399"/>
-      <stop offset="100%" stop-color="#059669"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#pfBg)"/>
-  <rect x="3.5" y="3.5" width="57" height="57" rx="13.5" fill="none" stroke="#10B981" stroke-opacity="0.35" stroke-width="1.2"/>
-  <path d="M 17 18 L 24.5 12 L 24.5 52 L 17 52 Z" fill="#F8FAFC"/>
-  <path d="M 24.5 14 L 37.5 14 C 46 14 51 19.5 51 27.2 C 51 34.8 46 40.3 37.5 40.3 L 28 40.3 L 28 33 L 36.5 33 C 40.8 33 43.3 30.6 43.3 27.2 C 43.3 23.7 40.8 21.3 36.5 21.3 L 24.5 21.3 Z" fill="url(#pfEm)"/>
-  <circle cx="32.5" cy="27.2" r="2.8" fill="#F59E0B"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="PINNACLE Favicon">
+  <!-- Optical micro-scale calibrated geometry readable down to 16x16px -->
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="#090E1A" stroke="#1E293B" stroke-width="1"/>
+  <path d="M6 14.5L15.5 5V9L9 15.5L6 14.5Z" fill="#F8FAFC"/>
+  <path d="M9.5 16L13 13V26.5L9.5 23.5V16Z" fill="#E2E8F0"/>
+  <path d="M17 6.5L25.5 14V20L18.5 25.5L14 21.5V18L18 21.5L22 18.2V15.3L17 11V6.5Z" fill="#10B981"/>
+  <path d="M16.2 12L17.4 15.2L20.5 16.4L17.4 17.6L16.2 20.8L15 17.6L11.8 16.4L15 15.2L16.2 12Z" fill="#F59E0B"/>
 </svg>
