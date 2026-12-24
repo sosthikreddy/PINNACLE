@@ -104,6 +104,19 @@ public sealed record BulkMenuMutationResult(
     int AffectedCount,
     int TotalMenuItems);
 
+public sealed record SingleMenuItemUpsertRequest(
+    Guid? ItemId,
+    string Sku,
+    string Name,
+    string Category,
+    long UnitPriceMinor,
+    int TaxRateBps = 500,
+    string? HsnSacCode = null,
+    string? DietaryTag = null,
+    IReadOnlyList<string>? Allergens = null,
+    string? KitchenStation = null,
+    bool Is86Available = true);
+
 public sealed record GuestTableQrSession(
     string TokenId,
     Guid TenantId,
@@ -522,6 +535,115 @@ public sealed class GuestQrHostEngine
 
             PersistCatalogLocked();
             return new BulkMenuMutationResult(true, 200, "BULK_REMOVED", removed, _catalog.Count);
+        }
+    }
+
+    public GuestMenuCatalogItem UpsertSingleMenuItem(SingleMenuItemUpsertRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name)) throw new ArgumentException("Dish name is required.", nameof(req));
+        if (string.IsNullOrWhiteSpace(req.Sku)) throw new ArgumentException("SKU is required.", nameof(req));
+        if (req.UnitPriceMinor < 0) throw new ArgumentOutOfRangeException(nameof(req.UnitPriceMinor), "Unit price cannot be negative.");
+
+        lock (_catalogLock)
+        {
+            var sku = req.Sku.Trim().ToUpperInvariant();
+            GuestMenuCatalogItem? existing = null;
+            if (req.ItemId.HasValue && _catalog.TryGetValue(req.ItemId.Value, out var byId))
+            {
+                existing = byId;
+            }
+            else
+            {
+                existing = _catalog.Values.FirstOrDefault(x => string.Equals(GetEffectiveSku(x), sku, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var itemId = existing?.ItemId ?? (req.ItemId is { } rid && rid != Guid.Empty ? rid : UuidV7.NewGuid());
+            var slug = sku.ToLowerInvariant().Replace(' ', '-');
+            var dietary = string.IsNullOrWhiteSpace(req.DietaryTag) ? "VEG" : req.DietaryTag.Trim().ToUpperInvariant();
+            var hsn = string.IsNullOrWhiteSpace(req.HsnSacCode) ? "996331" : req.HsnSacCode.Trim();
+            var category = string.IsNullOrWhiteSpace(req.Category) ? "Mains" : req.Category.Trim();
+            var station = string.IsNullOrWhiteSpace(req.KitchenStation) ? "Main Kitchen" : req.KitchenStation.Trim();
+            var allergens = req.Allergens is { Count: > 0 } ? req.Allergens : (existing?.Allergens ?? Array.Empty<string>());
+
+            var saved = new GuestMenuCatalogItem(
+                ItemId: itemId,
+                Name: req.Name.Trim(),
+                UnitPriceMinor: req.UnitPriceMinor,
+                DietaryTag: dietary,
+                Allergens: allergens,
+                FssaiLicenseRef: existing?.FssaiLicenseRef ?? $"FSSAI {_config.FssaiNumber}",
+                Card400Url: existing?.Card400Url ?? $"/media/{slug}/card_400.webp",
+                Hero1080Url: existing?.Hero1080Url ?? $"/media/{slug}/hero_1080.webp",
+                Is86Available: req.Is86Available,
+                Sku: sku,
+                Category: category,
+                TaxRateBps: req.TaxRateBps is >= 0 and <= 4000 ? req.TaxRateBps : 500,
+                HsnSacCode: hsn,
+                KitchenStation: station,
+                ImportBatchId: existing?.ImportBatchId);
+
+            _catalog[saved.ItemId] = saved;
+            PersistCatalogLocked();
+            return saved;
+        }
+    }
+
+    public bool DeleteMenuItem(Guid itemId)
+    {
+        lock (_catalogLock)
+        {
+            var removed = _catalog.TryRemove(itemId, out _);
+            if (removed) PersistCatalogLocked();
+            return removed;
+        }
+    }
+
+    public (int Added, int Total) SeedStarterHospitalityMenu()
+    {
+        var starters = new (string Sku, string Name, string Category, long PriceMinor, int TaxBps, string Hsn, string Dietary, string Station)[]
+        {
+            ("PAN-01", "Smoked Paneer Tikka", "Starters", 34500, 500, "996331", "VEG", "Tandoor"),
+            ("STR-102", "Crispy Chilli Babycorn", "Starters", 26500, 500, "996331", "VEG", "Wok"),
+            ("MNS-204", "Old Delhi Butter Chicken", "Mains", 42500, 500, "996331", "NON_VEG", "Main Kitchen"),
+            ("MNS-208", "Slow-Simmered Dal Makhani", "Mains", 31000, 500, "996331", "VEG", "Main Kitchen"),
+            ("MNS-215", "Hyderabadi Dum Biryani", "Mains", 39500, 500, "996331", "NON_VEG", "Main Kitchen"),
+            ("BRD-301", "Butter Garlic Naan", "Breads", 8500, 500, "996331", "VEG", "Tandoor"),
+            ("BRD-302", "Whole Wheat Tandoori Roti", "Breads", 4500, 500, "996331", "VEG", "Tandoor"),
+            ("BEV-401", "Kadak Masala Chai", "Beverages", 6500, 500, "996331", "VEG", "Beverages"),
+            ("BEV-408", "Alphonso Mango Lassi", "Beverages", 14000, 500, "996331", "VEG", "Beverages"),
+            ("DES-501", "Warm Gulab Jamun (2 Pcs)", "Desserts", 12000, 500, "996331", "VEG", "Bakery")
+        };
+
+        lock (_catalogLock)
+        {
+            int added = 0;
+            var existingBySku = new HashSet<string>(_catalog.Values.Select(GetEffectiveSku), StringComparer.OrdinalIgnoreCase);
+            foreach (var s in starters)
+            {
+                if (existingBySku.Contains(s.Sku)) continue;
+                var slug = s.Sku.ToLowerInvariant();
+                var itemId = s.Sku == "PAN-01" ? Guid.Parse("11111111-1111-7111-8111-111111111101") : UuidV7.NewGuid();
+                if (_catalog.ContainsKey(itemId)) itemId = UuidV7.NewGuid();
+                _catalog[itemId] = new GuestMenuCatalogItem(
+                    ItemId: itemId,
+                    Name: s.Name,
+                    UnitPriceMinor: s.PriceMinor,
+                    DietaryTag: s.Dietary,
+                    Allergens: Array.Empty<string>(),
+                    FssaiLicenseRef: $"FSSAI {_config.FssaiNumber}",
+                    Card400Url: $"/media/{slug}/card_400.webp",
+                    Hero1080Url: $"/media/{slug}/hero_1080.webp",
+                    Is86Available: true,
+                    Sku: s.Sku,
+                    Category: s.Category,
+                    TaxRateBps: s.TaxBps,
+                    HsnSacCode: s.Hsn,
+                    KitchenStation: s.Station);
+                existingBySku.Add(s.Sku);
+                added++;
+            }
+            if (added > 0) PersistCatalogLocked();
+            return (added, _catalog.Count);
         }
     }
 

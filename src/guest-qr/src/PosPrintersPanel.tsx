@@ -29,8 +29,8 @@ const DEFAULT_STATIONS = [
   { routeType: "KDS_KOT_STATION", key: "Tandoor" },
   { routeType: "KDS_KOT_STATION", key: "Main Kitchen" },
   { routeType: "KDS_KOT_STATION", key: "Bar" },
-  { routeType: "KDS_KOT_STATION", key: "Bakery & Cold" },
-  { routeType: "BILLING_COUNTER", key: "Counter-1" }
+  { routeType: "KDS_KOT_STATION", key: "Bakery" },
+  { routeType: "BILLING_COUNTER", key: "COUNTER" }
 ];
 
 export function PosPrintersPanel({ ownerPin, operatorToken }: Props) {
@@ -156,101 +156,110 @@ export function PosPrintersPanel({ ownerPin, operatorToken }: Props) {
       {errMsg && <div className="pnc-toast pnc-toast-danger">{errMsg}</div>}
 
       <section className="pnc-card">
-        <h3 style={{ marginTop: 0 }}>1. Thermal Printer Network Directory</h3>
-        <p style={{ fontSize: 12.5, color: "var(--pnc-text-muted)", marginTop: 0 }}>
-          Configure LAN ESC/POS printers directly by IP without touching manual config files.
-        </p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Thermal Printer Network Directory</h3>
+            <small style={{ color: "var(--pnc-text-muted)" }}>
+              Configure LAN ESC/POS receipt &amp; KOT printers by IP, USB or Windows Spooler.
+            </small>
+          </div>
+          <span className="pnc-badge pnc-badge-emerald">{printers.length} Configured</span>
+        </div>
 
         <form onSubmit={savePrinter} style={{ display: "grid", gap: 10, marginBottom: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
-            <input className="pnc-input" placeholder="Printer Name (e.g. Tandoor KOT)" value={friendlyName} onChange={(e) => setFriendlyName(e.target.value)} required />
-            <select className="pnc-select" value={connectionType} onChange={(e) => setConnectionType(e.target.value)}>
+            <input className="pnc-input pnc-input-sm" placeholder="Printer Name (e.g. Tandoor KOT)" value={friendlyName} onChange={(e) => setFriendlyName(e.target.value)} required />
+            <select className="pnc-select pnc-select-sm" value={connectionType} onChange={(e) => setConnectionType(e.target.value)}>
               <option value="LAN_TCP_9100">LAN Ethernet / Wi-Fi (TCP 9100)</option>
               <option value="WINDOWS_SPOOLER">Windows USB / Spooler</option>
               <option value="USB">Direct USB ESC/POS</option>
             </select>
-            <input className="pnc-input" placeholder="192.168.1.210" value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} required />
-            <input className="pnc-input" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(Number(e.target.value))} required />
-            <select className="pnc-select" value={paperWidthMm} onChange={(e) => setPaperWidthMm(Number(e.target.value))}>
+            <input className="pnc-input pnc-input-sm" placeholder="192.168.1.210" value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} required />
+            <input className="pnc-input pnc-input-sm" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(Number(e.target.value))} required />
+            <select className="pnc-select pnc-select-sm" value={paperWidthMm} onChange={(e) => setPaperWidthMm(Number(e.target.value))}>
               <option value={80}>80mm Thermal</option>
               <option value={58}>58mm Compact</option>
             </select>
           </div>
           <div>
-            <button type="submit" className="pnc-btn pnc-btn-accent">Add / Save Printer</button>
+            <button type="submit" className="pnc-btn pnc-btn-sm pnc-btn-primary">Add / Save Printer</button>
           </div>
         </form>
 
-        <table className="pnc-table">
-          <thead>
-            <tr><th>Printer</th><th>Transport</th><th>Endpoint</th><th>Last Test</th><th>Action</th></tr>
-          </thead>
-          <tbody>
-            {printers.map((p) => (
-              <tr key={p.printerId}>
-                <td><strong>{p.friendlyName}</strong><br /><small>{p.paperWidthMm}mm &bull; {p.printerProfile}</small></td>
-                <td>{p.connectionType}</td>
-                <td style={{ fontFamily: "monospace" }}>{p.ipAddress}:{p.port}</td>
-                <td><span className="pnc-badge pnc-badge-accent">{p.lastTestStatus}</span></td>
-                <td>
-                  <button type="button" className="pnc-btn" onClick={() => void runTestPrint(p.printerId)}>Test Print ESC/POS</button>
-                </td>
-              </tr>
-            ))}
-            {printers.length === 0 && (
-              <tr><td colSpan={5} style={{ color: "var(--pnc-text-muted)" }}>No thermal printers added yet. Add your kitchen &amp; counter printers above.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <div className="pnc-table-wrap">
+          <table className="pnc-table">
+            <thead>
+              <tr><th>Printer</th><th>Transport</th><th>Endpoint</th><th>Last Test</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {printers.map((p) => (
+                <tr key={p.printerId}>
+                  <td><strong>{p.friendlyName}</strong><br /><small>{p.paperWidthMm}mm &bull; {p.printerProfile}</small></td>
+                  <td>{p.connectionType}</td>
+                  <td className="pnc-mono">{p.ipAddress}:{p.port}</td>
+                  <td><span className="pnc-badge pnc-badge-gold">{p.lastTestStatus}</span></td>
+                  <td>
+                    <button type="button" className="pnc-btn pnc-btn-sm pnc-btn-accent" onClick={() => void runTestPrint(p.printerId)}>Test Print ESC/POS</button>
+                  </td>
+                </tr>
+              ))}
+              {printers.length === 0 && (
+                <tr><td colSpan={5} style={{ color: "var(--pnc-text-muted)" }}>No thermal printers added yet. Add your kitchen &amp; counter printers above.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="pnc-card">
-        <h3 style={{ marginTop: 0 }}>2. Station &amp; Counter IP Routing</h3>
+        <h3 style={{ marginTop: 0 }}>Kitchen Station &amp; Counter Printer Routing</h3>
         <form onSubmit={saveRoute} style={{ display: "grid", gap: 10, marginBottom: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
-            <select className="pnc-select" value={stationType} onChange={(e) => setStationType(e.target.value)}>
+            <select className="pnc-select pnc-select-sm" value={stationType} onChange={(e) => setStationType(e.target.value)}>
               <option value="KDS_KOT_STATION">Kitchen KOT Station</option>
               <option value="BILLING_COUNTER">Billing Receipt Counter</option>
             </select>
-            <input className="pnc-input" list="station-presets" placeholder="Station / Counter Key" value={stationKey} onChange={(e) => setStationKey(e.target.value)} required />
+            <input className="pnc-input pnc-input-sm" list="station-presets" placeholder="Station / Counter Key" value={stationKey} onChange={(e) => setStationKey(e.target.value)} required />
             <datalist id="station-presets">
               {DEFAULT_STATIONS.map((s) => <option key={s.key} value={s.key} />)}
             </datalist>
-            <select className="pnc-select" value={primaryPrinterId} onChange={(e) => setPrimaryPrinterId(e.target.value)} required>
+            <select className="pnc-select pnc-select-sm" value={primaryPrinterId} onChange={(e) => setPrimaryPrinterId(e.target.value)} required>
               <option value="">Select Primary Printer...</option>
               {printers.map((p) => <option key={p.printerId} value={p.printerId}>{p.friendlyName} ({p.ipAddress})</option>)}
             </select>
-            <select className="pnc-select" value={fallbackPrinterId} onChange={(e) => setFallbackPrinterId(e.target.value)}>
+            <select className="pnc-select pnc-select-sm" value={fallbackPrinterId} onChange={(e) => setFallbackPrinterId(e.target.value)}>
               <option value="">No Failover Backup</option>
               {printers.map((p) => <option key={p.printerId} value={p.printerId}>{p.friendlyName}</option>)}
             </select>
-            <input className="pnc-input" type="number" min={1} max={5} value={copies} onChange={(e) => setCopies(Number(e.target.value))} />
+            <input className="pnc-input pnc-input-sm" type="number" min={1} max={5} value={copies} onChange={(e) => setCopies(Number(e.target.value))} />
           </div>
           <div>
-            <button type="submit" className="pnc-btn pnc-btn-accent" disabled={printers.length === 0}>Bind Station Route</button>
+            <button type="submit" className="pnc-btn pnc-btn-sm pnc-btn-accent" disabled={printers.length === 0}>Bind Station Route</button>
           </div>
         </form>
 
-        <table className="pnc-table">
-          <thead>
-            <tr><th>Route Type</th><th>Station / Counter</th><th>Primary Printer</th><th>Failover</th><th>Copies</th></tr>
-          </thead>
-          <tbody>
-            {routes.map((r) => {
-              const pri = printers.find((p) => p.printerId === r.primaryPrinterId)?.friendlyName ?? r.primaryPrinterId;
-              const fb = r.fallbackPrinterId ? (printers.find((p) => p.printerId === r.fallbackPrinterId)?.friendlyName ?? r.fallbackPrinterId) : "None";
-              return (
-                <tr key={r.routeId}>
-                  <td><code>{r.routeType}</code></td>
-                  <td><strong>{r.stationOrCounterKey}</strong></td>
-                  <td>{pri}</td>
-                  <td>{fb}</td>
-                  <td>{r.copies}x</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="pnc-table-wrap">
+          <table className="pnc-table">
+            <thead>
+              <tr><th>Route Type</th><th>Station / Counter</th><th>Primary Printer</th><th>Failover</th><th>Copies</th></tr>
+            </thead>
+            <tbody>
+              {routes.map((r) => {
+                const pri = printers.find((p) => p.printerId === r.primaryPrinterId)?.friendlyName ?? r.primaryPrinterId;
+                const fb = r.fallbackPrinterId ? (printers.find((p) => p.printerId === r.fallbackPrinterId)?.friendlyName ?? r.fallbackPrinterId) : "None";
+                return (
+                  <tr key={r.routeId}>
+                    <td><code>{r.routeType}</code></td>
+                    <td><strong>{r.stationOrCounterKey}</strong></td>
+                    <td>{pri}</td>
+                    <td>{fb}</td>
+                    <td className="pnc-mono">{r.copies}x</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

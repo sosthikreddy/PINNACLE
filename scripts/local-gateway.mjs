@@ -140,7 +140,7 @@ const clientServer = http.createServer((req, res) => {
   }
 
   if (pathname === "/owner-dashboard" || pathname.startsWith("/owner-dashboard/")) {
-    res.writeHead(302, { ...secHeaders, Location: "/" });
+    res.writeHead(302, { ...secHeaders, Location: "/portal/dashboard" });
     res.end();
     return;
   }

@@ -257,6 +257,14 @@ public sealed class LocalLicenseAndSyncEngine
                 {
                     _license.EnabledModules = mp.EnumerateArray().Select(x => x.GetString()!).ToList();
                 }
+                if (root.TryGetProperty("validUntilUtc", out var vu) && DateTimeOffset.TryParse(vu.GetString(), out var parsedVu))
+                {
+                    _license.ValidUntilUtc = parsedVu;
+                }
+                else if (root.TryGetProperty("expiresAtUtc", out var ex) && DateTimeOffset.TryParse(ex.GetString(), out var parsedEx))
+                {
+                    _license.ValidUntilUtc = parsedEx;
+                }
                 if (root.TryGetProperty("storeProfileConfig", out var sp) && sp.ValueKind == JsonValueKind.Object)
                 {
                     var parsed = JsonSerializer.Deserialize<StoreProfileConfigSpec>(sp.GetRawText(), CompactJson);
@@ -399,6 +407,7 @@ public sealed class LocalLicenseAndSyncEngine
                     if (!string.IsNullOrWhiteSpace(serverPos)) _license.PosProfile = serverPos;
                     if (mods is { Count: > 0 }) _license.EnabledModules = mods;
                     if (doc.TryGetProperty("offlineMaxDays", out var od) && od.TryGetInt32(out int offDays)) _license.OfflineMaxDays = offDays;
+                    if (doc.TryGetProperty("validUntilUtc", out var vu) && DateTimeOffset.TryParse(vu.GetString(), out var parsedVu)) _license.ValidUntilUtc = parsedVu;
                     if (doc.TryGetProperty("storeProfileConfig", out var sp) && sp.ValueKind == JsonValueKind.Object)
                     {
                         var parsed = JsonSerializer.Deserialize<StoreProfileConfigSpec>(sp.GetRawText(), CompactJson);

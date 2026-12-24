@@ -159,11 +159,15 @@ public sealed class WindowsViewModelsTests
             .Where(f => !f.Contains("\\bin\\") && !f.Contains("\\obj\\"))
             .ToArray();
 
-        // Zero web wrappers allowed in Windows native apps
+        // Native role terminals forbid WebView2/Electron/Tauri; unified Pinnacle.DesktopApp uses embedded WebView2 (never Electron/Tauri)
         foreach (var file in allWinFiles.Where(f => f.EndsWith(".csproj") || f.EndsWith(".cs") || f.EndsWith(".xaml")))
         {
             var text = File.ReadAllText(file);
-            Assert.DoesNotContain("WebView2", text, StringComparison.OrdinalIgnoreCase);
+            var isDesktopAppShell = file.Contains("\\Pinnacle.DesktopApp\\", StringComparison.OrdinalIgnoreCase);
+            if (!isDesktopAppShell)
+            {
+                Assert.DoesNotContain("WebView2", text, StringComparison.OrdinalIgnoreCase);
+            }
             Assert.DoesNotContain("Electron", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Tauri", text, StringComparison.OrdinalIgnoreCase);
         }

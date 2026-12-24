@@ -834,7 +834,8 @@ app.MapPost("/api/v1/admin/auth/login", async (
         return Results.Unauthorized();
     }
 
-    if (mfaRequired && !PlatformAdminAuthenticator.VerifyTotpCode(totpSecret, req.TotpCode, DateTimeOffset.UtcNow))
+    var enforceMfa = mfaRequired && !SaasPlatformFlowEndpoints.IsLocalAdminTotpDisabled(httpCtx, app.Configuration);
+    if (enforceMfa && !PlatformAdminAuthenticator.VerifyTotpCode(totpSecret, req.TotpCode, DateTimeOffset.UtcNow))
     {
         return Results.Json(new { error = "MFA_TOTP_REQUIRED_OR_INVALID" }, statusCode: StatusCodes.Status401Unauthorized);
     }

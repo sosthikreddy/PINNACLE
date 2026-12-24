@@ -421,13 +421,18 @@ public sealed class AdminPortalIsolationTests : IAsyncLifetime
             Assert.Equal("APPROVED_AWAITING_ACTIVATION", approveJson.GetProperty("status").GetString());
             var licenseKey = approveJson.GetProperty("licenseKey").GetString()!;
 
-            // 6. Stage 6: Signed Downloads unlocked (tampered link returns 403)
+            // 6. Stage 6: Signed Downloads unlocked & include 1-click native desktop installer (tampered link returns 403)
             using (var dlOk = new HttpRequestMessage(HttpMethod.Get, "/api/v1/client/software-downloads"))
             {
                 dlOk.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
                 var dlJson = await (await _client.SendAsync(dlOk)).Content.ReadFromJsonAsync<JsonElement>();
                 Assert.True(dlJson.GetProperty("unlocked").GetBoolean());
-                var signedUrl = dlJson.GetProperty("artifacts")[0].GetProperty("signedDownloadUrl").GetString()!;
+                var artifacts = dlJson.GetProperty("artifacts").EnumerateArray().ToArray();
+                Assert.Equal("desktop-native-installer", artifacts[0].GetProperty("artifactId").GetString());
+                Assert.Equal("PINNACLE-Desktop-Setup.exe", artifacts[0].GetProperty("fileName").GetString());
+                Assert.Contains(artifacts, a => a.GetProperty("artifactId").GetString() == "desktop-master-setup");
+
+                var signedUrl = artifacts[0].GetProperty("signedDownloadUrl").GetString()!;
                 Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(signedUrl + "deadbeef")).StatusCode);
             }
 

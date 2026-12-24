@@ -11,6 +11,7 @@ TestResults/
 *.appx
 *.cer
 *.pfx
+src/windows/Pinnacle.DesktopInstaller/Payload/*.zip
 
 # Android / Gradle
 .gradle/

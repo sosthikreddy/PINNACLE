@@ -773,7 +773,10 @@ public static class SaasPlatformFlowEndpoints
 
             var artifacts = new List<object>();
             await using (var aCmd = new NpgsqlCommand(
-                "SELECT artifact_id, platform, display_name, description, version, file_name, sha256_hex FROM public.software_releases_catalog WHERE is_active = TRUE ORDER BY platform DESC, artifact_id;",
+                @"SELECT artifact_id, platform, display_name, description, version, file_name, sha256_hex
+                  FROM public.software_releases_catalog
+                  WHERE is_active = TRUE
+                  ORDER BY CASE WHEN artifact_id = 'desktop-native-installer' THEN 0 WHEN platform = 'windows-desktop' THEN 1 ELSE 2 END, artifact_id;",
                 session.Connection, session.Transaction))
             {
                 await using var ar = await aCmd.ExecuteReaderAsync(ct);
@@ -871,14 +874,16 @@ public static class SaasPlatformFlowEndpoints
 
             var contentType = fileName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
                 ? "application/vnd.android.package-archive"
-                : "application/zip";
+                : fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    ? "application/vnd.microsoft.portable-executable"
+                    : "application/zip";
             return Results.File(resolvedPath, contentType, fileDownloadName: fileName, enableRangeProcessing: true);
         });
 
         // =====================================================================
         // ISOLATED ADMIN: ONE-TIME CREDENTIAL BOOTSTRAP + SETTINGS + STAGE 5 QUEUE
         // =====================================================================
-        app.MapGet("/api/v1/admin/auth/bootstrap-status", async (TenantDbSessionFactory db, IConfiguration config, CancellationToken ct) =>
+        app.MapGet("/api/v1/admin/auth/bootstrap-status", async (HttpContext ctx, TenantDbSessionFactory db, IConfiguration config, CancellationToken ct) =>
         {
             await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
             await using var cmd = new NpgsqlCommand(
@@ -887,7 +892,8 @@ public static class SaasPlatformFlowEndpoints
                 conn);
             var initialized = Convert.ToBoolean(await cmd.ExecuteScalarAsync(ct));
             var bootstrapConfigured = ResolveAdminBootstrapSecretBytes(config) is not null;
-            return Results.Ok(new { initialized, signupAllowed = false, bootstrapSecretConfigured = !initialized && bootstrapConfigured });
+            var mfaRequired = !IsLocalAdminTotpDisabled(ctx, config);
+            return Results.Ok(new { initialized, signupAllowed = false, bootstrapSecretConfigured = !initialized && bootstrapConfigured, mfaRequired });
         });
 
         app.MapPost("/api/v1/admin/auth/bootstrap", async (
@@ -1021,12 +1027,14 @@ public static class SaasPlatformFlowEndpoints
 
                     await tx.CommitAsync(ct);
 
+                    var mfaRequired = !IsLocalAdminTotpDisabled(ctx, config);
                     var otpauthUri = $"otpauth://totp/PINNACLE-Ops:{Uri.EscapeDataString(username)}?secret={totpSecret}&issuer=PINNACLE-Ops";
                     return Results.Created("/api/v1/admin/auth/login", new
                     {
                         adminId,
                         username,
                         displayName,
+                        mfaRequired,
                         totpSecretBase32 = totpSecret,
                         otpauthUri
                     });
@@ -1400,7 +1408,9 @@ public static class SaasPlatformFlowEndpoints
         {
             await using var conn = await db.OpenAdminCatalogConnectionAsync(ct);
             await using var cmd = new NpgsqlCommand(
-                "SELECT artifact_id, platform, display_name, description, version, file_name, download_path, sha256_hex, is_active, updated_at_utc FROM public.software_releases_catalog ORDER BY platform DESC, artifact_id;",
+                @"SELECT artifact_id, platform, display_name, description, version, file_name, download_path, sha256_hex, is_active, updated_at_utc
+                  FROM public.software_releases_catalog
+                  ORDER BY CASE WHEN artifact_id = 'desktop-native-installer' THEN 0 WHEN platform = 'windows-desktop' THEN 1 ELSE 2 END, artifact_id;",
                 conn);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             var list = new List<object>();
@@ -1630,6 +1640,7 @@ public static class SaasPlatformFlowEndpoints
                 posProfile,
                 storeProfileConfig = storeProfile,
                 licenseKey = licKeyNorm,
+                validUntilUtc = anchoredExpiry,
                 enabledModules = mods,
                 boundDeviceName = deviceName,
                 cloudControlPlaneUrl = cloudOrigin,
@@ -1693,6 +1704,35 @@ public static class SaasPlatformFlowEndpoints
         return true;
     }
 
+    private static IPAddress? ResolveEffectiveAdminClientIp(HttpContext ctx, IConfiguration? config)
+    {
+        var peerIp = NetworkBoundaryPolicy.NormalizeIp(ctx.Connection.RemoteIpAddress);
+        var trustedProxiesRaw = config?["PINNACLE_TRUSTED_PROXIES"]
+            ?? Environment.GetEnvironmentVariable("PINNACLE_TRUSTED_PROXIES");
+        return NetworkBoundaryPolicy.ResolveTrustedClientIp(
+            peerIp,
+            ctx.Request.Headers["X-Real-IP"].FirstOrDefault(),
+            ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault(),
+            trustedProxiesRaw);
+    }
+
+    /// <summary>
+    /// Allows password-only admin sign-in strictly when PINNACLE_LOCAL_DISABLE_ADMIN_TOTP=true
+    /// and the effective client IP resolves to loopback (127.0.0.1 / ::1).
+    /// </summary>
+    public static bool IsLocalAdminTotpDisabled(HttpContext ctx, IConfiguration? config = null)
+    {
+        var raw = config?["PINNACLE_LOCAL_DISABLE_ADMIN_TOTP"]
+            ?? Environment.GetEnvironmentVariable("PINNACLE_LOCAL_DISABLE_ADMIN_TOTP");
+        if (!string.Equals(raw?.Trim(), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var clientIp = ResolveEffectiveAdminClientIp(ctx, config);
+        return clientIp is not null && IPAddress.IsLoopback(clientIp);
+    }
+
     public static bool IsAdminIpAllowed(
         HttpContext ctx,
         string[] dbAllowlist,
@@ -1718,13 +1758,7 @@ public static class SaasPlatformFlowEndpoints
             return peerIp is null || IPAddress.IsLoopback(peerIp);
         }
 
-        var trustedProxiesRaw = config?["PINNACLE_TRUSTED_PROXIES"]
-            ?? Environment.GetEnvironmentVariable("PINNACLE_TRUSTED_PROXIES");
-        var clientIp = NetworkBoundaryPolicy.ResolveTrustedClientIp(
-            peerIp,
-            ctx.Request.Headers["X-Real-IP"].FirstOrDefault(),
-            ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault(),
-            trustedProxiesRaw);
+        var clientIp = ResolveEffectiveAdminClientIp(ctx, config);
         if (clientIp is null)
         {
             return false;
@@ -1840,6 +1874,12 @@ public static class SaasPlatformFlowEndpoints
         if (!string.IsNullOrWhiteSpace(parent2))
         {
             candidates.Add(Path.Combine(parent2, platform == "android-apk" ? "android-apks\\release-signed" : "downloads", safeFile));
+        }
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (!string.IsNullOrWhiteSpace(localAppData))
+        {
+            candidates.Add(Path.Combine(localAppData, "PINNACLE", "Live", "artifacts", platform == "android-apk" ? "apks" : "downloads", safeFile));
         }
 
         return candidates.FirstOrDefault(File.Exists);

@@ -671,7 +671,7 @@ export const DownloadsPage: React.FC<{ session: ClientSession }> = ({ session })
       <div>
         <h1 style={{ fontSize: 26 }}>Signed Software Vault</h1>
         <div style={{ fontSize: 13.5, color: "var(--pnc-muted)" }}>
-          Windows Master Hub installer &amp; 5 signed Android APKs authenticated with HMAC time-bound download URLs.
+          One-click Windows Native Desktop installer (`.exe`), portable ZIP bundle &amp; 5 signed Android APKs authenticated with HMAC time-bound download URLs.
         </div>
       </div>
 
@@ -687,7 +687,8 @@ export const DownloadsPage: React.FC<{ session: ClientSession }> = ({ session })
           <div className={`pnc-alert ${dl.unlocked ? "pnc-alert-success" : "pnc-alert-warn"}`}>
             <AlertIcon size={18} />
             <div>
-              <strong>Status: {dl.status}</strong> — {dl.message}
+              <strong>Status: {dl.status}</strong>
+              {dl.message ? ` — ${dl.message}` : " — Signed installers ready for download"}
               {dl.expiresAtUtc && (
                 <div className="pnc-mono" style={{ fontSize: 12, marginTop: 4 }}>
                   Entitlement Expiry: {formatUtcDateTime(dl.expiresAtUtc)}
@@ -696,34 +697,59 @@ export const DownloadsPage: React.FC<{ session: ClientSession }> = ({ session })
             </div>
           </div>
 
+          <div className="pnc-card" style={{ background: "var(--pnc-surface-low)", display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ fontWeight: 700, fontSize: 14.5 }}>Zero-Trouble Windows Installation Steps</div>
+            <div style={{ fontSize: 13, color: "var(--pnc-muted)" }}>
+              1. Download <strong>PINNACLE-Desktop-Setup.exe</strong> below (no ZIP extraction or admin rights required). &nbsp;
+              2. Double-click the setup file and click <strong>Install &amp; Launch PINNACLE Desktop</strong>. &nbsp;
+              3. Open <strong>License &amp; Cloud Sync</strong> inside the desktop app and enter your Owner email, password, and License Key.
+            </div>
+          </div>
+
           <div className="pnc-grid-2">
-            {dl.artifacts.map((art) => (
-              <div key={art.artifactId} className="pnc-card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
-                <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <h2 style={{ fontSize: 17 }}>{art.displayName}</h2>
-                    <span className="pnc-badge pnc-badge-slate">{art.platform}</span>
-                  </div>
-                  <p style={{ fontSize: 13, color: "var(--pnc-muted)", marginTop: 6 }}>{art.description}</p>
-                  <div className="pnc-mono" style={{ fontSize: 11.5, color: "var(--pnc-subtle)", marginTop: 8 }}>
-                    Version: {art.version} • File: {art.fileName}
-                  </div>
-                  <div className="pnc-mono" style={{ fontSize: 11, color: "var(--pnc-subtle)", marginTop: 4, wordBreak: "break-all" }}>
-                    SHA-256: {art.sha256Hex}
-                  </div>
-                </div>
-                <a
-                  href={dl.unlocked ? art.signedDownloadUrl : "#"}
-                  className={`pnc-btn ${dl.unlocked ? "pnc-btn-primary" : "pnc-btn-secondary"}`}
-                  onClick={(e) => {
-                    if (!dl.unlocked) e.preventDefault();
+            {dl.artifacts.map((art) => {
+              const isDirectNativeExe = art.artifactId === "desktop-native-installer" || art.fileName.toLowerCase().endsWith(".exe");
+              return (
+                <div
+                  key={art.artifactId}
+                  className="pnc-card"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    borderColor: isDirectNativeExe ? "var(--pnc-gold-600)" : undefined
                   }}
                 >
-                  <DownloadIcon size={15} />
-                  {dl.unlocked ? `Download ${art.fileName}` : "Locked Until Approved"}
-                </a>
-              </div>
-            ))}
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <h2 style={{ fontSize: 17 }}>{art.displayName}</h2>
+                      <span className={`pnc-badge ${isDirectNativeExe ? "pnc-badge-gold" : "pnc-badge-slate"}`}>
+                        {isDirectNativeExe ? "RECOMMENDED • 1-CLICK .EXE" : art.platform}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: 13, color: "var(--pnc-muted)", marginTop: 6 }}>{art.description}</p>
+                    <div className="pnc-mono" style={{ fontSize: 11.5, color: "var(--pnc-subtle)", marginTop: 8 }}>
+                      Version: {art.version} • File: {art.fileName}
+                    </div>
+                    <div className="pnc-mono" style={{ fontSize: 11, color: "var(--pnc-subtle)", marginTop: 4, wordBreak: "break-all" }}>
+                      SHA-256: {art.sha256Hex}
+                    </div>
+                  </div>
+                  <a
+                    href={dl.unlocked ? art.signedDownloadUrl : "#"}
+                    download={dl.unlocked ? art.fileName : undefined}
+                    className={`pnc-btn ${dl.unlocked ? "pnc-btn-primary" : "pnc-btn-secondary"}`}
+                    onClick={(e) => {
+                      if (!dl.unlocked) e.preventDefault();
+                    }}
+                  >
+                    <DownloadIcon size={15} />
+                    {dl.unlocked ? `Download ${art.fileName}` : "Locked Until Approved"}
+                  </a>
+                </div>
+              );
+            })}
           </div>
         </>
       )}

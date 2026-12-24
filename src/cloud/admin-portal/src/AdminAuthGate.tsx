@@ -34,6 +34,7 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
   const [showPass, setShowPass] = useState(false);
 
   const [initialized, setInitialized] = useState<boolean | null>(null);
+  const [mfaRequired, setMfaRequired] = useState<boolean>(true);
   const [bootstrapSecretConfigured, setBootstrapSecretConfigured] = useState(false);
   const [showBootstrap, setShowBootstrap] = useState(false);
 
@@ -52,6 +53,7 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
       .then((d) => {
         if (d) {
           setInitialized(Boolean(d.initialized));
+          setMfaRequired(d.mfaRequired !== false);
           setBootstrapSecretConfigured(Boolean(d.bootstrapSecretConfigured));
           if (!d.initialized && d.signupAllowed) {
             setShowBootstrap(true);
@@ -61,6 +63,12 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    if (!mfaRequired && pathname === "/mfa") {
+      navigate("/login", { replace: true });
+    }
+  }, [mfaRequired, pathname, navigate]);
+
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -69,7 +77,7 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
       return;
     }
 
-    if (pathname === "/login" && !totpCode.trim()) {
+    if (mfaRequired && pathname === "/login" && !totpCode.trim()) {
       navigate("/mfa");
       return;
     }
@@ -82,7 +90,7 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
         body: JSON.stringify({
           username: username.trim(),
           password,
-          totpCode: totpCode.trim() || undefined
+          totpCode: mfaRequired ? totpCode.trim() || undefined : undefined
         })
       });
       const text = await res.text();
@@ -153,7 +161,7 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
     }
   };
 
-  const isMfaStep = pathname === "/mfa";
+  const isMfaStep = mfaRequired && pathname === "/mfa";
 
   return (
     <div className="auth">
@@ -187,8 +195,12 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
           <div className="safeguard">
             <KeyRound size={18} />
             <div>
-              <strong>RFC-6238 Hardware/App TOTP MFA</strong>
-              <span>Mandatory 6-digit authenticator challenge on operator credentials.</span>
+              <strong>{mfaRequired ? "RFC-6238 Hardware/App TOTP MFA" : "Local Test Mode (Loopback Only)"}</strong>
+              <span>
+                {mfaRequired
+                  ? "Mandatory 6-digit authenticator challenge on operator credentials."
+                  : "TOTP 2-step verification is turned off for local password-only testing."}
+              </span>
             </div>
           </div>
           <div className="safeguard">
@@ -215,15 +227,26 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
           {bsCreated && (
             <div className="secret-box" role="status">
               <div className="secret-title">
-                <KeyRound size={17} /> Initial Super-Admin Created — Enroll TOTP Authenticator Now
+                <KeyRound size={17} />{" "}
+                {mfaRequired && bsCreated.mfaRequired !== false
+                  ? "Initial Super-Admin Created — Enroll TOTP Authenticator Now"
+                  : "Initial Super-Admin Created — Ready to Sign In"}
               </div>
-              <div className="secret-desc">
-                Save this one-time Base32 secret in Google Authenticator or Microsoft Authenticator before signing in:
-              </div>
-              <div className="secret-key">
-                <code>{bsCreated.totpSecretBase32}</code>
-                <CopyButton value={bsCreated.totpSecretBase32} label="Copy Base32 Secret" />
-              </div>
+              {mfaRequired && bsCreated.mfaRequired !== false ? (
+                <>
+                  <div className="secret-desc">
+                    Save this one-time Base32 secret in Google Authenticator or Microsoft Authenticator before signing in:
+                  </div>
+                  <div className="secret-key">
+                    <code>{bsCreated.totpSecretBase32}</code>
+                    <CopyButton value={bsCreated.totpSecretBase32} label="Copy Base32 Secret" />
+                  </div>
+                </>
+              ) : (
+                <div className="secret-desc">
+                  TOTP is disabled for local testing. Sign in below using <strong>{bsCreated.username}</strong> and your password.
+                </div>
+              )}
             </div>
           )}
 
@@ -231,11 +254,13 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
               <h2 style={{ margin: 0 }}>{isMfaStep ? "MFA Verification" : "Operator Sign In"}</h2>
               <span className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
-                {isMfaStep ? "STEP 2 / TOTP" : "STEP 1 / CREDENTIALS"}
+                {!mfaRequired ? "LOCAL / PASSWORD" : isMfaStep ? "STEP 2 / TOTP" : "STEP 1 / CREDENTIALS"}
               </span>
             </div>
             <p className="hint" style={{ marginTop: 0 }}>
-              {isMfaStep
+              {!mfaRequired
+                ? "Sign in with your Platform Operations username and password."
+                : isMfaStep
                 ? "Enter the 6-digit RFC-6238 authenticator code for your operator identity."
                 : "Authenticate as a Platform Operations Administrator. Enter TOTP now or verify on /mfa."}
             </p>
@@ -279,18 +304,20 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
                 </>
               )}
 
-              <label className="field">
-                <span>TOTP Authenticator Code (6 Digits)</span>
-                <input
-                  className="mono"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="000000"
-                  required={isMfaStep}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
-                />
-              </label>
+              {mfaRequired && (
+                <label className="field">
+                  <span>TOTP Authenticator Code (6 Digits)</span>
+                  <input
+                    className="mono"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="000000"
+                    required={isMfaStep}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
+                  />
+                </label>
+              )}
 
               {isMfaStep && !username && (
                 <div className="hint">
@@ -302,6 +329,8 @@ export function AdminAuthGate({ theme, onToggleTheme, onAuthenticated }: Props) 
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
                   {busy
                     ? "Verifying..."
+                    : !mfaRequired
+                    ? "Sign In to Console"
                     : isMfaStep || totpCode.trim().length > 0
                     ? "Verify MFA & Unlock Console"
                     : "Continue to MFA Verification"}

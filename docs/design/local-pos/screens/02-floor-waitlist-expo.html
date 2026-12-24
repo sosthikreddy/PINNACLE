@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE Master POS &amp; Store Hub — Floor Plan, Waitlist &amp; Kitchen Expo</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#ffdad6",
+            "on-secondary": "#ffffff",
+            "surface-container-highest": "#e0e3e5",
+            "outline-variant": "#c6c6cd",
+            "primary-container": "#131b2e",
+            "on-primary-fixed-variant": "#3f465c",
+            "secondary-fixed-dim": "#e9c349",
+            "secondary-container": "#fed65b",
+            "surface-dim": "#d8dadc",
+            "primary-fixed": "#dae2fd",
+            "surface": "#f7f9fb",
+            "surface-container-low": "#f2f4f6",
+            "inverse-surface": "#2d3133",
+            "surface-variant": "#e0e3e5",
+            "inverse-on-surface": "#eff1f3",
+            "on-secondary-fixed": "#241a00",
+            "on-primary-fixed": "#131b2e",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#45464d",
+            "primary-fixed-dim": "#bec6e0",
+            "on-surface": "#191c1e",
+            "tertiary-fixed": "#85f8c4",
+            "secondary": "#735c00",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-container": "#eceef0",
+            "primary": "#000000",
+            "on-secondary-container": "#745c00",
+            "tertiary-container": "#002114",
+            "on-background": "#191c1e",
+            "on-tertiary": "#ffffff",
+            "surface-tint": "#565e74",
+            "background": "#f7f9fb",
+            "surface-bright": "#f7f9fb",
+            "tertiary-fixed-dim": "#68dba9",
+            "on-tertiary-container": "#069669",
+            "surface-container-high": "#e6e8ea",
+            "tertiary": "#000000",
+            "on-tertiary-fixed-variant": "#005137",
+            "on-primary-container": "#7c839b",
+            "inverse-primary": "#bec6e0",
+            "on-tertiary-fixed": "#002114",
+            "outline": "#76777d",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#574500",
+            "secondary-fixed": "#ffe088"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "margin": "1.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.5rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "mono-lg": ["JetBrains Mono"],
+            "body-sm": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "mono-md": ["JetBrains Mono"],
+            "mono-sm": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "mono-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "mono-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .floor-canvas-dots {
+      background-image: radial-gradient(#c6c6cd 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased h-screen flex flex-col overflow-hidden">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface flex justify-between items-center w-full px-6 h-16 shrink-0 z-20 shadow-sm">
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">restaurant</span>
+</div>
+<span class="text-title-md font-title-md font-bold text-primary dark:text-inverse-primary tracking-tight">PINNACLE Master POS &amp; Store Hub</span>
+</div>
+<div class="hidden lg:flex items-center gap-2 pl-4">
+<span class="px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Outlet: Flagship</span>
+<span class="px-3 py-1.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+          PostgreSQL Store Hub: Online
+        </span>
+<span class="px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface font-mono-sm text-mono-sm">Shift Float: $500.00</span>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="h-11 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-all duration-150 active:scale-[0.98] flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+        Pop-Out Token Screen
+      </button>
+<button class="h-11 px-4 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:opacity-95 transition-all duration-150 active:scale-[0.98] flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">cloud_sync</span>
+        Sync Cloud
+      </button>
+<div class="flex items-center gap-1 pl-2">
+<button aria-label="Toggle theme" class="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[20px]">dark_mode</span>
+</button>
+<button aria-label="Switch terminal" class="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[20px]">swap_horiz</span>
+</button>
+</div>
+<img class="w-10 h-10 rounded-full object-cover border border-outline-variant" data-alt="A clean, high-contrast studio portrait of a hospitality shift manager in crisp dark formal attire against a neutral light-gray background, illuminated by soft diffused studio lighting matching a minimalist corporate POS aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCML4AVhqRnMSbnzKt4xoil729SpW7VwGgeEnRpbJiHgoRoq-OAm3p_NSWwIjzY3bQ94fvpTxcLDezxp6sRzF-Fbzmn_ZSW59qkLOsmE-S-cHQp8ZOJ0totpht4o8-TD6D8cWCXqRzQ7sib7V7pfLoZddCAHB3MBbPMW7ePlSdFfpoVSqpMsIcIm7VUMavnTidDU2MhGQtvBvoVFptU-FBgKzeV5PjdUDZYU6Y1E8LxhfVrSGBog6hOAbb9HeNIAGA"/>
+</div>
+</header>
+<!-- Main Shell Body -->
+<div class="flex flex-1 min-h-0 overflow-hidden">
+<!-- SideNavBar (9-item Left Rail Navigation) -->
+<aside class="bg-surface-container-lowest dark:bg-inverse-surface border-r border-outline-variant dark:border-outline flex flex-col justify-between w-64 py-4 px-3 h-full shrink-0">
+<nav class="flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">point_of_sale</span>
+<span>Counter Billing</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-primary dark:text-inverse-primary font-bold border-l-4 border-primary dark:border-inverse-primary bg-surface-container-low font-label-lg text-label-lg transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">table_restaurant</span>
+<span>Floor &amp; Tables</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">receipt_long</span>
+<span>KOT &amp; Token Display</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">restaurant_menu</span>
+<span>Menu &amp; CSV Studio</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+<span>Day-End &amp; Khata</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">inventory_2</span>
+<span>Inventory &amp; POs</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">print</span>
+<span>Printers &amp; Staff</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">storefront</span>
+<span>Hospitality Verticals</span>
+</a>
+<a class="flex items-center gap-3 px-3 h-11 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">hub</span>
+<span>License &amp; LAN Hub</span>
+</a>
+</nav>
+<!-- Bottom Operator Profile -->
+<div class="pt-3 border-t border-outline-variant flex items-center gap-3 px-2">
+<img class="w-10 h-10 rounded-full object-cover border border-outline-variant shrink-0" data-alt="A professional headshot of a restaurant shift manager wearing a tailored dark blazer, soft natural studio lighting, clean minimalist ivory background, sharp focus, corporate hospitality aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBtnRSCzTczfzv4veP4RZa5d8u7W6_qGnmh3QusEwvxTMy4mhtEehQBFyvxdi76f1Tw3e7OqaEwvApShIsGwq733z-xunBfuX2jctYGieVEBSveFe_nfo-1NMWxIgrZOV36s2-XXPk8ktmu90bKOnLRkWrYL8kOAhaDGDJzIWB0Byckzho6UB6UZdnOwubsCILW5MZr2eMGGbA49lTMWvkjB-Htlqvdu6KeFT2dBGFzpjq-XySulcZOCuTlnZBRHFg"/>
+<div class="min-w-0">
+<p class="font-title-md text-title-md text-on-surface truncate">Shift Manager</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Terminal #01</p>
+</div>
+</div>
+</aside>
+<!-- Main Workspace -->
+<main class="flex-1 flex flex-col min-w-0 bg-surface p-6 gap-4 overflow-hidden">
+<!-- 1. Top Action Bar -->
+<div class="flex flex-wrap items-center justify-between gap-4 shrink-0">
+<div class="flex items-center gap-2 bg-surface-container-lowest p-1.5 rounded-xl border border-outline-variant">
+<button class="zone-tab h-10 px-4 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg transition-all duration-150" data-zone="all" type="button">All Zones</button>
+<button class="zone-tab h-10 px-4 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-all duration-150" data-zone="main" type="button">Main Dining</button>
+<button class="zone-tab h-10 px-4 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-all duration-150" data-zone="patio" type="button">Patio</button>
+<button class="zone-tab h-10 px-4 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-all duration-150" data-zone="bar" type="button">Bar Lounge</button>
+</div>
+<div class="flex items-center gap-3">
+<div class="hidden xl:flex items-center gap-4 mr-2 text-label-sm font-label-sm">
+<span class="flex items-center gap-1.5 text-on-tertiary-container">
+<span class="w-2.5 h-2.5 rounded-full bg-on-tertiary-container"></span> Available (4)
+            </span>
+<span class="flex items-center gap-1.5 text-on-secondary-container">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span> Occupied (3)
+            </span>
+<span class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-2.5 h-2.5 rounded-full bg-outline"></span> Reserved (2)
+            </span>
+</div>
+<button class="h-11 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-all duration-150 active:scale-[0.98] flex items-center gap-2" type="button">
+            + Add Floor Table
+          </button>
+<button class="h-11 px-5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:opacity-95 transition-all duration-150 active:scale-[0.98] flex items-center gap-2" onclick="showToast('Floor layout saved to PostgreSQL Store Hub')" type="button">
+<span class="material-symbols-outlined text-[18px]">save</span>
+            Save Floor Layout
+          </button>
+</div>
+</div>
+<!-- 2. Split Workspace: Left Interactive Floor Canvas + Right Expo & Waitlist Column -->
+<div class="flex-1 grid grid-cols-12 gap-4 min-h-0">
+<!-- Center/Left Interactive Visual Floor Canvas (8 Columns) -->
+<section class="col-span-12 lg:col-span-8 bg-surface-container-lowest rounded-xl border border-outline-variant floor-canvas-dots p-5 overflow-y-auto flex flex-col gap-5">
+<div class="flex items-center justify-between">
+<div>
+<h1 class="font-headline-sm text-headline-sm text-on-surface">Interactive Floor Canvas</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Select any table to inspect active KOT, transfer guests, or open counter billing.</p>
+</div>
+<span class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant font-mono-sm text-mono-sm">9 Tables • 38 Total Seats</span>
+</div>
+<!-- Table Cards Grid -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" id="floor-grid">
+<!-- T-01: Occupied -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-secondary p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="main">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">T-01</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Main Dining • 4 Guests</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container/40 text-on-secondary-container font-mono-sm text-mono-sm">24m</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant/60">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Running Total</span>
+<span class="font-mono-md text-mono-md text-on-surface font-semibold">₹1,420.00</span>
+</div>
+<button class="w-full h-11 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:opacity-95 transition-all active:scale-[0.98]" type="button">
+                Open Ticket in Counter
+              </button>
+</div>
+<!-- T-02: Available -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-on-tertiary-container p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="main">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">T-02</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Main Dining • 4 Seats</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed/40 text-on-tertiary-container font-label-sm text-label-sm">Available</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span>Ready for seating</span>
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container">check_circle</span>
+</div>
+</div>
+<!-- T-03: Occupied -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-secondary p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="main">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">T-03</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Main Dining • 6 Guests</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container/40 text-on-secondary-container font-mono-sm text-mono-sm">41m</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant/60">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Running Total</span>
+<span class="font-mono-md text-mono-md text-on-surface font-semibold">₹3,280.00</span>
+</div>
+<button class="w-full h-11 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:opacity-95 transition-all active:scale-[0.98]" type="button">
+                Open Ticket in Counter
+              </button>
+</div>
+<!-- T-04: Occupied -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-secondary p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="main">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">T-04</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Main Dining • 2 Guests</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container/40 text-on-secondary-container font-mono-sm text-mono-sm">12m</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant/60">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Running Total</span>
+<span class="font-mono-md text-mono-md text-on-surface font-semibold">₹890.00</span>
+</div>
+<button class="w-full h-11 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:opacity-95 transition-all active:scale-[0.98]" type="button">
+                Open Ticket in Counter
+              </button>
+</div>
+<!-- T-05: Available -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-on-tertiary-container p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="main">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">T-05</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Main Dining • 4 Seats</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed/40 text-on-tertiary-container font-label-sm text-label-sm">Available</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span>Ready for seating</span>
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container">check_circle</span>
+</div>
+</div>
+<!-- T-06: Reserved -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-low border-2 border-outline p-4 flex flex-col justify-between gap-3 hover:bg-surface-container transition-all duration-150" data-zone="main">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">T-06</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Main Dining • 6 Seats</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm">Reserved</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface font-medium">A. Sharma</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">20:30</span>
+</div>
+</div>
+<!-- P-01: Available -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-on-tertiary-container p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="patio">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">P-01</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Patio • 4 Seats</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed/40 text-on-tertiary-container font-label-sm text-label-sm">Available</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span>Ready for seating</span>
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container">check_circle</span>
+</div>
+</div>
+<!-- P-02: Reserved -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-low border-2 border-outline p-4 flex flex-col justify-between gap-3 hover:bg-surface-container transition-all duration-150" data-zone="patio">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">P-02</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Patio • 4 Seats</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm">Reserved</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface font-medium">R. Kapoor</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">21:00</span>
+</div>
+</div>
+<!-- B-02: Available -->
+<div class="table-card cursor-pointer rounded-xl bg-surface-container-lowest border-2 border-on-tertiary-container p-4 flex flex-col justify-between gap-3 hover:bg-surface-container-low transition-all duration-150" data-zone="bar">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface">B-02</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Bar Lounge • 2 Seats</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed/40 text-on-tertiary-container font-label-sm text-label-sm">Available</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span>Ready for seating</span>
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container">check_circle</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Split Column with Two Stacked Panels (4 Columns) -->
+<aside class="col-span-12 lg:col-span-4 flex flex-col gap-4 min-h-0">
+<!-- Top Panel: Kitchen Expo / Pass Pacing & Station Load Throttling -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-3 shrink-0">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Kitchen Expo &amp; Pass Pacing</h2>
+<span class="font-label-sm text-label-sm text-on-tertiary-container bg-tertiary-fixed/30 px-2.5 py-1 rounded-full">Pacing Normal</span>
+</div>
+<!-- Station Load Pills -->
+<div class="flex flex-wrap gap-2">
+<span class="px-2.5 py-1.5 rounded-lg bg-tertiary-fixed/30 text-on-tertiary-fixed-variant font-mono-sm text-mono-sm flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+                Tandoor 2/8 OK
+              </span>
+<span class="px-2.5 py-1.5 rounded-lg bg-tertiary-fixed/30 text-on-tertiary-fixed-variant font-mono-sm text-mono-sm flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+                Main Kitchen 4/10 OK
+              </span>
+<span class="px-2.5 py-1.5 rounded-lg bg-tertiary-fixed/30 text-on-tertiary-fixed-variant font-mono-sm text-mono-sm flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+                Bar 1/6 OK
+              </span>
+</div>
+<!-- Held Pass Trays List -->
+<div class="flex flex-col gap-2 pt-1">
+<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">KOT #4092 • Table T-01</p>
+<p class="font-mono-sm text-mono-sm text-on-secondary-container">Hold Timer: 03:45</p>
+</div>
+<button class="h-11 px-3 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm hover:opacity-95 transition-all active:scale-[0.98] shrink-0" onclick="showToast('Waiter pinged for KOT #4092 (T-01)')" type="button">
+                  Tray Ready -&gt; Ping Waiter
+                </button>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">KOT #4089 • Table T-03</p>
+<p class="font-mono-sm text-mono-sm text-on-secondary-container">Hold Timer: 01:20</p>
+</div>
+<button class="h-11 px-3 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm hover:opacity-95 transition-all active:scale-[0.98] shrink-0" onclick="showToast('Waiter pinged for KOT #4089 (T-03)')" type="button">
+                  Tray Ready -&gt; Ping Waiter
+                </button>
+</div>
+</div>
+</div>
+<!-- Bottom Panel: Guest Waitlist & Deposit Queue -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex-1 flex flex-col gap-3 min-h-0">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Guest Waitlist &amp; Deposit Queue</h2>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">2 Parties</span>
+</div>
+<!-- Compact Inline Form -->
+<form class="grid grid-cols-12 gap-2" onsubmit="addWaitlistParty(event)">
+<input class="col-span-5 h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-body-md font-body-md focus:border-primary focus:ring-1 focus:ring-primary" id="wl-name" placeholder="Guest Name" required="" type="text"/>
+<input class="col-span-3 h-11 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-body-md font-body-md focus:border-primary focus:ring-1 focus:ring-primary" id="wl-size" min="1" placeholder="Party Size" required="" type="number"/>
+<input class="col-span-4 h-11 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-body-md font-body-md focus:border-primary focus:ring-1 focus:ring-primary" id="wl-deposit" min="0" placeholder="Deposit ₹" type="number"/>
+<button class="col-span-12 h-11 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-all active:scale-[0.98]" type="submit">
+                + Add Waitlist / Deposit
+              </button>
+</form>
+<!-- Queued Guests List -->
+<div class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1" id="waitlist-container">
+<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<p class="font-label-lg text-label-lg text-on-surface truncate">Vikram Mehta</p>
+<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-container font-mono-sm text-mono-sm">₹500 Paid</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">4 Guests • Wait: 14m</p>
+</div>
+<button class="h-11 px-3 rounded-lg bg-on-tertiary-container text-on-tertiary font-label-sm text-label-sm hover:opacity-95 transition-all active:scale-[0.98] shrink-0" onclick="showToast('SMS/WhatsApp sent to Vikram Mehta')" type="button">
+                  Ping Table Ready
+                </button>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<p class="font-label-lg text-label-lg text-on-surface truncate">Neha Singhania</p>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container/40 text-on-secondary-container font-mono-sm text-mono-sm">No Deposit</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">2 Guests • Wait: 08m</p>
+</div>
+<button class="h-11 px-3 rounded-lg bg-on-tertiary-container text-on-tertiary font-label-sm text-label-sm hover:opacity-95 transition-all active:scale-[0.98] shrink-0" onclick="showToast('SMS/WhatsApp sent to Neha Singhania')" type="button">
+                  Ping Table Ready
+                </button>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+<!-- Subtle Toast Notification -->
+<div class="fixed bottom-6 right-6 z-50 hidden px-4 py-3 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg shadow-lg" id="toast"></div>
+<script>
+    // Zone filtering
+    const zoneTabs = document.querySelectorAll('.zone-tab');
+    const tableCards = document.querySelectorAll('.table-card');
+
+    zoneTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const selectedZone = tab.getAttribute('data-zone');
+
+        zoneTabs.forEach(t => {
+          t.classList.remove('bg-primary-container', 'text-on-primary');
+          t.classList.add('text-on-surface-variant', 'hover:bg-surface-container');
+        });
+        tab.classList.add('bg-primary-container', 'text-on-primary');
+        tab.classList.remove('text-on-surface-variant', 'hover:bg-surface-container');
+
+        tableCards.forEach(card => {
+          if (selectedZone === 'all' || card.getAttribute('data-zone') === selectedZone) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+    });
+
+    // Add Waitlist Party
+    function addWaitlistParty(e) {
+      e.preventDefault();
+      const name = document.getElementById('wl-name').value.trim();
+      const size = document.getElementById('wl-size').value.trim();
+      const deposit = document.getElementById('wl-deposit').value.trim();
+      if (!name || !size) return;
+
+      const badge = deposit && Number(deposit) > 0
+        ? `<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-container font-mono-sm text-mono-sm">₹${deposit} Paid</span>`
+        : `<span class="px-2 py-0.5 rounded-full bg-secondary-container/40 text-on-secondary-container font-mono-sm text-mono-sm">No Deposit</span>`;
+
+      const container = document.getElementById('waitlist-container');
+      const item = document.createElement('div');
+      item.className = 'p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2';
+      item.innerHTML = `
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <p class="font-label-lg text-label-lg text-on-surface truncate">${name}</p>
+            ${badge}
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">${size} Guests • Wait: 01m</p>
+        </div>
+        <button type="button" onclick="showToast('SMS/WhatsApp sent to ${name}')" class="h-11 px-3 rounded-lg bg-on-tertiary-container text-on-tertiary font-label-sm text-label-sm hover:opacity-95 transition-all active:scale-[0.98] shrink-0">
+          Ping Table Ready
+        </button>
+      `;
+      container.prepend(item);
+      e.target.reset();
+      showToast(`${name} added to waitlist`);
+    }
+
+    // Toast helper
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+  </script>
+</body></html>

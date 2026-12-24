@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PINNACLE Master POS &amp; Store Hub — Menu &amp; CSV Studio</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed-dim": "#bec6e0",
+            "surface-container-high": "#e6e8ea",
+            "on-tertiary-fixed": "#002114",
+            "on-secondary": "#ffffff",
+            "secondary-fixed": "#ffe088",
+            "on-secondary-fixed": "#241a00",
+            "surface-bright": "#f7f9fb",
+            "outline-variant": "#c6c6cd",
+            "background": "#f7f9fb",
+            "error-container": "#ffdad6",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#eff1f3",
+            "surface-dim": "#d8dadc",
+            "surface": "#f7f9fb",
+            "inverse-surface": "#2d3133",
+            "primary": "#000000",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-surface": "#191c1e",
+            "surface-container-low": "#f2f4f6",
+            "tertiary": "#000000",
+            "primary-container": "#131b2e",
+            "inverse-primary": "#bec6e0",
+            "surface-variant": "#e0e3e5",
+            "surface-container": "#eceef0",
+            "on-background": "#191c1e",
+            "on-secondary-fixed-variant": "#574500",
+            "tertiary-container": "#002114",
+            "on-tertiary-fixed-variant": "#005137",
+            "on-secondary-container": "#745c00",
+            "surface-tint": "#565e74",
+            "tertiary-fixed-dim": "#68dba9",
+            "tertiary-fixed": "#85f8c4",
+            "secondary-fixed-dim": "#e9c349",
+            "error": "#ba1a1a",
+            "primary-fixed": "#dae2fd",
+            "surface-container-highest": "#e0e3e5",
+            "on-primary": "#ffffff",
+            "on-error": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "secondary-container": "#fed65b",
+            "on-tertiary-container": "#069669",
+            "on-primary-container": "#7c839b",
+            "on-surface-variant": "#45464d",
+            "on-primary-fixed": "#131b2e",
+            "on-error-container": "#93000a",
+            "secondary": "#735c00",
+            "outline": "#76777d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-lg": "1.5rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-md": ["Inter"],
+            "mono-md": ["JetBrains Mono"],
+            "mono-lg": ["JetBrains Mono"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "mono-sm": ["JetBrains Mono"],
+            "title-md": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "mono-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "mono-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-40 flex justify-between items-center w-full px-6 h-16 bg-surface-container-lowest dark:bg-inverse-surface shadow-sm">
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined">restaurant_menu</span>
+</div>
+<span class="text-title-md font-title-md font-bold text-primary dark:text-inverse-primary tracking-tight">PINNACLE Master POS &amp; Store Hub</span>
+</div>
+<nav class="hidden xl:flex items-center gap-3 pl-4 border-l border-outline-variant">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+            Outlet: Flagship
+          </span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+            PostgreSQL Store Hub: Online
+          </span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface font-mono-sm text-mono-sm">
+            Shift Float: $500.00
+          </span>
+</nav>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">open_in_new</span>
+          Pop-Out Token Screen
+        </button>
+<button class="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">cloud_sync</span>
+          Sync Cloud
+        </button>
+<button aria-label="Toggle dark mode" class="w-10 h-10 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-[0.98] transition-all duration-150" id="darkModeToggle" type="button">
+<span class="material-symbols-outlined">dark_mode</span>
+</button>
+<button aria-label="Switch terminal" class="w-10 h-10 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">swap_horiz</span>
+</button>
+<div class="pl-2 border-l border-outline-variant flex items-center">
+<img alt="Staff operator avatar" class="w-9 h-9 rounded-full object-cover border border-outline-variant" data-alt="Close-up studio portrait of a poised hospitality shift manager in a crisp dark charcoal blazer against a clean, softly lit ivory studio background. High-contrast corporate minimalist aesthetic with natural skin tones and sharp focus, matching a modern luxury POS software interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBYf0x-b8-n562scMoCgeHZdrXdXm4Nn0xdB9wAD_zJTdgzkmNEtXVnaghmyFXmYs5RU7jvyOgnLrX1nXT2auX0xppBjLBNF6nPjzdiBiRUQLqHx6NpisfWdEosf4FeaG609qxbqOYas0iQWLALwW2OumpGMc6nq8JxkCw6VYH1Vg0vVr8BeHiLDBDhcF_xBJfqO5Nt2K9gag2aR0cPStF7kCSEfct1C1UjNnrYVXxt_UTlHU16UwmoMBOpB6dyRpI"/>
+</div>
+</div>
+</header>
+<!-- Main Shell: SideNavBar + Workspace -->
+<div class="flex flex-1 min-h-0">
+<!-- SideNavBar -->
+<aside class="hidden lg:flex flex-col justify-between w-64 py-4 px-3 bg-surface-container-lowest dark:bg-inverse-surface border-r border-outline-variant dark:border-outline shrink-0">
+<div class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">point_of_sale</span>
+<span>Counter Billing</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">table_restaurant</span>
+<span>Floor &amp; Tables</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">receipt_long</span>
+<span>KOT &amp; Token Display</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-surface-container-low text-primary dark:text-inverse-primary font-bold border-l-4 border-primary dark:border-inverse-primary font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">restaurant_menu</span>
+<span>Menu &amp; CSV Studio</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">account_balance_wallet</span>
+<span>Day-End &amp; Khata</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>Inventory &amp; POs</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">print</span>
+<span>Printers &amp; Staff</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">storefront</span>
+<span>Hospitality Verticals</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">hub</span>
+<span>License &amp; LAN Hub</span>
+</a>
+</div>
+<div class="pt-4 border-t border-outline-variant flex items-center gap-3 px-2">
+<img alt="Operator profile avatar" class="w-10 h-10 rounded-full object-cover border border-outline-variant" data-alt="Minimalist editorial headshot of a hospitality terminal operator wearing smart-casual attire, illuminated by soft natural daylight against a clean neutral gray backdrop. Crisp corporate aesthetic with high-contrast clarity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBT74vEQcjkXbe4TAJlye01xC8FDLmL25KHbNSbiR4Pvmn43MuXby33AS_UiopdLGvS-_pOf8XV--nAzG041J6ogHHptuXJgL-MfDJpVn7U698iUHRlzZcJZQatl7WV3AkrcFCaPj8NIlywc2Rff-UtXQZhykmHZcVN_w0Rsg3YSx0ERJBW4ImuVjoaDusmuTgHwWE-uFVnyuYXHz4Gl845lM-uZCcUVQd8y2aQ1tEvR04oD9cQLUs5SyThzUDXJnc"/>
+<div class="min-w-0">
+<p class="font-title-md text-title-md text-on-surface truncate">Shift Manager</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant truncate">Terminal #01</p>
+</div>
+</div>
+</aside>
+<!-- Main Workspace -->
+<main class="flex-1 p-6 space-y-6 overflow-x-hidden">
+<!-- 1. Action Header -->
+<section class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Menu &amp; CSV Studio</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">Manage single-dish SKUs, GST/HSN tax slabs, bulk CSV imports, and aggregator pricing rules.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2.5">
+<button class="inline-flex items-center gap-2 h-11 px-4 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container active:scale-[0.98] transition-all duration-150" id="focusQuickAddBtn" type="button">
+<span class="material-symbols-outlined">add</span>
+              + Add Dish / Item
+            </button>
+<button class="inline-flex items-center gap-2 h-11 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">auto_awesome</span>
+              Load Starter Hospitality Menu
+            </button>
+<button class="inline-flex items-center gap-2 h-11 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">download</span>
+              Download CSV Template
+            </button>
+<button class="inline-flex items-center gap-2 h-11 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">table_view</span>
+              Export CSV
+            </button>
+<button class="inline-flex items-center gap-2 h-11 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined">code</span>
+              Export JSON
+            </button>
+<button class="inline-flex items-center gap-2 h-11 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" id="toggleInlineEditBtn" type="button">
+<span class="material-symbols-outlined">edit_note</span>
+              Toggle Inline Spreadsheet Edit
+            </button>
+</div>
+</section>
+<!-- 2. Top Split / Two-Column Section -->
+<section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+<!-- Left/Main Card: Single-Dish Quick Add / Edit -->
+<div class="xl:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between pb-4 mb-5 border-b border-outline-variant">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary">skillet</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Single-Dish Quick Add / Edit</h2>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-mono-sm text-mono-sm">HSN/GST Ready</span>
+</div>
+<form class="grid grid-cols-1 sm:grid-cols-12 gap-4" id="singleDishForm">
+<div class="sm:col-span-4">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishSku">SKU</label>
+<input class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-mono-md text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishSku" type="text" value="SKU-101"/>
+</div>
+<div class="sm:col-span-8">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishName">Dish Name</label>
+<input class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishName" type="text" value="Paneer Tikka Angara"/>
+</div>
+<div class="sm:col-span-4">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishCategory">Category</label>
+<select class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishCategory">
+<option selected="">Starters</option>
+<option>Mains</option>
+<option>Breads</option>
+<option>Beverages</option>
+<option>Combos</option>
+<option>Desserts</option>
+</select>
+</div>
+<div class="sm:col-span-3">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishPrice">Base Price (INR)</label>
+<input class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-mono-md text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishPrice" type="text" value="₹345.00"/>
+</div>
+<div class="sm:col-span-2">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishGst">GST %</label>
+<input class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-mono-md text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishGst" type="text" value="5%"/>
+</div>
+<div class="sm:col-span-3">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishHsn">HSN/SAC Code</label>
+<input class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-mono-md text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishHsn" type="text" value="996331"/>
+</div>
+<div class="sm:col-span-5">
+<span class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5">Dietary Tag</span>
+<div class="grid grid-cols-3 gap-2">
+<label class="cursor-pointer">
+<input checked="" class="peer sr-only" name="dietary" type="radio" value="VEG"/>
+<div class="h-12 rounded-lg border border-outline-variant flex items-center justify-center gap-1.5 font-label-sm text-label-sm text-on-surface-variant peer-checked:border-primary peer-checked:bg-surface-container-low peer-checked:text-on-surface">
+<span class="w-2.5 h-2.5 rounded-full bg-on-tertiary-container"></span>
+                      VEG
+                    </div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="dietary" type="radio" value="NON-VEG"/>
+<div class="h-12 rounded-lg border border-outline-variant flex items-center justify-center gap-1.5 font-label-sm text-label-sm text-on-surface-variant peer-checked:border-primary peer-checked:bg-surface-container-low peer-checked:text-on-surface">
+<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+                      NON-VEG
+                    </div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="dietary" type="radio" value="EGG"/>
+<div class="h-12 rounded-lg border border-outline-variant flex items-center justify-center gap-1.5 font-label-sm text-label-sm text-on-surface-variant peer-checked:border-primary peer-checked:bg-surface-container-low peer-checked:text-on-surface">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-fixed-dim"></span>
+                      EGG
+                    </div>
+</label>
+</div>
+</div>
+<div class="sm:col-span-4">
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5" for="dishStation">Kitchen Station</label>
+<select class="w-full h-12 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="dishStation">
+<option selected="">Tandoor</option>
+<option>Main Kitchen</option>
+<option>Bar</option>
+<option>Cold Pantry</option>
+</select>
+</div>
+<div class="sm:col-span-3 flex flex-col justify-end">
+<label class="h-12 px-3 rounded-lg border border-outline-variant flex items-center justify-between cursor-pointer bg-surface-container-low/50">
+<span class="font-label-sm text-label-sm text-on-surface">86 Available</span>
+<input checked="" class="sr-only peer" id="dishAvailable" type="checkbox"/>
+<div class="w-10 h-6 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</div>
+<div class="sm:col-span-12 pt-2 flex items-center justify-end gap-3">
+<button class="h-11 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="reset">
+                  Reset
+                </button>
+<button class="h-11 px-6 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container active:scale-[0.98] transition-all duration-150 inline-flex items-center gap-2" type="submit">
+<span class="material-symbols-outlined">save</span>
+                  Save Dish
+                </button>
+</div>
+</form>
+</div>
+<!-- Right Card: Bulk CSV Upload & Undo Batches -->
+<div class="xl:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between pb-4 mb-4 border-b border-outline-variant">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary">upload_file</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Bulk CSV Upload &amp; Undo Batches</h2>
+</div>
+</div>
+<!-- Dropzone -->
+<label class="flex flex-col items-center justify-center p-5 border-2 border-dashed border-outline-variant rounded-xl bg-surface-container-low/60 hover:bg-surface-container-low cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant mb-2">cloud_upload</span>
+<span class="font-label-lg text-label-lg text-on-surface">Choose CSV file or drag &amp; drop</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-1">Supports UTF-8 .csv up to 10,000 SKUs</span>
+<input accept=".csv" class="sr-only" type="file"/>
+</label>
+<div class="grid grid-cols-2 gap-3 mt-4">
+<button class="h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+                  Step A: Preview Changes
+                </button>
+<button class="h-11 px-3 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container active:scale-[0.98] transition-all duration-150" type="button">
+                  Step B: Commit Upload
+                </button>
+</div>
+</div>
+<!-- Recent Import Batches -->
+<div class="mt-5 pt-4 border-t border-outline-variant">
+<h3 class="font-label-lg text-label-lg text-on-surface mb-2.5">Recent Import Batches</h3>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-2 pr-2">Batch ID</th>
+<th class="py-2 px-2">Timestamp</th>
+<th class="py-2 px-2">Rows</th>
+<th class="py-2 px-2">Status</th>
+<th class="py-2 pl-2 text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm">
+<tr>
+<td class="py-2.5 pr-2 font-mono-sm text-mono-sm text-on-surface">#CSV-894</td>
+<td class="py-2.5 px-2 text-on-surface-variant">Today, 14:22</td>
+<td class="py-2.5 px-2 font-mono-sm text-mono-sm">48</td>
+<td class="py-2.5 px-2">
+<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">Committed</span>
+</td>
+<td class="py-2.5 pl-2 text-right">
+<button class="px-2.5 py-1 rounded-lg border border-outline-variant text-on-surface font-label-sm text-label-sm hover:bg-surface-container" type="button">Undo Batch</button>
+</td>
+</tr>
+<tr>
+<td class="py-2.5 pr-2 font-mono-sm text-mono-sm text-on-surface">#CSV-891</td>
+<td class="py-2.5 px-2 text-on-surface-variant">Yesterday, 19:05</td>
+<td class="py-2.5 px-2 font-mono-sm text-mono-sm">124</td>
+<td class="py-2.5 px-2">
+<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">Committed</span>
+</td>
+<td class="py-2.5 pl-2 text-right">
+<button class="px-2.5 py-1 rounded-lg border border-outline-variant text-on-surface font-label-sm text-label-sm hover:bg-surface-container" type="button">Undo Batch</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Searchable Interactive Catalog Table -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<!-- Search, Filters & Bulk Actions -->
+<div class="p-4 border-b border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div class="flex flex-1 flex-wrap items-center gap-3">
+<div class="relative flex-1 min-w-[260px]">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full h-11 pl-10 pr-4 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="catalogSearch" placeholder="Search by SKU, dish name, HSN, or station..." type="text"/>
+</div>
+<select class="h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface" id="categoryFilter">
+<option value="ALL">All Categories</option>
+<option value="Starters">Starters</option>
+<option value="Mains">Mains</option>
+<option value="Breads">Breads</option>
+<option value="Beverages">Beverages</option>
+</select>
+<select class="h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface" id="dietaryFilter">
+<option value="ALL">All Dietary</option>
+<option value="VEG">VEG</option>
+<option value="NON-VEG">NON-VEG</option>
+<option value="EGG">EGG</option>
+</select>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant mr-1">Bulk Actions:</span>
+<button class="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface font-label-sm text-label-sm hover:bg-surface-container" type="button">Price +% / -₹</button>
+<button class="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface font-label-sm text-label-sm hover:bg-surface-container" type="button">86 Out of Stock</button>
+<button class="h-10 px-3 rounded-lg bg-error-container text-on-error-container font-label-sm text-label-sm hover:opacity-90" type="button">Remove Selected</button>
+</div>
+</div>
+<!-- Data Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-3 px-4 w-10">
+<input class="w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" id="selectAllRows" type="checkbox"/>
+</th>
+<th class="py-3 px-3">SKU</th>
+<th class="py-3 px-3">Dish Name</th>
+<th class="py-3 px-3">Category</th>
+<th class="py-3 px-3 text-right">Base Price (INR)</th>
+<th class="py-3 px-3 text-right">GST %</th>
+<th class="py-3 px-3">HSN/SAC</th>
+<th class="py-3 px-3">Dietary</th>
+<th class="py-3 px-3">Kitchen Station</th>
+<th class="py-3 px-3 text-center">86 Available</th>
+<th class="py-3 px-4 text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-md text-body-md" id="catalogTableBody">
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Starters" data-dietary="VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-101</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Paneer Tikka Angara</td>
+<td class="py-3 px-3 text-on-surface-variant">Starters</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹345.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Tandoor</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Mains" data-dietary="NON-VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-102</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Butter Chicken</td>
+<td class="py-3 px-3 text-on-surface-variant">Mains</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹445.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container/60 text-on-error-container font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-error"></span>NON-VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Main Kitchen</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Breads" data-dietary="VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-103</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Garlic Naan</td>
+<td class="py-3 px-3 text-on-surface-variant">Breads</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹85.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Tandoor</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Mains" data-dietary="VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-104</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Dal Makhani</td>
+<td class="py-3 px-3 text-on-surface-variant">Mains</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹325.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Main Kitchen</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Mains" data-dietary="NON-VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-105</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Hyderabadi Chicken Biryani</td>
+<td class="py-3 px-3 text-on-surface-variant">Mains</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹410.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container/60 text-on-error-container font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-error"></span>NON-VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Main Kitchen</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Beverages" data-dietary="VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-106</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Masala Chai</td>
+<td class="py-3 px-3 text-on-surface-variant">Beverages</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹75.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Bar</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Breads" data-dietary="VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-107</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Tandoori Roti</td>
+<td class="py-3 px-3 text-on-surface-variant">Breads</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹55.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Tandoor</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-category="Beverages" data-dietary="VEG">
+<td class="py-3 px-4"><input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/></td>
+<td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">SKU-108</td>
+<td class="py-3 px-3 font-medium text-on-surface editable-cell">Mango Lassi</td>
+<td class="py-3 px-3 text-on-surface-variant">Beverages</td>
+<td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">₹145.00</td>
+<td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">5%</td>
+<td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">996331</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG
+                    </span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant">Cold Pantry</td>
+<td class="py-3 px-3 text-center">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+</label>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap">
+<button aria-label="Edit" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" type="button"><span class="material-symbols-outlined">edit</span></button>
+<button aria-label="Delete" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" type="button"><span class="material-symbols-outlined">delete</span></button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- 4. Bottom 3-Column Pricing Rules Cards -->
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Card 1: Combos / Thalis -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">bento</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Combos / Thalis</h3>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">2 Active</span>
+</div>
+<div class="space-y-3">
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant flex items-center justify-between">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Executive Veg Thali</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Dal Makhani + Paneer + 2 Roti + Rice</p>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface">₹299</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant flex items-center justify-between">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Tandoori Platter</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Assorted Kebabs + Mint Chutney</p>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface">₹649</span>
+</div>
+</div>
+</div>
+<button class="mt-4 w-full h-11 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+              + Create Combo
+            </button>
+</div>
+<!-- Card 2: Happy Hour Schedules -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">schedule</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Happy Hour Schedules</h3>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed-variant font-label-sm text-label-sm">Scheduled</span>
+</div>
+<div class="space-y-3">
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant flex items-center justify-between">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Bar &amp; Mocktails</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">16:00 – 19:00 Daily</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">20% Off</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant flex items-center justify-between">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Late Night Starters</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">22:30 – 23:45 Fri–Sun</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">15% Off</span>
+</div>
+</div>
+</div>
+<button class="mt-4 w-full h-11 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg hover:bg-surface-container active:scale-[0.98] transition-all duration-150" type="button">
+              + Add Schedule
+            </button>
+</div>
+<!-- Card 3: Swiggy / Zomato Channel Pricing -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">delivery_dining</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Swiggy / Zomato Channel Pricing</h3>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">Synced</span>
+</div>
+<div class="space-y-3">
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant flex items-center justify-between">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Swiggy &amp; Zomato</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Auto-round to nearest ₹5</p>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface">+18% Aggregator Markup</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant flex items-center justify-between">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Direct Web / QR Ordering</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Matches Dine-In Base Price</p>
+</div>
+<span class="font-mono-md text-mono-md text-on-tertiary-container">0% Markup</span>
+</div>
+</div>
+</div>
+<button class="mt-4 w-full h-11 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-2" type="button">
+<span class="material-symbols-outlined">sync</span>
+              Sync Channel Prices
+            </button>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    // Dark mode toggle
+    document.getElementById('darkModeToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    // Focus Quick Add
+    document.getElementById('focusQuickAddBtn').addEventListener('click', () => {
+      document.getElementById('dishSku').focus();
+    });
+
+    // Inline Spreadsheet Edit toggle
+    let inlineEditEnabled = false;
+    document.getElementById('toggleInlineEditBtn').addEventListener('click', (e) => {
+      inlineEditEnabled = !inlineEditEnabled;
+      document.querySelectorAll('.editable-cell').forEach(cell => {
+        cell.contentEditable = inlineEditEnabled;
+        cell.classList.toggle('bg-surface-container-low', inlineEditEnabled);
+        cell.classList.toggle('outline-dashed', inlineEditEnabled);
+        cell.classList.toggle('outline-1', inlineEditEnabled);
+        cell.classList.toggle('outline-outline', inlineEditEnabled);
+      });
+      e.currentTarget.classList.toggle('bg-primary', inlineEditEnabled);
+      e.currentTarget.classList.toggle('text-on-primary', inlineEditEnabled);
+    });
+
+    // Search & Filter Catalog Table
+    const searchInput = document.getElementById('catalogSearch');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const dietaryFilter = document.getElementById('dietaryFilter');
+    const rows = document.querySelectorAll('#catalogTableBody tr');
+
+    function filterTable() {
+      const q = searchInput.value.toLowerCase();
+      const cat = categoryFilter.value;
+      const diet = dietaryFilter.value;
+
+      rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        const rowCat = row.getAttribute('data-category');
+        const rowDiet = row.getAttribute('data-dietary');
+        const matchesSearch = text.includes(q);
+        const matchesCat = cat === 'ALL' || rowCat === cat;
+        const matchesDiet = diet === 'ALL' || rowDiet === diet;
+        row.style.display = (matchesSearch && matchesCat && matchesDiet) ? '' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', filterTable);
+    categoryFilter.addEventListener('change', filterTable);
+    dietaryFilter.addEventListener('change', filterTable);
+
+    // Select All Checkboxes
+    document.getElementById('selectAllRows').addEventListener('change', (e) => {
+      document.querySelectorAll('.row-checkbox').forEach(cb => {
+        cb.checked = e.target.checked;
+      });
+    });
+
+    // Single-Dish Form Submission
+    document.getElementById('singleDishForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const sku = document.getElementById('dishSku').value.trim();
+      const name = document.getElementById('dishName').value.trim();
+      const cat = document.getElementById('dishCategory').value;
+      const price = document.getElementById('dishPrice').value.trim();
+      const gst = document.getElementById('dishGst').value.trim();
+      const hsn = document.getElementById('dishHsn').value.trim();
+      const station = document.getElementById('dishStation').value;
+      const dietary = document.querySelector('input[name="dietary"]:checked').value;
+      const available = document.getElementById('dishAvailable').checked;
+
+      if (!sku || !name) return;
+
+      let badgeHtml = '';
+      if (dietary === 'VEG') {
+        badgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm"><span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>VEG</span>';
+      } else if (dietary === 'NON-VEG') {
+        badgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container/60 text-on-error-container font-label-sm text-label-sm"><span class="w-2 h-2 rounded-full bg-error"></span>NON-VEG</span>';
+      } else {
+        badgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed-variant font-label-sm text-label-sm"><span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span>EGG</span>';
+      }
+
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-category', cat);
+      tr.setAttribute('data-dietary', dietary);
+      tr.className = 'hover:bg-surface-container-low/60 transition-colors';
+      tr.innerHTML = `
+        <td class="py-3 px-4"><input type="checkbox" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary"></td>
+        <td class="py-3 px-3 font-mono-md text-mono-md text-on-surface">${sku}</td>
+        <td class="py-3 px-3 font-medium text-on-surface editable-cell">${name}</td>
+        <td class="py-3 px-3 text-on-surface-variant">${cat}</td>
+        <td class="py-3 px-3 text-right font-mono-md text-mono-md text-on-surface editable-cell">${price}</td>
+        <td class="py-3 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">${gst}</td>
+        <td class="py-3 px-3 font-mono-sm text-mono-sm text-on-surface-variant">${hsn}</td>
+        <td class="py-3 px-3">${badgeHtml}</td>
+        <td class="py-3 px-3 text-on-surface-variant">${station}</td>
+        <td class="py-3 px-3 text-center">
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" ${available ? 'checked' : ''} class="sr-only peer">
+            <div class="w-9 h-5 bg-surface-dim rounded-full peer peer-checked:bg-on-tertiary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </td>
+        <td class="py-3 px-4 text-right whitespace-nowrap">
+          <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface" aria-label="Edit"><span class="material-symbols-outlined">edit</span></button>
+          <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-error-container hover:text-on-error-container" aria-label="Delete"><span class="material-symbols-outlined">delete</span></button>
+        </td>
+      `;
+      document.getElementById('catalogTableBody').prepend(tr);
+    });
+  </script>
+</body></html>

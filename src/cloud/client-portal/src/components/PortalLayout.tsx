@@ -74,12 +74,15 @@ export const PortalLayout: React.FC<{
       <aside className={`pnc-portal-sidebar ${drawerOpen ? "mobile-open" : ""}`} aria-label="Owner Portal Navigation">
         <div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <AppLink to="/portal/dashboard" onClick={() => setDrawerOpen(false)}>
+            <AppLink to="/portal/dashboard" className="pnc-brand-link" onClick={() => setDrawerOpen(false)}>
               <img
-                src="/pinnacle-wordmark-horizontal.svg"
-                alt="PINNACLE"
-                style={{ height: 24, width: "auto" }}
+                src="/pinnacle-favicon.svg"
+                alt=""
+                style={{ width: 26, height: 26, borderRadius: 6 }}
               />
+              <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: "0.1em", color: "var(--pnc-obsidian)" }}>
+                PINNACLE
+              </span>
             </AppLink>
             {drawerOpen && (
               <button

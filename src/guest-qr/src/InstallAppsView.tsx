@@ -21,26 +21,41 @@ const ANDROID_APPS = [
   { name: "PINNACLE Staff Attendance App", desc: "Rotating QR shift punch-in / punch-out.", pkg: "com.pinnacle.attendance", file: "app-attendance-release-signed.apk" }
 ];
 
-export function InstallAppsView() {
+interface InstallAppsProps {
+  cloudPortalUrl?: string | null;
+}
+
+export function InstallAppsView({ cloudPortalUrl }: InstallAppsProps) {
+  const cleanCloudBase = (cloudPortalUrl || "").trim().replace(/\/+$/, "");
+  const isLocalStandalone = typeof window !== "undefined" && (window.location.port === "5080" || window.location.port === "5443");
+  const downloadsHref = cleanCloudBase
+    ? `${cleanCloudBase}/portal/downloads`
+    : (isLocalStandalone ? "http://localhost:5000/portal/downloads" : "/portal/downloads");
+
   return (
     <div className="pnc-animate-in">
-      <section className="pnc-card pnc-card-interactive">
-        <span className="pnc-badge pnc-badge-accent">LICENSED SOFTWARE DOWNLOADS (GATED)</span>
-        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Download Installers From Your Client Portal</h2>
+      <section className="pnc-card">
+        <span className="pnc-badge pnc-badge-accent">LICENSED SOFTWARE DOWNLOADS (SIGNED)</span>
+        <h2 style={{ marginTop: 12, marginBottom: 6 }}>Install Windows POS &amp; Android Companion Apps</h2>
         <p style={{ fontSize: 13.5, color: "var(--pnc-text-secondary)", lineHeight: 1.6, marginTop: 0 }}>
-          For security, installer packages and Android APKs are issued exclusively through temporary signed links inside your{" "}
-          <strong>Restaurant Owner Portal</strong> once your license request is approved.
+          For cryptographic security, <code>PINNACLE-Desktop-Setup.exe</code> and signed Android APKs are issued exclusively through temporary
+          SHA-256 verified links inside your <strong>Restaurant Owner Portal</strong> once your subscription or trial is approved.
         </p>
-        <a href="/" className="pnc-btn pnc-btn-accent">
-          Open Restaurant Client Portal (Software &amp; Downloads)
-        </a>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <a href={downloadsHref} target="_blank" rel="noopener noreferrer" className="pnc-btn pnc-btn-primary">
+            Open Owner Portal &rarr; Downloads (/portal/downloads)
+          </a>
+          <span className="pnc-badge pnc-badge-emerald">
+            LAN Guest QR Active: {typeof window !== "undefined" ? `${window.location.origin}/guest/` : "/guest/"}
+          </span>
+        </div>
       </section>
 
-      <section className="pnc-card">
-        <span className="pnc-badge pnc-badge-active">PAIRED ANDROID COMPANION APPS</span>
+      <section className="pnc-card" style={{ marginTop: 16 }}>
+        <span className="pnc-badge pnc-badge-emerald">PAIRED ANDROID COMPANION APPS</span>
         <h2 style={{ marginTop: 12, marginBottom: 6 }}>Supported Outlet Android Applications</h2>
         <p style={{ fontSize: 13.5, color: "var(--pnc-text-muted)", lineHeight: 1.55, marginTop: 0 }}>
-          Sign into your Client Portal &rarr; <strong>Software &amp; Outlets</strong> to generate 15-minute signed APK links for each device below.
+          Connect mobile devices to the restaurant Wi-Fi and download APKs from your Owner Portal <strong>Software &amp; Downloads</strong> section.
         </p>
 
         <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
@@ -55,15 +70,17 @@ export function InstallAppsView() {
                 gap: 10,
                 padding: 14,
                 borderRadius: 12,
-                background: "var(--pnc-surface-muted)",
+                background: "var(--pnc-surface-low)",
                 border: "1px solid var(--pnc-border)"
               }}
             >
               <div>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>{app.name}</div>
-                <div style={{ fontSize: 12, color: "var(--pnc-text-muted)" }}>{app.desc} (<code>{app.pkg}</code>)</div>
+                <div style={{ fontSize: 12.5, color: "var(--pnc-text-muted)" }}>
+                  {app.desc} (<code>{app.pkg}</code>)
+                </div>
               </div>
-              <span className="pnc-badge pnc-badge-accent" style={{ fontSize: 11 }}>
+              <span className="pnc-badge pnc-badge-gold" style={{ fontSize: 11.5 }}>
                 {app.file}
               </span>
             </div>

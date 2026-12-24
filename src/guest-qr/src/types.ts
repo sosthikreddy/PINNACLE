@@ -89,8 +89,10 @@ export interface LocalLicenseStatus {
   outletName: string;
   cloudControlPlaneUrl?: string | null;
   offlineMaxDays: number;
+  validUntilUtc?: string | null;
   lastCloudCheckUtc: string;
   lastCloudSyncUtc?: string | null;
+  storeProfile?: StoreProfileConfigSpec;
 }
 
 export interface LocalOutboxOrderRecord {

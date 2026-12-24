@@ -309,6 +309,15 @@ public static class LocalPosVerticalEndpoints
         });
 
         // ==================== Slice 6: Bar Tabs, Liquor Bottles & Catering/Mess ====================
+        app.MapGet("/api/local-pos/bar/tabs", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderCreateUpdate, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            return Results.Ok(await pg!.BarAndCatering.ListOpenTabsWarningForShiftCloseAsync(lic!.OutletId, ct));
+        });
+
         app.MapGet("/api/local-pos/bar/tabs/open-warning", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
         {
             var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ShiftOpenClose, ct: ct);
@@ -395,6 +404,42 @@ public static class LocalPosVerticalEndpoints
             var actor = auth.Actor;
             return Results.Ok(await pg!.BarAndCatering.RecordShiftLiquorDipVarianceAsync(
                 UuidV7.NewGuid(), lic!.TenantId, lic.OutletId, body.BottleId, body.PhysicalRemainingMl, actor!.UserId, actor.TerminalId ?? lic.OutletId, body.Reason, null, ct));
+        });
+
+        app.MapGet("/api/local-pos/catering/events", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.OrderSettleInvoice, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg;
+            var lic = auth.Lic;
+            await using var conn = new Npgsql.NpgsqlConnection(pg!.ConnectionString);
+            await conn.OpenAsync(ct);
+            var list = new List<object>();
+            await using var cmd = new Npgsql.NpgsqlCommand(
+                @"SELECT event_id, event_name, event_date_utc, headcount, quoted_total_minor, advance_collected_minor, status, final_invoice_id, created_at_utc
+                  FROM public.catering_events
+                  WHERE outlet_id = @oid
+                  ORDER BY event_date_utc DESC, created_at_utc DESC
+                  LIMIT 50;",
+                conn);
+            cmd.Parameters.AddWithValue("oid", lic!.OutletId);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                list.Add(new
+                {
+                    eventId = r.GetGuid(0),
+                    eventName = r.GetString(1),
+                    eventDateUtc = r.GetFieldValue<DateTimeOffset>(2),
+                    headcount = r.GetInt32(3),
+                    quotedTotalMinor = r.GetInt64(4),
+                    advanceCollectedMinor = r.GetInt64(5),
+                    status = r.GetString(6),
+                    finalInvoiceId = r.IsDBNull(7) ? (Guid?)null : r.GetGuid(7),
+                    createdAtUtc = r.GetFieldValue<DateTimeOffset>(8)
+                });
+            }
+            return Results.Ok(list);
         });
 
         app.MapPost("/api/local-pos/catering/events", async ([FromBody] CreateCateringEventHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>

@@ -112,7 +112,8 @@ public sealed class AdminBootstrapHttpSecurityTests : IAsyncLifetime
         string? bootstrapSecret,
         string? allowedIps,
         string? trustedProxies = null,
-        string? peerIpSimulationHeader = null)
+        string? peerIpSimulationHeader = null,
+        bool localDisableAdminTotp = false)
     {
         return new WebApplicationFactory<global::Program>()
             .WithWebHostBuilder(b =>
@@ -123,6 +124,7 @@ public sealed class AdminBootstrapHttpSecurityTests : IAsyncLifetime
                 b.UseSetting("PINNACLE_ADMIN_BOOTSTRAP_SECRET", bootstrapSecret ?? string.Empty);
                 b.UseSetting("PINNACLE_ADMIN_ALLOWED_IPS", allowedIps ?? string.Empty);
                 b.UseSetting("PINNACLE_TRUSTED_PROXIES", trustedProxies ?? string.Empty);
+                b.UseSetting("PINNACLE_LOCAL_DISABLE_ADMIN_TOTP", localDisableAdminTotp ? "true" : "false");
                 if (!string.IsNullOrWhiteSpace(peerIpSimulationHeader))
                 {
                     b.ConfigureServices(services =>
@@ -368,6 +370,91 @@ public sealed class AdminBootstrapHttpSecurityTests : IAsyncLifetime
             ownerTokenOnAdmin.Headers.Add("X-Sim-Peer-Ip", "127.0.0.1");
             ownerTokenOnAdmin.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
             Assert.Equal(HttpStatusCode.Forbidden, (await prodClient.SendAsync(ownerTokenOnAdmin)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task LocalTotpDisableFlag_AppliesStrictlyToLoopback_AndStillEnforcesMfaOnRemoteClients()
+    {
+        var (admConn, appConn) = await CreateFreshDbAsync();
+
+        await using var factory = BuildControlPlaneFactory(
+            admConn,
+            appConn,
+            "Production",
+            bootstrapSecret: HighEntropyBootstrapSecret,
+            allowedIps: "127.0.0.1,10.10.0.0/16",
+            trustedProxies: "172.18.0.10",
+            peerIpSimulationHeader: "X-Sim-Peer-Ip",
+            localDisableAdminTotp: true);
+
+        using var client = factory.CreateClient();
+
+        // Loopback caller gets mfaRequired = false
+        using (var statusLoop = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/auth/bootstrap-status"))
+        {
+            statusLoop.Headers.Add("X-Sim-Peer-Ip", "127.0.0.1");
+            var stJson = await (await client.SendAsync(statusLoop)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(stJson.GetProperty("mfaRequired").GetBoolean());
+        }
+
+        // Allowlisted remote caller behind trusted proxy STILL sees mfaRequired = true
+        using (var statusRemote = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/auth/bootstrap-status"))
+        {
+            statusRemote.Headers.Add("X-Sim-Peer-Ip", "172.18.0.10");
+            statusRemote.Headers.Add("X-Real-IP", "10.10.42.7");
+            var stJson = await (await client.SendAsync(statusRemote)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(stJson.GetProperty("mfaRequired").GetBoolean());
+        }
+
+        string totpSecret;
+        using (var bsReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/auth/bootstrap")
+        {
+            Content = JsonContent.Create(new { username = "local_ops", displayName = "Local Ops", password = StrongAdminPass, bootstrapSecret = HighEntropyBootstrapSecret })
+        })
+        {
+            bsReq.Headers.Add("X-Sim-Peer-Ip", "127.0.0.1");
+            var bsResp = await client.SendAsync(bsReq);
+            Assert.Equal(HttpStatusCode.Created, bsResp.StatusCode);
+            var bsJson = await bsResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(bsJson.GetProperty("mfaRequired").GetBoolean());
+            totpSecret = bsJson.GetProperty("totpSecretBase32").GetString()!;
+        }
+
+        // Loopback login succeeds with password only (no TOTP needed)
+        using (var loopLogin = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/auth/login")
+        {
+            Content = JsonContent.Create(new { username = "local_ops", password = StrongAdminPass })
+        })
+        {
+            loopLogin.Headers.Add("X-Sim-Peer-Ip", "127.0.0.1");
+            var loginResp = await client.SendAsync(loopLogin);
+            Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        }
+
+        // Remote allowlisted client STILL cannot log in without TOTP even when flag is true
+        using (var remoteNoTotp = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/auth/login")
+        {
+            Content = JsonContent.Create(new { username = "local_ops", password = StrongAdminPass })
+        })
+        {
+            remoteNoTotp.Headers.Add("X-Sim-Peer-Ip", "172.18.0.10");
+            remoteNoTotp.Headers.Add("X-Real-IP", "10.10.42.7");
+            var denyResp = await client.SendAsync(remoteNoTotp);
+            Assert.Equal(HttpStatusCode.Unauthorized, denyResp.StatusCode);
+            Assert.Contains("MFA_TOTP_REQUIRED_OR_INVALID", await denyResp.Content.ReadAsStringAsync());
+        }
+
+        // Remote allowlisted client succeeds when providing valid TOTP
+        var liveTotp = PlatformAdminAuthenticator.ComputeTotpCode(totpSecret, DateTimeOffset.UtcNow);
+        using (var remoteWithTotp = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/auth/login")
+        {
+            Content = JsonContent.Create(new { username = "local_ops", password = StrongAdminPass, totpCode = liveTotp })
+        })
+        {
+            remoteWithTotp.Headers.Add("X-Sim-Peer-Ip", "172.18.0.10");
+            remoteWithTotp.Headers.Add("X-Real-IP", "10.10.42.7");
+            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(remoteWithTotp)).StatusCode);
         }
     }
 }

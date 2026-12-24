@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Builds and deploys the complete PINNACLE Windows + Android live installer bundle.
     Produces:
@@ -425,6 +425,12 @@ PINNACLE Restaurant PC Master Installer (Windows x64 Self-Contained)
     [System.IO.File]::WriteAllText((Join-Path $clientZipStage "5-STOP-RESTAURANT-POS.bat"), $stopClientBat, [System.Text.Encoding]::ASCII)
     [System.IO.File]::WriteAllText((Join-Path $clientZipStage "README-RESTAURANT-PC.txt"), $clientReadme, [System.Text.Encoding]::UTF8)
 
+    $desktopSetupExe = Join-Path $downloadsDir "PINNACLE-Desktop-Setup.exe"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "Build-DesktopInstaller.ps1") -OutputDownloadsDir $downloadsDir -SkipPortableZip
+    Assert-LastExit "Build-DesktopInstaller.ps1"
+    Copy-Item -Path $desktopSetupExe -Destination (Join-Path $artifactsDlDir "PINNACLE-Desktop-Setup.exe") -Force
+    Write-Host "  -> Packaged Native Installer: $desktopSetupExe" -ForegroundColor Green
+
     $clientZipPath = Join-Path $downloadsDir "PINNACLE-Restaurant-Client-Setup.zip"
     if (Test-Path $clientZipPath) { Remove-Item $clientZipPath -Force }
     [System.IO.Compression.ZipFile]::CreateFromDirectory($clientZipStage, $clientZipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
@@ -679,7 +685,7 @@ pause
     [System.IO.File]::WriteAllText((Join-Path $OutputDir "05-Install-Android-APKs-ADB.bat"), $bat05, [System.Text.Encoding]::ASCII)
 
     # Checksums for release artifacts
-    $allArtifacts = @(Get-ChildItem -Path $downloadsDir -Filter "*.zip" -File) + @(Get-ChildItem -Path $apksSignedDir -Filter "*.apk" -File)
+    $allArtifacts = @(Get-ChildItem -Path $downloadsDir -File | Where-Object { $_.Extension -in @(".zip", ".exe") }) + @(Get-ChildItem -Path $apksSignedDir -Filter "*.apk" -File)
     $checksumLines = [System.Collections.Generic.List[string]]::new()
     $checksumRecords = [System.Collections.Generic.List[object]]::new()
     foreach ($art in $allArtifacts) {

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BAHUBALI Main — Table T-01 | PINNACLE Guest Ordering</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#000000",
+            "tertiary-fixed": "#85f8c4",
+            "surface": "#f7f9fb",
+            "surface-tint": "#565e74",
+            "on-surface": "#191c1e",
+            "on-tertiary-fixed-variant": "#005137",
+            "tertiary-container": "#002114",
+            "outline": "#76777d",
+            "on-primary": "#ffffff",
+            "secondary-container": "#fed65b",
+            "inverse-primary": "#bec6e0",
+            "on-tertiary": "#ffffff",
+            "surface-container-low": "#f2f4f6",
+            "inverse-surface": "#2d3133",
+            "on-tertiary-fixed": "#002114",
+            "on-secondary-fixed": "#241a00",
+            "secondary-fixed-dim": "#e9c349",
+            "inverse-on-surface": "#eff1f3",
+            "on-secondary-fixed-variant": "#574500",
+            "surface-variant": "#e0e3e5",
+            "primary": "#000000",
+            "surface-container-high": "#e6e8ea",
+            "surface-container": "#eceef0",
+            "background": "#f7f9fb",
+            "on-primary-fixed": "#131b2e",
+            "surface-container-lowest": "#ffffff",
+            "secondary": "#735c00",
+            "error": "#ba1a1a",
+            "on-secondary-container": "#745c00",
+            "outline-variant": "#c6c6cd",
+            "on-tertiary-container": "#069669",
+            "secondary-fixed": "#ffe088",
+            "error-container": "#ffdad6",
+            "primary-container": "#131b2e",
+            "on-primary-container": "#7c839b",
+            "on-surface-variant": "#45464d",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#3f465c",
+            "surface-bright": "#f7f9fb",
+            "on-background": "#191c1e",
+            "surface-container-highest": "#e0e3e5",
+            "primary-fixed-dim": "#bec6e0",
+            "on-error": "#ffffff",
+            "tertiary-fixed-dim": "#68dba9",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#dae2fd",
+            "surface-dim": "#d8dadc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"],
+            "mono-lg": ["JetBrains Mono"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-md": ["Inter"],
+            "mono-sm": ["JetBrains Mono"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "mono-md": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "mono-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "mono-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen pb-44">
+<!-- 1. Compact Header (TopAppBar) -->
+<header class="sticky top-0 z-40 bg-surface-container-lowest shadow-sm">
+<div class="flex justify-between items-center w-full px-4 h-14 max-w-[390px] mx-auto">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary" data-icon="restaurant">restaurant</span>
+<span class="font-title-md text-title-md font-extrabold tracking-tight text-on-surface">BAHUBALI Main</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm">T-01</span>
+</div>
+</div>
+<!-- Local Wi-Fi / Relay status pill -->
+<div class="bg-surface-container-low px-4 py-1.5 max-w-[390px] mx-auto flex items-center justify-between">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container animate-pulse"></span>
+<span>Local Wi-Fi Relay • Live</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">Table T-01</span>
+</div>
+</header>
+<main class="max-w-[390px] mx-auto px-4 pt-4 space-y-5">
+<!-- 2. Dietary Filter & Category Chips -->
+<section aria-label="Filters" class="space-y-2.5">
+<!-- Dietary Filters -->
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+<button class="diet-chip min-h-[36px] px-3.5 rounded-full font-label-sm text-label-sm bg-primary-container text-on-primary transition-all duration-150 shrink-0" data-diet="ALL" onclick="setDietary('ALL')">ALL</button>
+<button class="diet-chip min-h-[36px] px-3.5 rounded-full font-label-sm text-label-sm bg-surface-container-lowest border border-outline-variant text-on-surface-variant flex items-center gap-1.5 transition-all duration-150 shrink-0" data-diet="VEG" onclick="setDietary('VEG')">
+<span class="w-2.5 h-2.5 rounded-sm border border-on-tertiary-container flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span></span>
+          VEG
+        </button>
+<button class="diet-chip min-h-[36px] px-3.5 rounded-full font-label-sm text-label-sm bg-surface-container-lowest border border-outline-variant text-on-surface-variant flex items-center gap-1.5 transition-all duration-150 shrink-0" data-diet="NON-VEG" onclick="setDietary('NON-VEG')">
+<span class="w-2.5 h-2.5 rounded-sm border border-error flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-error"></span></span>
+          NON-VEG
+        </button>
+</div>
+<!-- Category Chips -->
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+<button class="cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-secondary-container text-on-secondary-fixed transition-all duration-150 shrink-0" data-cat="All" onclick="setCategory('All')">All Menu</button>
+<button class="cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant transition-all duration-150 shrink-0" data-cat="Starters" onclick="setCategory('Starters')">Starters</button>
+<button class="cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant transition-all duration-150 shrink-0" data-cat="Mains" onclick="setCategory('Mains')">Mains</button>
+<button class="cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant transition-all duration-150 shrink-0" data-cat="Breads" onclick="setCategory('Breads')">Breads</button>
+<button class="cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant transition-all duration-150 shrink-0" data-cat="Beverages" onclick="setCategory('Beverages')">Beverages</button>
+</div>
+</section>
+<!-- 3. Clean Single-Column Dish Cards -->
+<section class="space-y-3" id="menu-section">
+<!-- Dish 1: Paneer Tikka Angara (In Cart: 1) -->
+<article class="dish-card bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex justify-between items-start gap-3 transition-all duration-150" data-cat="Starters" data-diet="VEG" data-id="paneer-tikka" data-price="345">
+<div class="space-y-1.5 flex-1">
+<div class="flex items-center gap-2">
+<span class="w-4 h-4 rounded-sm border border-on-tertiary-container flex items-center justify-center shrink-0" title="VEG">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+</span>
+<span class="font-label-sm text-label-sm text-on-tertiary-container">VEG</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed-variant font-label-sm text-label-sm">Chef's Special</span>
+</div>
+<h2 class="font-title-md text-title-md text-on-surface">Paneer Tikka Angara</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Char-grilled cottage cheese marinated in smoky Kashmiri chilli &amp; hung curd.</p>
+<div class="flex items-center gap-1.5 pt-0.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Dairy</span>
+</div>
+<p class="font-mono-md text-mono-md text-on-surface pt-1">₹345.00</p>
+</div>
+<div class="flex flex-col items-end justify-between self-stretch">
+<div class="qty-control flex items-center bg-primary-container text-on-primary rounded-lg overflow-hidden min-h-[44px]">
+<button aria-label="Decrease quantity" class="w-9 h-11 flex items-center justify-center hover:bg-on-primary-fixed-variant active:scale-95 transition-all" onclick="updateQty('paneer-tikka', -1)">
+<span class="material-symbols-outlined text-base" data-icon="remove">remove</span>
+</button>
+<span class="qty-val w-7 text-center font-mono-md text-mono-md">1</span>
+<button aria-label="Increase quantity" class="w-9 h-11 flex items-center justify-center hover:bg-on-primary-fixed-variant active:scale-95 transition-all" onclick="updateQty('paneer-tikka', 1)">
+<span class="material-symbols-outlined text-base" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Dish 2: Butter Chicken (Not in Cart) -->
+<article class="dish-card bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex justify-between items-start gap-3 transition-all duration-150" data-cat="Mains" data-diet="NON-VEG" data-id="butter-chicken" data-price="465">
+<div class="space-y-1.5 flex-1">
+<div class="flex items-center gap-2">
+<span class="w-4 h-4 rounded-sm border border-error flex items-center justify-center shrink-0" title="NON-VEG">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+</span>
+<span class="font-label-sm text-label-sm text-error">NON-VEG</span>
+</div>
+<h2 class="font-title-md text-title-md text-on-surface">Butter Chicken</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Tandoori chicken tikka simmered in velvety tomato-fenugreek makhani gravy.</p>
+<div class="flex items-center gap-1.5 pt-0.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Dairy</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Nuts</span>
+</div>
+<p class="font-mono-md text-mono-md text-on-surface pt-1">₹465.00</p>
+</div>
+<div class="flex flex-col items-end justify-end self-stretch">
+<button class="add-btn min-h-[44px] px-4 rounded-lg bg-surface-container-lowest border border-primary-container text-primary-container font-label-lg text-label-lg hover:bg-surface-container-low active:scale-95 transition-all" onclick="updateQty('butter-chicken', 1)">+ Add</button>
+</div>
+</article>
+<!-- Dish 3: Garlic Naan (In Cart: 2) -->
+<article class="dish-card bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex justify-between items-start gap-3 transition-all duration-150" data-cat="Breads" data-diet="VEG" data-id="garlic-naan" data-price="95">
+<div class="space-y-1.5 flex-1">
+<div class="flex items-center gap-2">
+<span class="w-4 h-4 rounded-sm border border-on-tertiary-container flex items-center justify-center shrink-0" title="VEG">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+</span>
+<span class="font-label-sm text-label-sm text-on-tertiary-container">VEG</span>
+</div>
+<h2 class="font-title-md text-title-md text-on-surface">Garlic Naan</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Crisp tandoor-baked leavened flatbread brushed with roasted garlic butter.</p>
+<div class="flex items-center gap-1.5 pt-0.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Gluten</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Dairy</span>
+</div>
+<p class="font-mono-md text-mono-md text-on-surface pt-1">₹95.00</p>
+</div>
+<div class="flex flex-col items-end justify-end self-stretch">
+<div class="qty-control flex items-center bg-primary-container text-on-primary rounded-lg overflow-hidden min-h-[44px]">
+<button aria-label="Decrease quantity" class="w-9 h-11 flex items-center justify-center hover:bg-on-primary-fixed-variant active:scale-95 transition-all" onclick="updateQty('garlic-naan', -1)">
+<span class="material-symbols-outlined text-base" data-icon="remove">remove</span>
+</button>
+<span class="qty-val w-7 text-center font-mono-md text-mono-md">2</span>
+<button aria-label="Increase quantity" class="w-9 h-11 flex items-center justify-center hover:bg-on-primary-fixed-variant active:scale-95 transition-all" onclick="updateQty('garlic-naan', 1)">
+<span class="material-symbols-outlined text-base" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Dish 4: Masala Chai (Not in Cart) -->
+<article class="dish-card bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex justify-between items-start gap-3 transition-all duration-150" data-cat="Beverages" data-diet="VEG" data-id="masala-chai" data-price="85">
+<div class="space-y-1.5 flex-1">
+<div class="flex items-center gap-2">
+<span class="w-4 h-4 rounded-sm border border-on-tertiary-container flex items-center justify-center shrink-0" title="VEG">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+</span>
+<span class="font-label-sm text-label-sm text-on-tertiary-container">VEG</span>
+</div>
+<h2 class="font-title-md text-title-md text-on-surface">Masala Chai</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Assam CTC brewed with crushed green cardamom, ginger, and whole milk.</p>
+<div class="flex items-center gap-1.5 pt-0.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">Dairy</span>
+</div>
+<p class="font-mono-md text-mono-md text-on-surface pt-1">₹85.00</p>
+</div>
+<div class="flex flex-col items-end justify-end self-stretch">
+<button class="add-btn min-h-[44px] px-4 rounded-lg bg-surface-container-lowest border border-primary-container text-primary-container font-label-lg text-label-lg hover:bg-surface-container-low active:scale-95 transition-all" onclick="updateQty('masala-chai', 1)">+ Add</button>
+</div>
+</article>
+</section>
+<!-- 4a. Verified E-Bill Receipt Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3" id="bill-section">
+<div class="flex items-center justify-between border-b border-outline-variant pb-3">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">RUNNING TABLE BILL</p>
+<h3 class="font-title-md text-title-md text-on-surface">KOT #4092 • Table T-01</h3>
+</div>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-sm" data-icon="verified">verified</span>
+          Verified E-Bill
+        </span>
+</div>
+<div class="space-y-2 font-body-md text-body-md">
+<div class="flex justify-between text-on-surface-variant">
+<span>Itemized Subtotal</span>
+<span class="font-mono-md text-mono-md text-on-surface" id="bill-subtotal">₹535.00</span>
+</div>
+<div class="flex justify-between text-on-surface-variant">
+<span>CGST (2.5%)</span>
+<span class="font-mono-md text-mono-md text-on-surface" id="bill-cgst">₹13.38</span>
+</div>
+<div class="flex justify-between text-on-surface-variant">
+<span>SGST (2.5%)</span>
+<span class="font-mono-md text-mono-md text-on-surface" id="bill-sgst">₹13.38</span>
+</div>
+</div>
+<div class="border-t border-outline-variant pt-3 flex justify-between items-center">
+<span class="font-label-lg text-label-lg text-on-surface">Grand Total</span>
+<span class="font-mono-lg text-mono-lg text-on-surface" id="bill-total">₹561.75</span>
+</div>
+</section>
+<!-- 4b. Zero-Gated 1-to-5 Star Review Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-2.5">
+<div class="flex items-center justify-between">
+<h3 class="font-title-md text-title-md text-on-surface">Rate Your Experience</h3>
+<span class="font-label-sm text-label-sm text-on-secondary-container bg-secondary-fixed/50 px-2 py-0.5 rounded-full">Instant Feedback</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Zero-gated — tap a star to share how we're doing today.</p>
+<div class="flex items-center gap-2 pt-1" id="star-rating">
+<button aria-label="1 Star" class="star-btn min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-surface-container-low transition-all" onclick="setRating(1)">
+<span class="material-symbols-outlined text-2xl text-secondary" data-icon="star" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+<button aria-label="2 Stars" class="star-btn min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-surface-container-low transition-all" onclick="setRating(2)">
+<span class="material-symbols-outlined text-2xl text-secondary" data-icon="star" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+<button aria-label="3 Stars" class="star-btn min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-surface-container-low transition-all" onclick="setRating(3)">
+<span class="material-symbols-outlined text-2xl text-secondary" data-icon="star" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+<button aria-label="4 Stars" class="star-btn min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-surface-container-low transition-all" onclick="setRating(4)">
+<span class="material-symbols-outlined text-2xl text-secondary" data-icon="star" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+<button aria-label="5 Stars" class="star-btn min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-surface-container-low transition-all" onclick="setRating(5)">
+<span class="material-symbols-outlined text-2xl text-secondary" data-icon="star" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-tertiary-container hidden" id="rating-feedback">Thank you for your instant feedback!</p>
+</section>
+</main>
+<!-- 5. Sticky Bottom Guest Cart & Active Running Table Bill Bar -->
+<div class="fixed bottom-[64px] left-0 w-full z-40 px-3 pb-2 pointer-events-none" id="pay-section">
+<div class="max-w-[390px] mx-auto bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-3 space-y-2.5 pointer-events-auto">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-mono-sm text-mono-sm" id="cart-count">3 Items</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Running Table Bill</span>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface font-semibold" id="sticky-total">₹561.75</span>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<button class="min-h-[44px] px-3 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all" onclick="sendToKitchen()">
+<span class="material-symbols-outlined text-base" data-icon="skillet">skillet</span>
+<span>Send Order to Kitchen</span>
+</button>
+<button class="min-h-[44px] px-3 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all" onclick="payAtTable()">
+<span class="material-symbols-outlined text-base text-on-tertiary-fixed-variant" data-icon="payments">payments</span>
+<span>Pay-at-Table (UPI / 50-50 Split)</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Shared BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-2 bg-surface-container-lowest shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+<div class="flex justify-around items-center w-full max-w-[390px] mx-auto">
+<a class="flex flex-col items-center justify-center bg-primary text-on-primary rounded-lg px-4 py-1.5 min-h-[44px] transition-all duration-150" href="#menu-section">
+<span class="material-symbols-outlined text-xl" data-icon="restaurant_menu">restaurant_menu</span>
+<span class="font-label-sm text-label-sm">Menu</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1.5 min-h-[44px] hover:bg-surface-container-low hover:text-on-surface rounded-lg transition-all duration-150" href="#bill-section">
+<span class="material-symbols-outlined text-xl" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-sm text-label-sm">Table Bill</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1.5 min-h-[44px] hover:bg-surface-container-low hover:text-on-surface rounded-lg transition-all duration-150" href="#pay-section">
+<span class="material-symbols-outlined text-xl" data-icon="payments">payments</span>
+<span class="font-label-sm text-label-sm">Pay</span>
+</a>
+</div>
+</nav>
+<script>
+    let activeDiet = 'ALL';
+    let activeCat = 'All';
+    const cart = {
+      'paneer-tikka': { qty: 1, price: 345 },
+      'butter-chicken': { qty: 0, price: 465 },
+      'garlic-naan': { qty: 2, price: 95 },
+      'masala-chai': { qty: 0, price: 85 }
+    };
+
+    function setDietary(diet) {
+      activeDiet = diet;
+      document.querySelectorAll('.diet-chip').forEach(btn => {
+        if (btn.dataset.diet === diet) {
+          btn.className = 'diet-chip min-h-[36px] px-3.5 rounded-full font-label-sm text-label-sm bg-primary-container text-on-primary flex items-center gap-1.5 transition-all duration-150 shrink-0';
+        } else {
+          btn.className = 'diet-chip min-h-[36px] px-3.5 rounded-full font-label-sm text-label-sm bg-surface-container-lowest border border-outline-variant text-on-surface-variant flex items-center gap-1.5 transition-all duration-150 shrink-0';
+        }
+      });
+      filterDishes();
+    }
+
+    function setCategory(cat) {
+      activeCat = cat;
+      document.querySelectorAll('.cat-chip').forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = 'cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-secondary-container text-on-secondary-fixed transition-all duration-150 shrink-0';
+        } else {
+          btn.className = 'cat-chip min-h-[40px] px-4 rounded-lg font-label-lg text-label-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant transition-all duration-150 shrink-0';
+        }
+      });
+      filterDishes();
+    }
+
+    function filterDishes() {
+      document.querySelectorAll('.dish-card').forEach(card => {
+        const matchDiet = activeDiet === 'ALL' || card.dataset.diet === activeDiet;
+        const matchCat = activeCat === 'All' || card.dataset.cat === activeCat;
+        card.style.display = (matchDiet && matchCat) ? 'flex' : 'none';
+      });
+    }
+
+    function updateQty(id, delta) {
+      cart[id].qty = Math.max(0, cart[id].qty + delta);
+      const card = document.querySelector(`.dish-card[data-id="${id}"]`);
+      const actionContainer = card.querySelector('div:last-child');
+      if (cart[id].qty > 0) {
+        actionContainer.innerHTML = `
+          <div class="qty-control flex items-center bg-primary-container text-on-primary rounded-lg overflow-hidden min-h-[44px]">
+            <button onclick="updateQty('${id}', -1)" class="w-9 h-11 flex items-center justify-center hover:bg-on-primary-fixed-variant active:scale-95 transition-all" aria-label="Decrease quantity">
+              <span class="material-symbols-outlined text-base" data-icon="remove">remove</span>
+            </button>
+            <span class="qty-val w-7 text-center font-mono-md text-mono-md">${cart[id].qty}</span>
+            <button onclick="updateQty('${id}', 1)" class="w-9 h-11 flex items-center justify-center hover:bg-on-primary-fixed-variant active:scale-95 transition-all" aria-label="Increase quantity">
+              <span class="material-symbols-outlined text-base" data-icon="add">add</span>
+            </button>
+          </div>
+        `;
+      } else {
+        actionContainer.innerHTML = `
+          <button onclick="updateQty('${id}', 1)" class="add-btn min-h-[44px] px-4 rounded-lg bg-surface-container-lowest border border-primary-container text-primary-container font-label-lg text-label-lg hover:bg-surface-container-low active:scale-95 transition-all">+ Add</button>
+        `;
+      }
+      recalculateTotals();
+    }
+
+    function recalculateTotals() {
+      let count = 0;
+      let subtotal = 0;
+      for (const key in cart) {
+        count += cart[key].qty;
+        subtotal += cart[key].qty * cart[key].price;
+      }
+      const cgst = subtotal * 0.025;
+      const sgst = subtotal * 0.025;
+      const grandTotal = subtotal + cgst + sgst;
+
+      document.getElementById('cart-count').textContent = `${count} ${count === 1 ? 'Item' : 'Items'}`;
+      document.getElementById('bill-subtotal').textContent = `₹${subtotal.toFixed(2)}`;
+      document.getElementById('bill-cgst').textContent = `₹${cgst.toFixed(2)}`;
+      document.getElementById('bill-sgst').textContent = `₹${sgst.toFixed(2)}`;
+      document.getElementById('bill-total').textContent = `₹${grandTotal.toFixed(2)}`;
+      document.getElementById('sticky-total').textContent = `₹${grandTotal.toFixed(2)}`;
+    }
+
+    function setRating(stars) {
+      const buttons = document.querySelectorAll('#star-rating .star-btn span');
+      buttons.forEach((span, idx) => {
+        if (idx < stars) {
+          span.style.fontVariationSettings = "'FILL' 1";
+          span.classList.remove('text-outline-variant');
+          span.classList.add('text-secondary');
+        } else {
+          span.style.fontVariationSettings = "'FILL' 0";
+          span.classList.remove('text-secondary');
+          span.classList.add('text-outline-variant');
+        }
+      });
+      document.getElementById('rating-feedback').classList.remove('hidden');
+    }
+
+    function sendToKitchen() {
+      alert('Order sent to BAHUBALI Main Kitchen (KOT #4092)!');
+    }
+
+    function payAtTable() {
+      alert('Opening Pay-at-Table (UPI / 50-50 Split) for Table T-01.');
+    }
+  </script>
+</body></html>

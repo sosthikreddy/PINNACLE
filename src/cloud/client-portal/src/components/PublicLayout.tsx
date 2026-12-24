@@ -41,10 +41,13 @@ export const PublicLayout: React.FC<{
         <div className="pnc-container pnc-nav-inner">
           <AppLink to="/" className="pnc-brand-link" aria-label="PINNACLE Homepage">
             <img
-              src="/pinnacle-wordmark-horizontal.svg"
-              alt="PINNACLE Hospitality Systems"
-              className="pnc-brand-logo"
+              src="/pinnacle-favicon.svg"
+              alt=""
+              style={{ width: 28, height: 28, borderRadius: 6 }}
             />
+            <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "0.1em", color: "var(--pnc-obsidian)" }}>
+              PINNACLE
+            </span>
           </AppLink>
 
           <nav className="pnc-nav-links" aria-label="Primary website navigation">
@@ -152,11 +155,16 @@ export const PublicLayout: React.FC<{
           }}
         >
           <div>
-            <img
-              src="/pinnacle-wordmark-horizontal.svg"
-              alt="PINNACLE"
-              style={{ height: 22, width: "auto", marginBottom: 6 }}
-            />
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <img
+                src="/pinnacle-favicon.svg"
+                alt=""
+                style={{ width: 24, height: 24, borderRadius: 6 }}
+              />
+              <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: "0.1em", color: "var(--pnc-obsidian)" }}>
+                PINNACLE
+              </span>
+            </div>
             <div style={{ fontSize: 12.5, color: "var(--pnc-subtle)" }}>
               Copyright © 2026 PINNACLE Software Technologies Pvt. Ltd. All rights reserved.
             </div>

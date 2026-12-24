@@ -106,6 +106,13 @@ public sealed record PayFirstCheckoutHttpRequest(
     string? TableOrLabel = null,
     Pinnacle.Data.Ledger.B2bGstinDetails? B2bDetails = null);
 
+public sealed record UpsertFloorTableHttpRequest(
+    string TableCode,
+    string? FloorZone,
+    int SeatCapacity = 4,
+    string? Shape = null,
+    int? TargetTurnMinutes = null);
+
 public sealed record TokenStatusUpdateHttpRequest(string NextStatus);
 
 public static class LocalPosPhase2And3Endpoints
@@ -1012,6 +1019,44 @@ public static class LocalPosPhase2And3Endpoints
 
             var heatmap = await pg.AdvancedPos.GetLiveFloorHeatmapAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
             return Results.Ok(new { tables = nodes, heatmap });
+        });
+
+        app.MapPost("/api/local-pos/floor/tables", async ([FromBody] UpsertFloorTableHttpRequest body, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            if (string.IsNullOrWhiteSpace(body.TableCode)) return Results.BadRequest(new { code = "TABLE_CODE_REQUIRED" });
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var code = body.TableCode.Trim().ToUpperInvariant();
+            var zone = string.IsNullOrWhiteSpace(body.FloorZone) ? "Main Hall" : body.FloorZone.Trim();
+            var seats = Math.Clamp(body.SeatCapacity, 1, 32);
+            var shape = string.IsNullOrWhiteSpace(body.Shape) ? "RECT" : body.Shape.Trim().ToUpperInvariant();
+            var turnMin = body.TargetTurnMinutes is >= 10 and <= 360 ? body.TargetTurnMinutes.Value : 45;
+
+            await using var conn = new Npgsql.NpgsqlConnection(pg.ConnectionString);
+            await conn.OpenAsync(ct);
+            var tid = Pinnacle.Domain.Security.UuidV7.NewGuid();
+            await using var cmd = new Npgsql.NpgsqlCommand(
+                @"INSERT INTO public.dining_tables
+                  (table_id, outlet_id, table_code, floor_zone, seat_capacity, status, shape, target_turn_minutes)
+                  VALUES (@tid, @oid, @code, @zone, @seats, 'VACANT', @shape, @turn)
+                  ON CONFLICT (outlet_id, table_code) DO UPDATE SET
+                    floor_zone = EXCLUDED.floor_zone,
+                    seat_capacity = EXCLUDED.seat_capacity,
+                    shape = EXCLUDED.shape,
+                    target_turn_minutes = EXCLUDED.target_turn_minutes
+                  RETURNING table_id;",
+                conn);
+            cmd.Parameters.AddWithValue("tid", tid);
+            cmd.Parameters.AddWithValue("oid", lic.OutletId);
+            cmd.Parameters.AddWithValue("code", code);
+            cmd.Parameters.AddWithValue("zone", zone);
+            cmd.Parameters.AddWithValue("seats", seats);
+            cmd.Parameters.AddWithValue("shape", shape);
+            cmd.Parameters.AddWithValue("turn", turnMin);
+            var savedId = (Guid)(await cmd.ExecuteScalarAsync(ct) ?? tid);
+            return Results.Ok(new { tableId = savedId, tableCode = code, floorZone = zone, seatCapacity = seats, shape, targetTurnMinutes = turnMin });
         });
 
         app.MapPost("/api/local-pos/floor/layout", async ([FromBody] IReadOnlyList<TableLayoutNode> nodes, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>

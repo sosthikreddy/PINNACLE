@@ -11,8 +11,9 @@
 | --- | --- | --- | --- | --- |
 | **A. PINNACLE Customer Website & Portal** | `src/cloud/client-portal/` | `projects/12221412524168844689` | `assets/16533728077156253602` | 16 (14 Desktop + 2 Mobile 390px) |
 | **B. PINNACLE Platform Operations Admin** | `src/cloud/admin-portal/` | `projects/6212708206732762910` | `assets/2900897419316836369` | 12 (12 Desktop) |
+| **C. PINNACLE Local POS & Outlet Hub** | `src/guest-qr/` + `src/windows/Pinnacle.DesktopApp/` | `projects/10180514553520975066` | `assets/594d20b6e73f4f94a94b498ad80b18c7` | 8 (7 Desktop + 1 Mobile 390px) |
 
-- **Isolation Guarantee**: Project A uses a warm hospitality light canvas (`#f7f9fb` / `#ffffff`) with top navigation for marketing and an isolated owner sidebar shell (`/portal/*`). Project B uses an institutional dark Obsidian Rail (`#0f172a` / `#131b2e`) paired with crisp Operations Slate surfaces (`#f6fafe`) and `INTERNAL CONTROL PLANE` zone labeling. There are zero shared navigation bars, zero automatic redirects, and distinct authentication contexts (`TenantOwner` vs `PlatformAdmin`).
+- **Isolation Guarantee**: Project A uses a warm hospitality light canvas (`#f7f9fb` / `#ffffff`) with top navigation for marketing and an isolated owner sidebar shell (`/portal/*`). Project B uses an institutional dark Obsidian Rail (`#0f172a` / `#131b2e`) paired with crisp Operations Slate surfaces (`#f6fafe`) and `INTERNAL CONTROL PLANE` zone labeling. Project C uses an ergonomic high-contrast cashier light/dark switchable shell with 48px touch targets, Obsidian Slate (`#0f172a`), Warm Gold (`#d4af37`/`#b58d22`), and Emerald (`#059669`) actions under Local Outlet PostgreSQL + Ed25519 offline trust (`src/guest-qr/` & `Pinnacle.DesktopApp`). There are zero shared navigation bars, zero automatic redirects, and distinct authentication contexts (`TenantOwner` vs `PlatformAdmin` vs `LocalOperator/OwnerPin`).
 
 ---
 
@@ -58,9 +59,25 @@
 
 ---
 
-## 4. Visual QA Findings Corrected During Frontend Implementation
+## 4. Local POS & Outlet Hub Inventory (`docs/design/local-pos/`)
+
+| Exported HTML | Screenshot Inspected | Target Routes / Desktop Tabs | Coverage Notes |
+| --- | --- | --- | --- |
+| `01-counter-billing.html` | `01-counter-billing.png` | `/local-pos/` (`Counter Billing`) & `PinnacleDesktop.exe` | Touch-friendly SKU tiles, Veg/Non-Veg + category pills, `+ Add Dish`, `Seed Starter Dishes`, Dine-In/Counter/Takeaway/Aggregator order source switcher, Split/Hold/Khata/Cash/UPI/Card settlement, printable bill preview. |
+| `02-floor-waitlist-expo.html` | `02-floor-waitlist-expo.png` | `/local-pos/` (`Floor & Tables` tab) | Interactive dining room floor tiles (`AVAILABLE`/`OCCUPIED`/`BILL_REQUESTED`), `+ Add Table`, Waitlist SMS/token queue, Kitchen Station KDS & Order Expo bump controls. |
+| `03-menu-studio-catalog.html` | `03-menu-studio-catalog.png` | `/menu-studio/` & `Menu & CSV Studio` tab | Single-Dish Add/Edit form with HSN/SAC & GST %, dietary & station tags, `Load Starter Menu`, CSV template/export/JSON download, two-step CSV preview & undo batch table, Combos, Time Schedules, Aggregator price sync. |
+| `04-dayend-khata-accounting.html` | `04-dayend-khata-accounting.png` | `/local-pos/` (`Day-End & Khata` tab) | Open Register Shift + opening float, Blind Cash Close reconciliation, Petty Cash ledger, Corporate & House Khata accounts (`+ Add Account`, Credit Charge/Repay), authenticated Tally XML, Zoho Books CSV & GSTR-1 downloads. |
+| `05-hospitality-verticals-inventory.html` | `05-hospitality-verticals-inventory.png` | `/local-pos/` (`Hospitality Verticals` & `Inventory & POs` tabs) | 6 interactive vertical workspaces (`Bakery & Weight Scale`, `Bar Tabs & Liquor ml`, `Cloud Kitchen Brands`, `Food Court Stalls`, `Catering Events & BEO`, `Inventory & Suppliers`), AvT variance & `+ Add Stock Ingredient`. |
+| `06-printers-staff-hub-setup.html` | `06-printers-staff-hub-setup.png` | `/local-pos/` (`Printers & Staff` & `License & LAN Hub` tabs) | Printer routing + test print, Cash Drawer & Scale USB-HID status, Staff PIN/NFC enrollment + Attendance Punch & authenticated Payroll CSV, Master Ed25519 License activation, Cloud Sync, Store Mode switcher, LAN QR & Sandbox Stress Tester. |
+| `07-token-display-board.html` | `07-token-display-board.png` | `/local-pos/token-display` & Desktop Second-Monitor `TokenDisplayWindow` | High-contrast customer-facing QSR pickup board (`READY FOR PICKUP` emerald panel vs `PREPARING IN KITCHEN`), SSE live updates & optional chime toggle. |
+| `08-guest-qr-mobile-390.html` | `08-guest-qr-mobile-390.png` | `/` (`/guest/` Guest QR Mobile 390px) & `/direct-order/` | Responsive Guest QR dine-in menu with table badge, running table bill, one-tap UPI / Split 50-50 pay-at-table, and feedback stars. |
+
+---
+
+## 5. Visual QA Findings Corrected During Frontend Implementation
 
 1. **Card Header Icon Collision (`10-portal-dashboard.png`)**: In the raw Stitch screenshot for KPI card 3 (`GROSS REVENUE SYNCED`), the trailing icon overlapped the final character of the label. In `client-portal`, KPI headers will use `display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;` with `min-width: 0`.
 2. **Inline Copy Button Overlap (`05-admin-subscriptions-licenses.png`)**: The `Copy` button overlapped the monospace license key and adjacent device column in the raw HTML. In `admin-portal`, keys will render in a dedicated flex box (`overflow: hidden; text-overflow: ellipsis`) with an adjacent `flex-shrink: 0` Copy button.
 3. **Illustrative Mock Jurisdictions vs Live Catalog (`04-pricing-and-plans.png`, `03-admin-tenants.png`, `05-admin-subscriptions-licenses.png`)**: Stitch mockups used sample codes like `US-NY`, `UK`, `SG`, `JP-TYO` for visual spacing. Both production React applications will populate jurisdictions exclusively from `GET /api/v1/catalog/jurisdictions` (`IN-GST-DPDP`, `US-SALES-TAX`, `EU-GDPR-TSE`, `GCC-ZATCA`) and live API payloads.
-4. **CSP & Asset Integrity**: Production builds will embed `/pinnacle-wordmark-horizontal.svg` and `/pinnacle-favicon.svg`, drop external Tailwind CDN and Google Fonts CDN `<link>` elements (including fixing existing external font links in `src/cloud/admin-portal/index.html`), and fix `src/cloud/admin-portal/vite.config.ts` dev/preview proxy targets from `5000` to `5500`.
+4. **CSP & Asset Integrity**: Production builds will embed `/pinnacle-wordmark-horizontal.svg` and `/pinnacle-favicon.svg`, drop external Tailwind CDN and Google Fonts CDN `<link>` elements (including fixing existing external font links in `src/cloud/admin-portal/index.html` and avoiding CDN scripts in `src/guest-qr/`), and fix `src/cloud/admin-portal/vite.config.ts` dev/preview proxy targets from `5000` to `5500`.
+5. **Local POS Order Source Bar & Table Overflow (`01-counter-billing.png`, `03-menu-studio-catalog.png`)**: In `01-counter-billing.png`, the 4th pill (`Swiggy/Zomato`) clipped slightly inside the fixed right order ticket container, and in `03-menu-studio-catalog.png` dietary filter buttons (`EGG`) needed `white-space: nowrap`. In `src/guest-qr/`, order source tabs wrap cleanly or scroll with flex sizing and SKU grid cards enforce `minmax(185px, 1fr)` with crisp wrapping and zero horizontal scroll.

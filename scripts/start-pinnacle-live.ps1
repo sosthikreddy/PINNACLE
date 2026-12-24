@@ -7,6 +7,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
+    [switch]$RebuildInstaller,
     [switch]$Wait,
     [string]$RuntimeRoot = ""
 )
@@ -161,23 +162,32 @@ foreach ($kv in $apkMap.GetEnumerator()) {
     }
 }
 
+$desktopSetupExe = Join-Path $downloadsDir "PINNACLE-Desktop-Setup.exe"
 $clientZipPath = Join-Path $downloadsDir "PINNACLE-Restaurant-Client-Setup.zip"
-$zipStage = Join-Path $RuntimeRoot "zip-stage"
-if (Test-Path $zipStage) { Remove-Item -Recurse -Force $zipStage }
-New-Item -ItemType Directory -Path (Join-Path $zipStage "LocalQrHost") -Force | Out-Null
-New-Item -ItemType Directory -Path (Join-Path $zipStage "OutletService") -Force | Out-Null
-Copy-Item -Recurse -Force (Join-Path $qrBin "*") (Join-Path $zipStage "LocalQrHost")
-Copy-Item -Recurse -Force (Join-Path $hubBin "*") (Join-Path $zipStage "OutletService")
-@"
-@echo off
-title PINNACLE Local Outlet Master POS
-start "PINNACLE LocalQrHost" cmd /k "cd /d %~dp0LocalQrHost && set ASPNETCORE_URLS=http://127.0.0.1:5080 && dotnet Pinnacle.LocalQrHost.dll"
-timeout /t 2 /nobreak >nul
-start http://127.0.0.1:5080/local-pos/
-"@ | Set-Content (Join-Path $zipStage "Start-PINNACLE-Client.cmd") -Encoding ASCII
-if (Test-Path $clientZipPath) { Remove-Item -Force $clientZipPath }
-Compress-Archive -Path (Join-Path $zipStage "*") -DestinationPath $clientZipPath -Force
-Remove-Item -Recurse -Force $zipStage
+if ($RebuildInstaller -or -not (Test-Path $desktopSetupExe) -or -not (Test-Path $clientZipPath)) {
+    Write-Host "Building native Windows Desktop Setup & Portable Download Pack..." -ForegroundColor Cyan
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "Build-DesktopInstaller.ps1") -OutputDownloadsDir $downloadsDir
+    if ($LASTEXITCODE -ne 0) { throw "Build-DesktopInstaller.ps1 failed." }
+}
+
+$syncManifestPath = Join-Path $RuntimeRoot "artifacts-manifest.json"
+$manifestItems = @()
+foreach ($artFile in (@(Get-ChildItem -Path $downloadsDir -File -ErrorAction SilentlyContinue) + @(Get-ChildItem -Path $apksDir -File -ErrorAction SilentlyContinue))) {
+    $hash = (Get-FileHash -Path $artFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $manifestItems += @{ fileName = $artFile.Name; sha256 = $hash }
+}
+@{ artifacts = $manifestItems } | ConvertTo-Json -Depth 3 | Set-Content -Path $syncManifestPath -Encoding UTF8
+$env:PINNACLE_PG_ADMIN_CONN = $cpAdminConn
+$env:PINNACLE_PG_APP_CONN = $cpAppConn
+$env:PINNACLE_MANIFEST_FILE = $syncManifestPath
+$env:PINNACLE_CONTROLPLANE_JWT_PEM_FILE = $jwtPemPath
+Push-Location $cpBin
+try {
+    & $dotnetExe Pinnacle.ControlPlane.dll --sync-checksums | Out-Null
+} finally {
+    Pop-Location
+    Remove-Item Env:PINNACLE_MANIFEST_FILE -ErrorAction SilentlyContinue
+}
 
 # Persist Control Plane EC-256 JWT PEM + Ed25519 licensing keypair across restarts
 $jwtPemPath = Join-Path $keysDir "controlplane-jwt-ec256.pem"

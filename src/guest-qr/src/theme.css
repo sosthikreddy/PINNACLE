@@ -1,61 +1,100 @@
 /*
  * Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
- * Proprietary and Confidential.
+ * Proprietary and Confidential. This software, including its native executables, source code, database schemas,
+ * Protobuf protocols, hardware driver abstractions, UI/UX designs, icons, documentation, and cryptographic
+ * licensing mechanisms ("PINNACLE Platform"), is protected under applicable national copyright laws (including the
+ * Indian Copyright Act, 1957, the U.S. Copyright Act / DMCA, and international treaties under the Berne
+ * Convention and WIPO).
+ *
+ * Strict Prohibitions: Except as explicitly authorized in a signed commercial license agreement with PINNACLE,
+ * no party may copy, reproduce, distribute, sublicense, rent, lease, decompile, disassemble, reverse-engineer,
+ * bypass licensing/TPM/Ed25519 protections, scrape protocols, or create derivative works from any part of the
+ * PINNACLE Platform. Unauthorized use, piracy, or infringement will be prosecuted to the fullest extent of civil and
+ * criminal law.
  */
 
+/* Stitch Design System: PINNACLE Local POS & Outlet Hub (assets/594d20b6e73f4f94a94b498ad80b18c7) */
 :root,
 [data-theme="light"] {
-  --pnc-canvas: #f3f6fb;
-  --pnc-aurora-1: rgba(217, 119, 6, 0.14);
-  --pnc-aurora-2: rgba(59, 130, 246, 0.12);
-  --pnc-dot: rgba(15, 23, 42, 0.06);
-  --pnc-surface: rgba(255, 255, 255, 0.86);
+  --pnc-canvas: #f7f9fb;
+  --pnc-surface: #ffffff;
   --pnc-surface-solid: #ffffff;
-  --pnc-surface-muted: #e9eff8;
-  --pnc-header-bg: rgba(255, 255, 255, 0.82);
+  --pnc-surface-low: #f2f4f6;
+  --pnc-surface-muted: #eceef0;
+  --pnc-surface-dim: #e0e3e5;
+  --pnc-header-bg: #ffffff;
+  --pnc-rail-bg: #ffffff;
+  --pnc-dark-panel: #0f172a;
+  --pnc-dark-panel-soft: #131b2e;
+
   --pnc-text: #0f172a;
   --pnc-text-secondary: #334155;
   --pnc-text-muted: #64748b;
-  --pnc-border: rgba(15, 23, 42, 0.09);
-  --pnc-border-strong: rgba(217, 119, 6, 0.42);
-  --pnc-accent: #d97706;
-  --pnc-accent-hover: #b45309;
-  --pnc-accent-soft: rgba(217, 119, 6, 0.12);
-  --pnc-accent-contrast: #ffffff;
+
+  --pnc-border: #e2e8f0;
+  --pnc-border-strong: #0f172a;
+
+  --pnc-primary: #0f172a;
+  --pnc-primary-hover: #1e293b;
+  --pnc-on-primary: #ffffff;
+
+  --pnc-accent: #b58d22;
+  --pnc-accent-gold: #d4af37;
+  --pnc-accent-hover: #9a7416;
+  --pnc-accent-soft: rgba(212, 175, 55, 0.16);
+  --pnc-accent-contrast: #0f172a;
+
   --pnc-emerald: #059669;
   --pnc-emerald-soft: rgba(5, 150, 105, 0.12);
-  --pnc-danger: #dc2626;
-  --pnc-danger-soft: rgba(220, 38, 38, 0.11);
-  --pnc-input-bg: rgba(255, 255, 255, 0.94);
-  --pnc-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --pnc-shadow-hover: 0 20px 44px -12px rgba(15, 23, 42, 0.15), 0 4px 12px rgba(217, 119, 6, 0.12);
+  --pnc-danger: #ba1a1a;
+  --pnc-danger-soft: rgba(186, 26, 26, 0.1);
+  --pnc-warning: #d97706;
+  --pnc-warning-soft: rgba(217, 119, 6, 0.12);
+
+  --pnc-input-bg: #ffffff;
+  --pnc-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --pnc-shadow-float: 0 14px 30px -6px rgba(15, 23, 42, 0.14);
 }
 
 [data-theme="dark"] {
-  --pnc-canvas: #060913;
-  --pnc-aurora-1: rgba(245, 196, 81, 0.14);
-  --pnc-aurora-2: rgba(56, 189, 248, 0.12);
-  --pnc-dot: rgba(248, 250, 252, 0.055);
-  --pnc-surface: rgba(16, 24, 43, 0.72);
-  --pnc-surface-solid: #111a2e;
-  --pnc-surface-muted: rgba(30, 41, 59, 0.62);
-  --pnc-header-bg: rgba(8, 13, 25, 0.78);
+  --pnc-canvas: #090e1a;
+  --pnc-surface: #111827;
+  --pnc-surface-solid: #111827;
+  --pnc-surface-low: #172033;
+  --pnc-surface-muted: #1e293b;
+  --pnc-surface-dim: #334155;
+  --pnc-header-bg: #0d1424;
+  --pnc-rail-bg: #0d1424;
+  --pnc-dark-panel: #040711;
+  --pnc-dark-panel-soft: #0b1120;
+
   --pnc-text: #f8fafc;
   --pnc-text-secondary: #cbd5e1;
   --pnc-text-muted: #94a3b8;
-  --pnc-border: rgba(255, 255, 255, 0.09);
-  --pnc-border-strong: rgba(245, 196, 81, 0.45);
-  --pnc-accent: #f5c451;
-  --pnc-accent-hover: #eab308;
-  --pnc-accent-soft: rgba(245, 196, 81, 0.15);
-  --pnc-accent-contrast: #070b14;
+
+  --pnc-border: rgba(255, 255, 255, 0.11);
+  --pnc-border-strong: #d4af37;
+
+  --pnc-primary: #d4af37;
+  --pnc-primary-hover: #eab308;
+  --pnc-on-primary: #0f172a;
+
+  --pnc-accent: #facc15;
+  --pnc-accent-gold: #d4af37;
+  --pnc-accent-hover: #fde047;
+  --pnc-accent-soft: rgba(212, 175, 55, 0.18);
+  --pnc-accent-contrast: #0f172a;
+
   --pnc-emerald: #34d399;
-  --pnc-emerald-soft: rgba(52, 211, 153, 0.14);
+  --pnc-emerald-soft: rgba(52, 211, 153, 0.15);
   --pnc-danger: #f87171;
   --pnc-danger-soft: rgba(248, 113, 113, 0.16);
-  --pnc-input-bg: rgba(9, 14, 27, 0.78);
-  --pnc-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --pnc-shadow-hover: 0 28px 56px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(245, 196, 81, 0.22);
+  --pnc-warning: #fbbf24;
+  --pnc-warning-soft: rgba(251, 191, 36, 0.16);
+
+  --pnc-input-bg: #0b1220;
+  --pnc-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --pnc-shadow-float: 0 20px 44px -8px rgba(0, 0, 0, 0.72);
 }
 
 *, *::before, *::after {
@@ -66,243 +105,433 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Inter", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   background-color: var(--pnc-canvas);
   color: var(--pnc-text);
-  transition: background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), color 280ms ease;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
+h1, h2, h3, h4, .pnc-heading, .pnc-rail-btn, .pnc-btn {
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.pnc-mono {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shell Frame */
 .pnc-shell {
   min-height: 100vh;
-  position: relative;
-  overflow-x: hidden;
-  background-image:
-    radial-gradient(circle at 12% 8%, var(--pnc-aurora-1) 0%, transparent 42%),
-    radial-gradient(circle at 88% 14%, var(--pnc-aurora-2) 0%, transparent 45%),
-    radial-gradient(var(--pnc-dot) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+  display: flex;
+  flex-direction: column;
+  background: var(--pnc-canvas);
 }
 
 .pnc-topbar {
   position: sticky;
   top: 0;
   z-index: 40;
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
   background: var(--pnc-header-bg);
   border-bottom: 1px solid var(--pnc-border);
-  padding: 12px 24px;
+  padding: 10px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pnc-brand-row {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  transition: background 280ms ease, border-color 280ms ease;
+  min-width: 0;
 }
 
-.pnc-container {
-  max-width: 1220px;
-  margin: 0 auto;
-  padding: 26px 20px 64px;
-}
-
-@keyframes pncFadeSlideUp {
-  from { opacity: 0; transform: translateY(14px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes pncPulseDot {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.38); opacity: 0.55; }
-}
-
-.pnc-animate-in {
-  animation: pncFadeSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.pnc-card {
-  background: var(--pnc-surface);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--pnc-border);
-  border-radius: 18px;
-  padding: 22px 24px;
-  box-shadow: var(--pnc-shadow);
-  margin-bottom: 20px;
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease, background 280ms ease;
-}
-
-.pnc-card-interactive:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--pnc-shadow-hover);
-  border-color: var(--pnc-border-strong);
-}
-
-.pnc-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
-}
-
-.pnc-kpi {
-  background: var(--pnc-surface);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--pnc-border);
-  border-radius: 16px;
-  padding: 16px 18px;
-  box-shadow: var(--pnc-shadow);
-}
-
-.pnc-kpi-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pnc-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.pnc-kpi-value {
-  font-size: 24px;
-  font-weight: 800;
-  margin-top: 6px;
-  color: var(--pnc-text);
-}
-
-.pnc-input, .pnc-select, .pnc-textarea {
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--pnc-border);
-  background: var(--pnc-input-bg);
-  color: var(--pnc-text);
-  font-size: 13.5px;
-  font-family: inherit;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.pnc-input:focus, .pnc-select:focus, .pnc-textarea:focus {
-  outline: none;
-  border-color: var(--pnc-accent);
-  box-shadow: 0 0 0 3px var(--pnc-accent-soft);
-}
-
-.pnc-btn {
+.pnc-brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #0f172a;
+  color: #d4af37;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 9px 15px;
-  border-radius: 11px;
-  border: 1px solid var(--pnc-border);
-  background: var(--pnc-surface-muted);
-  color: var(--pnc-text);
-  font-weight: 600;
-  font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
-  text-decoration: none;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, border-color 200ms ease;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
 }
 
-.pnc-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: var(--pnc-border-strong);
-}
-
-.pnc-btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.pnc-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pnc-btn-accent {
-  background: var(--pnc-accent);
-  color: var(--pnc-accent-contrast);
-  border-color: transparent;
-  font-weight: 700;
-}
-
-.pnc-btn-accent:hover:not(:disabled) {
-  background: var(--pnc-accent-hover);
-}
-
-.pnc-btn-danger {
-  background: var(--pnc-danger-soft);
-  color: var(--pnc-danger);
-  border-color: rgba(220, 38, 38, 0.35);
-  font-weight: 700;
-}
-
-.pnc-btn-danger:hover:not(:disabled) {
-  background: var(--pnc-danger);
-  color: #ffffff;
-}
-
-.pnc-pill-nav {
-  display: inline-flex;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 14px;
-  background: var(--pnc-surface-muted);
-  border: 1px solid var(--pnc-border);
+.pnc-status-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.pnc-pill {
-  padding: 8px 13px;
+.pnc-pos-body {
+  display: flex;
+  flex: 1;
+  min-height: calc(100vh - 64px);
+}
+
+.pnc-left-rail {
+  width: 236px;
+  flex-shrink: 0;
+  background: var(--pnc-rail-bg);
+  border-right: 1px solid var(--pnc-border);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pnc-rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pnc-rail-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
   border-radius: 10px;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--pnc-text-secondary);
+  font-size: 13.5px;
   font-weight: 600;
-  font-size: 13px;
+  text-align: left;
   cursor: pointer;
-  text-decoration: none;
-  transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.pnc-pill-active {
-  background: var(--pnc-surface-solid);
+.pnc-rail-btn:hover {
+  background: var(--pnc-surface-low);
   color: var(--pnc-text);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
+.pnc-rail-btn.is-active {
+  background: var(--pnc-primary);
+  color: var(--pnc-on-primary);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.pnc-rail-footer {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--pnc-surface-low);
+  border: 1px solid var(--pnc-border);
+  font-size: 12px;
+}
+
+.pnc-pos-workspace {
+  flex: 1;
+  min-width: 0;
+  padding: 20px;
+  max-width: 1640px;
+}
+
+/* Main Public/Guest Center Container */
+.pnc-main {
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 18px 80px;
+}
+
+.pnc-main-mobile {
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 14px 14px 110px;
+}
+
+/* Cards */
+.pnc-card {
+  background: var(--pnc-surface);
+  border: 1px solid var(--pnc-border);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: var(--pnc-shadow);
+}
+
+.pnc-card + .pnc-card {
+  margin-top: 16px;
+}
+
+.pnc-card-dark {
+  background: var(--pnc-dark-panel);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+/* Split Counter Grid */
+.pnc-counter-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.pnc-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(192px, 1fr));
+  gap: 12px;
+}
+
+.pnc-sku-card {
+  background: var(--pnc-surface);
+  border: 1px solid var(--pnc-border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 142px;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.pnc-sku-card:hover {
+  border-color: var(--pnc-border-strong);
+}
+
+.pnc-sku-card.is-selected {
+  border: 2px solid var(--pnc-primary);
+  background: var(--pnc-surface-low);
+}
+
+.pnc-ticket-rail {
+  background: var(--pnc-surface);
+  border: 1px solid var(--pnc-border);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--pnc-shadow);
+  position: sticky;
+  top: 76px;
+}
+
+.pnc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.pnc-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.pnc-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+/* Badges & Status Pills */
 .pnc-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 9999px;
   font-size: 11.5px;
   font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--pnc-border);
+  background: var(--pnc-surface-low);
+  color: var(--pnc-text-secondary);
+  white-space: nowrap;
 }
 
+.pnc-badge-emerald,
 .pnc-badge-active {
   background: var(--pnc-emerald-soft);
   color: var(--pnc-emerald);
+  border-color: rgba(5, 150, 105, 0.28);
 }
 
-.pnc-badge-revoked {
-  background: var(--pnc-danger-soft);
-  color: var(--pnc-danger);
-}
-
+.pnc-badge-gold,
 .pnc-badge-accent {
   background: var(--pnc-accent-soft);
   color: var(--pnc-accent);
+  border-color: rgba(212, 175, 55, 0.35);
 }
 
-.pnc-dot-pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: pncPulseDot 1.8s ease-in-out infinite;
+.pnc-badge-danger {
+  background: var(--pnc-danger-soft);
+  color: var(--pnc-danger);
+  border-color: rgba(186, 26, 26, 0.28);
+}
+
+/* Buttons — 44px-48px Touch Targets */
+.pnc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 15px;
+  border-radius: 10px;
+  border: 1px solid var(--pnc-border);
+  background: var(--pnc-surface);
+  color: var(--pnc-text);
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.pnc-btn:hover:not(:disabled) {
+  background: var(--pnc-surface-low);
+  border-color: var(--pnc-border-strong);
+}
+
+.pnc-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.pnc-btn-sm {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+
+.pnc-btn-primary {
+  background: var(--pnc-primary);
+  color: var(--pnc-on-primary);
+  border-color: transparent;
+}
+
+.pnc-btn-primary:hover:not(:disabled) {
+  background: var(--pnc-primary-hover);
+  color: var(--pnc-on-primary);
+}
+
+.pnc-btn-accent {
+  background: var(--pnc-accent-gold);
+  color: #0f172a;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.pnc-btn-accent:hover:not(:disabled) {
+  background: #e3bf44;
+  color: #0f172a;
+}
+
+.pnc-btn-emerald {
+  background: var(--pnc-emerald);
+  color: #ffffff;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.pnc-btn-emerald:hover:not(:disabled) {
+  background: #047857;
+  color: #ffffff;
+}
+
+.pnc-btn-danger {
+  background: var(--pnc-danger-soft);
+  color: var(--pnc-danger);
+  border-color: rgba(186, 26, 26, 0.3);
+}
+
+/* Segmented Tabs */
+.pnc-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pnc-tab {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--pnc-border);
+  background: var(--pnc-surface);
+  color: var(--pnc-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pnc-tab.is-active {
+  background: var(--pnc-primary);
+  color: var(--pnc-on-primary);
+  border-color: transparent;
+}
+
+/* Form Inputs — 44px-48px Touch Height */
+.pnc-input,
+.pnc-select,
+.pnc-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--pnc-border);
+  background: var(--pnc-input-bg);
+  color: var(--pnc-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.pnc-input-sm,
+.pnc-select-sm {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.pnc-textarea {
+  min-height: 92px;
+  resize: vertical;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.pnc-input:focus,
+.pnc-select:focus,
+.pnc-textarea:focus {
+  border-color: var(--pnc-border-strong);
+  box-shadow: 0 0 0 2px var(--pnc-accent-soft);
+}
+
+.pnc-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pnc-text-muted);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Data Tables */
+.pnc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
 }
 
 .pnc-table {
@@ -313,38 +542,217 @@ html, body {
 
 .pnc-table th {
   text-align: left;
-  padding: 10px 8px;
+  padding: 10px;
   font-size: 11.5px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--pnc-text-muted);
   border-bottom: 1px solid var(--pnc-border);
+  background: var(--pnc-surface-low);
 }
 
 .pnc-table td {
-  padding: 10px 8px;
+  padding: 10px;
   border-bottom: 1px solid var(--pnc-border);
-  color: var(--pnc-text-secondary);
+  vertical-align: middle;
 }
 
-.pnc-table tr:hover td {
-  background: var(--pnc-accent-soft);
-}
-
+/* Toasts & Banners */
 .pnc-toast {
-  padding: 12px 16px;
-  border-radius: 12px;
-  margin-bottom: 16px;
-  font-size: 13.5px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: var(--pnc-emerald-soft);
+  border: 1px solid rgba(5, 150, 105, 0.3);
+  color: var(--pnc-emerald);
+  font-size: 13px;
   font-weight: 600;
-  border: 1px solid var(--pnc-border-strong);
+  margin-bottom: 12px;
+}
+
+.pnc-toast-warn {
   background: var(--pnc-accent-soft);
-  color: var(--pnc-text);
-  animation: pncFadeSlideUp 260ms ease both;
+  border-color: rgba(212, 175, 55, 0.45);
+  color: var(--pnc-accent);
 }
 
 .pnc-toast-danger {
-  border-color: rgba(220, 38, 38, 0.45);
   background: var(--pnc-danger-soft);
+  border-color: rgba(186, 26, 26, 0.32);
   color: var(--pnc-danger);
+}
+
+/* KPI Tile */
+.pnc-kpi {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--pnc-surface-low);
+  border: 1px solid var(--pnc-border);
+}
+
+.pnc-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pnc-text-muted);
+}
+
+.pnc-kpi-value {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+/* Modal Sheet */
+.pnc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 23, 42, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.pnc-modal {
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--pnc-surface);
+  border: 1px solid var(--pnc-border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--pnc-shadow-float);
+}
+
+/* Token Board */
+.pnc-token-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.pnc-token-col-ready {
+  border: 2px solid var(--pnc-emerald);
+  border-radius: 16px;
+  background: var(--pnc-surface);
+  padding: 18px;
+}
+
+.pnc-token-col-prep {
+  border: 2px solid var(--pnc-accent-gold);
+  border-radius: 16px;
+  background: var(--pnc-surface);
+  padding: 18px;
+}
+
+/* Dietary indicator */
+.pnc-veg-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1.5px solid #16a34a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pnc-veg-dot::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+.pnc-veg-dot.is-nonveg {
+  border-color: #dc2626;
+}
+
+.pnc-veg-dot.is-nonveg::after {
+  background: #dc2626;
+}
+
+/* Mobile sticky guest bar */
+.pnc-guest-sticky-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: var(--pnc-surface);
+  border-top: 1px solid var(--pnc-border);
+  padding: 12px 16px;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .pnc-pos-body {
+    flex-direction: column;
+  }
+
+  .pnc-left-rail {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--pnc-border);
+    padding: 10px 14px;
+  }
+
+  .pnc-rail-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .pnc-rail-btn {
+    width: auto;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .pnc-rail-footer {
+    display: none;
+  }
+
+  .pnc-counter-split {
+    grid-template-columns: 1fr;
+  }
+
+  .pnc-ticket-rail {
+    position: static;
+  }
+
+  .pnc-token-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pnc-topbar {
+    padding: 10px 12px;
+  }
+
+  .pnc-pos-workspace {
+    padding: 12px;
+  }
+}
+
+@media print {
+  .pnc-no-print,
+  .pnc-topbar,
+  .pnc-left-rail {
+    display: none !important;
+  }
+
+  body, .pnc-shell, .pnc-modal {
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
 }

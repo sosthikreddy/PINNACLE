@@ -237,6 +237,54 @@ public static class LocalQrHostAppBuilder
             return Results.Json(res, statusCode: res.HttpStatus);
         });
 
+        app.MapPost("/api/outlet/menu/items", async ([FromBody] SingleMenuItemUpsertRequest body, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
+
+            try
+            {
+                var item = engine.UpsertSingleMenuItem(body);
+                return Results.Ok(new { item, totalCount = engine.GetPublicMenu().Count });
+            }
+            catch (Exception ex) when (ex is ArgumentException or ArgumentOutOfRangeException)
+            {
+                return Results.BadRequest(new { code = "INVALID_MENU_ITEM", message = ex.Message });
+            }
+        });
+
+        app.MapDelete("/api/outlet/menu/items/{itemId:guid}", async (Guid itemId, HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            var (ok, denyResult, _) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
+            var lic = licenseSync.EvaluateAccess("menu_media");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
+
+            var removed = engine.DeleteMenuItem(itemId);
+            return removed
+                ? Results.Ok(new { removed = true, itemId, totalCount = engine.GetPublicMenu().Count })
+                : Results.NotFound(new { code = "MENU_ITEM_NOT_FOUND" });
+        });
+
+        app.MapPost("/api/outlet/menu/seed-starter", async (HttpContext ctx, GuestQrHostEngine engine, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
+        {
+            var (ok, denyResult, actor) = await IsOwnerAuthorizedAsync(ctx, licenseSync, ownerMenuPin, Permissions.CatalogWrite, ct);
+            if (!ok) return denyResult!;
+            var lic = licenseSync.EvaluateAccess("pos_core");
+            if (!lic.Allowed) return Results.Json(new { code = lic.Code, message = lic.Message }, statusCode: lic.HttpStatus);
+
+            var (added, total) = engine.SeedStarterHospitalityMenu();
+            object? starterDb = null;
+            var pg = ctx.RequestServices.GetService<LocalPosPhase1Endpoints.OutletPgRegistry>();
+            if (pg is not null && actor is not null)
+            {
+                starterDb = await LocalPosPhase1Endpoints.SeedStarterOutletDataAsync(pg, licenseSync.GetStatusSnapshot(), actor, ct);
+            }
+            return Results.Ok(new { addedMenuItems = added, totalMenuItems = total, starterPack = starterDb });
+        });
+
         app.MapGet("/api/outlet/license/status", async (HttpContext ctx, LocalLicenseAndSyncEngine licenseSync, CancellationToken ct) =>
         {
             var staffAuth = await LocalPosPhase1Endpoints.AuthorizePosRequestAsync(
@@ -402,10 +450,19 @@ public class Program
         var demoTenant = Guid.TryParse(GetCfg(builder.Configuration, "PINNACLE_OUTLET_TENANT_ID"), out var tid) ? tid : Guid.NewGuid();
         var demoSession = engine.IssueTableQrSession(demoTenant, demoOutlet, Guid.NewGuid(), "Table-T01");
         engine.SetDemoQrTokenId(demoSession.TokenId);
-        var outletPgConn = GetCfg(builder.Configuration, "PINNACLE_OUTLET_PG_CONN");
+        var (outletPgConn, pgDiagError) = OutletPostgresProvisioner.ResolveAndEnsureOutletDatabase(builder.Configuration);
+        builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgDiagnosticState(pgDiagError, GetCfg(builder.Configuration, "PINNACLE_CONTROLPLANE_URL")));
         if (!string.IsNullOrWhiteSpace(outletPgConn))
         {
-            builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir, tokenAuthority, builder.Environment.IsProduction()));
+            try
+            {
+                OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(outletPgConn).GetAwaiter().GetResult();
+                builder.Services.AddSingleton(new LocalPosPhase1Endpoints.OutletPgRegistry(outletPgConn, dataDir, tokenAuthority, builder.Environment.IsProduction()));
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[PINNACLE LocalQrHost] Outlet PG initialization warning: {ex.Message}");
+            }
         }
 
         builder.Services.AddSingleton(engine);
@@ -486,10 +543,6 @@ public class Program
         });
 
         var app = builder.Build();
-        if (!string.IsNullOrWhiteSpace(outletPgConn))
-        {
-            OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync(outletPgConn).GetAwaiter().GetResult();
-        }
 
         var allowPublicDirectPos = string.Equals(GetCfg(builder.Configuration, "PINNACLE_ALLOW_PUBLIC_DIRECT_LOCAL_POS"), "true", StringComparison.OrdinalIgnoreCase);
         app.Use(async (ctx, next) =>
@@ -544,12 +597,15 @@ public class Program
             app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/local-pos" });
             app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/menu-studio" });
             app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/direct-order" });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/guest" });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = provider, RequestPath = "/install-apps" });
         }
 
         LocalQrHostAppBuilder.MapGuestQrEndpoints(app, ownerPin);
         LocalQrHostAppBuilder.MapPhase1Routes(app, ownerPin);
         LocalQrHostAppBuilder.MapPhase2And3Routes(app, ownerPin);
         LocalPosVerticalEndpoints.MapVerticalEndpoints(app, ownerPin);
+        LocalPosPhase4And5Endpoints.MapPhase4And5Routes(app, ownerPin);
         app.MapGet("/health", () => Results.Ok(new { service = "Pinnacle.LocalQrHost", status = "healthy", menuCount = engine.GetPublicMenu().Count }));
         var indexHtmlPath = Path.Combine(wwwrootDir, "index.html");
         if (File.Exists(indexHtmlPath))

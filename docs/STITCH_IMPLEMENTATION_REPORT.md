@@ -8,20 +8,21 @@
 
 ## 1. Executive Summary
 
-Both **Application A (PINNACLE Customer Website, Onboarding & Owner Portal)** in `src/cloud/client-portal/` and **Application B (PINNACLE Platform Operations Admin Console)** in `src/cloud/admin-portal/` were redesigned through **Google Stitch MCP** as two completely independent SaaS applications and integrated cleanly with the existing ASP.NET Core 8 Control Plane (`src/cloud/Pinnacle.ControlPlane/`), PostgreSQL 16 `FORCE ROW LEVEL SECURITY` multi-tenant schema, Ed25519 offline licensing engine, and Local Outlet Hub architecture without rebuilding backend core systems or breaking POS workflows.
+**Application A (PINNACLE Customer Website, Onboarding & Owner Portal)** in `src/cloud/client-portal/`, **Application B (PINNACLE Platform Operations Admin Console)** in `src/cloud/admin-portal/`, and **Application C (PINNACLE Local Counter POS, Kitchen Token Display, Mobile Guest QR & Native WebView2 Windows Desktop App)** in `src/guest-qr/`, `src/local-hub/Pinnacle.LocalQrHost/`, and `src/windows/Pinnacle.DesktopApp/` were redesigned through **Google Stitch MCP** and integrated cleanly with the existing ASP.NET Core 8 Control Plane (`src/cloud/Pinnacle.ControlPlane/`), PostgreSQL 16 `FORCE ROW LEVEL SECURITY` multi-tenant schema, Ed25519 offline licensing engine, auto-provisioned outlet database (`pinnacle_outlet`), and Local Outlet Hub architecture without rebuilding backend core systems or breaking POS workflows.
 
 ---
 
 ## 2. What Google Stitch Designed & Exported
 
-Two isolated Stitch projects and design systems were generated via the connected Stitch MCP server and exported cleanly under `docs/design/` (outside application `src/` directories):
+Three isolated Stitch projects and design systems were generated via the connected Stitch MCP server and exported cleanly under `docs/design/` (outside application `src/` directories):
 
 | Stitch Design Project | Project ID | Design System ID | Exported Assets |
 | --- | --- | --- | --- |
 | **A. PINNACLE Customer Website & Portal** | `projects/12221412524168844689` | `assets/16533728077156253602` | `docs/design/customer/screens/` (`01`–`16` HTML), `screenshots/` (6 PNGs), `design-tokens.json` |
 | **B. PINNACLE Platform Operations Admin** | `projects/6212708206732762910` | `assets/2900897419316836369` | `docs/design/admin/screens/` (`01`–`12` HTML), `screenshots/` (6 PNGs), `design-tokens.json` |
+| **C. PINNACLE Local POS, Token Display & Guest QR** | `projects/10180514553520975066` | `assets/594d20b6e73f4f94a94b498ad80b18c7` | `docs/design/local-pos/screens/` (`01`–`08` HTML), `screenshots/` (8 PNGs), `design-tokens.json` |
 
-Full screenshot QA inspection and layout adjustments are documented in [DESIGN_REVIEW.md](file:///c:/Users/DELL/Desktop/THE%20APP/PINNACLE/docs/design/DESIGN_REVIEW.md) and API mappings in [STITCH_UI_TO_API_MAPPING.md](file:///c:/Users/DELL/Desktop/THE%20APP/PINNACLE/docs/STITCH_UI_TO_API_MAPPING.md).
+Full screenshot QA inspection and layout adjustments are documented in [DESIGN_REVIEW.md](file:///c:/Users/DELL/Desktop/THE%20APP/PINNACLE/docs/design/DESIGN_REVIEW.md) and API mappings across all three applications in [STITCH_UI_TO_API_MAPPING.md](file:///c:/Users/DELL/Desktop/THE%20APP/PINNACLE/docs/STITCH_UI_TO_API_MAPPING.md).
 
 ---
 
@@ -57,19 +58,46 @@ Full screenshot QA inspection and layout adjustments are documented in [DESIGN_R
   - Fleet Paired Devices & Revocation (`/devices` -> `src/ReleasesAndDevicesView.tsx`).
   - Immutable Audit Logs (`/audit-logs`), Operators & RBAC Matrix (`/admin-users`, `/roles`), Support Tickets & Live System Health (`/support`, `/system-health` -> `src/OpsGovernanceViews.tsx`), and Platform Policy & IP Allowlist Settings (`/settings` -> `src/PolicyView.tsx`).
 
+### 3C. Application C — Local Counter POS, Token Display, Guest QR & Native Desktop App (`src/guest-qr/` + `src/windows/Pinnacle.DesktopApp/`)
+
+- **Native Windows WebView2 Desktop Shell (`src/windows/Pinnacle.DesktopApp/`)**:
+  - `MainWindow.xaml` & `MainWindow.xaml.cs` embed `Microsoft.Web.WebView2` (`PosWebView`) using `%LOCALAPPDATA%\PINNACLE\WebView2Cache`, auto-supplying `?desktopPin=` on loopback startup (immediately scrubbed via `window.history.replaceState`), hosting a 2nd-screen WebView2 `TokenDisplayWindow` (`TokenDisplayWindow.xaml/.cs`), Cloud Portal launcher, Sync, and Hub & LAN Settings panel.
+  - `LocalHubRuntimeManager.cs` resolves `PINNACLE_PG_ADMIN_CONN` and auto-provisioned `PINNACLE_OUTLET_PG_CONN` into `Pinnacle.OutletService.exe` and `Pinnacle.LocalQrHost.exe`.
+  - Packaged via `src/windows/Pinnacle.DesktopInstaller/` (`PINNACLE-Desktop-Setup.exe`) + portable ZIP for clean single-file customer installation.
+- **Stitch Local POS Web UI (`src/guest-qr/src/`)**:
+  - Persistent **12-module Left Rail** with React `PanelErrorBoundary` isolation, `posLicense ?? license` sync readout, and `Lock Staff` operator logout (`PosAndLicenseView.tsx`):
+    1. `Counter Billing` (`PosAdaptiveRegister.tsx`: `+ Add Dish`, `Seed Starter Dishes & Pack`, `Recent Bills / Print` + Audited Credit Note `POST /api/local-pos/orders/credit-note`, Pay-First QSR Atomic Instant Token `POST /api/local-pos/orders/pay-first-checkout`, live table picker, `CASH`/`UPI`/`CARD`/`SPLIT_50_50`/`KHATA` settlement, and `@media print` GST Tax Invoice modal).
+    2. `Floor & Tables` (`PosFloorWaitlistSandboxPanel.tsx`: interactive dining floor plan, Transfer Running Table `POST /api/local-pos/floor/transfer-table`, Kitchen Expo with defensive `exD.board ?? []`, Waitlist, Sandbox Mode, Attendance, and Feature Self-Toggles).
+    3. `KOT & Token Display` (`TokenDisplayBoardView.tsx` over SSE `/api/local-pos/tokens/stream`).
+    4. `Menu & CSV Studio` (`MenuStudioView.tsx`: single-dish CRUD, two-step CSV dry-run/commit/undo, combos, happy hour schedules, and channel markups).
+    5. `Day-End & Khata` (`PosDayEndKhataPanel.tsx`: register shift open/blind-close, petty cash vouchers, DPDP-masked Khata ledger, Tally/Zoho/GSTR-1 exports).
+    6. `Inventory & POs` (`PosStockCountPanel.tsx` + `PosBackOfficePanel.tsx`: stock count & AvT variance, Owner Pulse KPIs `netSalesMinor`/`highVoidCount`/`lowStockAlerts.length`, Purchase Order GRN Receive, Prep Recipes create/produce, and Inter-Outlet Transfers create/dispatch/receive).
+    7. `Printers & Staff` (`PosPrintersPanel.tsx`: LAN thermal printers, station routes, PIN/NFC operator enrollment & payroll CSV export).
+    8. `Reports & AI Forecast` (`PosReportsAndAnalyticsPanel.tsx`: executive pulse KPIs, Kasavana-Smith Menu Engineering with `unitContributionMinor` & mapped `Star`/`Plowhorse`/`Puzzle`/`Dog` quadrants, offline zero-PII 7-day prep/PO/staffing forecast, tip pool distribution, rider COD cash settlement, and fraud anomaly scan).
+    9. `Aggregators & CRM` (`PosAggregatorsCrmPanel.tsx`: Swiggy/Zomato/ONDC aggregator gateway enablement, busy mode, SKU mapping, webhook order simulation, SKU resolution, rider pickup OTP verification, DPDP-masked CRM customers/loyalty/consent/erasure, and coupon promotions engine).
+    10. `Hospitality Verticals` (`PosVerticalsPanel.tsx`: Bakery pre-orders `BOOKED -> IN_PREP -> READY -> FULFILLED` & scale barcode weight parser, Bar open-tabs + shift warning + 750ml liquor dip variance, Cloud Kitchen virtual brand mapping & checkout, Food Court stall mapping & checkout, Catering BEO demand preview & completion, and Gift Cards `gcJ.cards ?? []` / 20-Meal Mess Packs).
+    11. `Data, Import & Backup` (`PosDataOpsPanel.tsx`: payment webhook simulator & replay-guarded history, WhatsApp logs & Direct Web orders, Central Commissary replenishment indents, staged legacy CSV dry-run/commit/rollback importer, and AES-GCM encrypted `.pncbak` snapshots).
+    12. `License & LAN Hub` (`PosAndLicenseView.tsx`: Ed25519 license activation/sync, Store Mode preset switcher, and diagnostic telemetry).
+  - Authenticated file download helper (`src/guest-qr/src/posHelpers.ts` -> `downloadAuthenticatedPosFile`) attaches operator auth headers via `fetch` + Blob for TallyPrime XML, Zoho CSV, Shift Recon CSV, Payroll CSV, and Menu CSV exports.
+  - Mobile-first 390px Guest QR ordering (`App.tsx` `/guest/` with guarded `demo-session`, live `GET /api/guest/{id}/ebill`, and real `POST /api/guest/{id}/feedback`), Direct Web Order (`/direct-order/` via `GET /api/direct-order/menu`), and Android Companion Installer (`InstallAppsView.tsx` routing cloud downloads cleanly to `${cloudPortalUrl}/portal/downloads`), built with `base: "/"` in `src/guest-qr/vite.config.ts` so nested routes resolve `/assets/*` cleanly without 404s.
+
 ---
 
 ## 4. Complete Route Maps
 
 ### Customer Application (`src/cloud/client-portal/` — Port `:5000`/`:80/:443/:8443`)
 
-- **Public**: `/`, `/features`, `/features/pos`, `/features/inventory`, `/features/billing`, `/features/multi-outlet`, `/integrations`, `/pricing`, `/about`, `/contact`, `/faq`, `/login`, `/signup`, `/verify`, `/signup-success` (15 routes)
-- **Protected (`TenantOwner` JWT)**: `/portal/onboarding`, `/portal/dashboard`, `/portal/restaurant`, `/portal/outlets`, `/portal/subscription`, `/portal/billing`, `/portal/invoices`, `/portal/licenses`, `/portal/devices`, `/portal/downloads`, `/portal/settings`, `/portal/support` (12 routes)
+- **Public**: `/`, `/features`, `/features/pos`, `/features/inventory`, `/features/billing`, `/features/multi-outlet`, `/integrations`, `/pricing`, `/about`, `/contact`, `/faq`, `/login`, `/signup`, `/verify`, `/signup-success` (15 routes; `/owner-dashboard` 302-redirects to `/portal/dashboard`).
+- **Protected (`TenantOwner` JWT)**: `/portal/onboarding`, `/portal/dashboard`, `/portal/restaurant`, `/portal/outlets`, `/portal/subscription`, `/portal/billing`, `/portal/invoices`, `/portal/licenses`, `/portal/devices`, `/portal/downloads`, `/portal/settings`, `/portal/support` (12 routes).
 
 ### Admin Console (`src/cloud/admin-portal/` — Isolated Port `:5500`/`:8543`)
 
 - **Auth**: `/login`, `/mfa`
 - **Protected (`PlatformAdmin` JWT + IP Allowlist + Non-`public-client` Zone)**: `/dashboard`, `/tenants`, `/tenants/:id`, `/subscriptions`, `/licenses`, `/plans`, `/payments`, `/releases`, `/devices`, `/audit-logs`, `/admin-users`, `/roles`, `/settings`, `/support`, `/system-health` (17 routes total; note `/system-health` avoids colliding with the backend `/health` liveness probe).
+
+### Local Counter Hub & Desktop App (`src/guest-qr/` served by `Pinnacle.LocalQrHost` — Port `:5080`)
+
+- `/local-pos/` (12-module Counter POS Hub & License Console), `/local-pos/token-display` (Kitchen & Customer Token Display Board), `/menu-studio/` (Owner Menu Studio), `/guest/` (Mobile 390px Guest QR Ordering), `/direct-order/` (Direct Delivery/Takeaway Checkout), `/?view=apps` / `/install-apps/` (LAN Pairing & Companion App Directory).
 
 ---
 
@@ -94,6 +122,12 @@ Full screenshot QA inspection and layout adjustments are documented in [DESIGN_R
 - **Verified Checkout & Fail-Closed Webhooks**: `POST /api/v1/client/billing/create-order`, `GET /api/v1/client/billing/history`, `POST /api/v1/webhooks/payments/{provider}`.
 - **Customer Portal Self-Service**: `PUT /api/v1/tenants/me/profile`, `GET /api/v1/tenants/me/outlets/{outletId}/payment-providers`, `POST /api/v1/tenants/me/outlets`, `GET /api/v1/tenants/me/devices`, `PUT /api/v1/client/account/password`, `GET/POST /api/v1/client/support-tickets`.
 - **Admin Operations Extensions**: `GET /api/v1/admin/payments`, `POST /api/v1/admin/tenants/{tenantId}/extend-trial`, `GET /api/v1/admin/devices`, `POST /api/v1/admin/devices/{deviceId}/revoke`, `GET /api/v1/admin/audit-logs`, `GET /api/v1/admin/operators`, `GET/PATCH /api/v1/admin/support-tickets`, `GET /api/v1/admin/system-health`.
+- **ControlPlane License Expiry Sync (`SaasPlatformFlowEndpoints.cs`, `LocalLicenseAndSyncEngine.cs`)**: Added `validUntilUtc` propagation in `/api/v1/license/master-activate` and local persistence across both activation and `/api/outlet/license/sync-now`.
+- **Local Hub Auto-PostgreSQL, Phase 4/5 Endpoints & SQL/Static Fixes (`src/local-hub/Pinnacle.LocalQrHost/` & `src/local-hub/Pinnacle.Data/`)**:
+  - `OutletPostgresProvisioner.cs` + `Program.cs`: Resolves `PINNACLE_OUTLET_PG_CONN` or derives & creates `Database=pinnacle_outlet` from `PINNACLE_PG_ADMIN_CONN` (unless `PINNACLE_DISABLE_AUTO_OUTLET_PG=true`) and runs `OutletSchemaBootstrapper.ApplyAllOutletMigrationsAsync`; added `/guest` and `/install-apps` `UseStaticFiles` mounts alongside `/local-pos`, `/menu-studio`, and `/direct-order`.
+  - `GuestQrHostEngine.cs` + `Program.cs`: Added single-dish CRUD (`POST /api/outlet/menu/items`, `DELETE /api/outlet/menu/items/{itemId:guid}`) and 10-dish hospitality starter pack (`POST /api/outlet/menu/seed-starter`).
+  - `LocalPosPhase1Endpoints.cs`, `LocalPosPhase2And3Endpoints.cs`, `LocalPosVerticalEndpoints.cs`: Added `GET /api/local-pos/status` diagnostics (`pgConfigured`, `pgError`, `validUntilUtc`, `lastCloudSyncUtc`), `POST /api/local-pos/starter-pack`, `GET /api/local-pos/orders/recent`, `POST /api/local-pos/floor/tables`, `POST /api/local-pos/khata/customers`, idempotent `POST /api/local-pos/inventory/stock-items`, `GET /api/local-pos/bar/tabs`, `GET /api/local-pos/catering/events`, transactional `pos_orders` + `public.payments` / Khata posting, and fixed untyped `DBNull.Value` parameters (`NpgsqlDbType.Text` in `BakeryPreorderAndScaleService.cs` and `NpgsqlDbType.Uuid` in `PettyCashService.cs`, eliminating PG `42P18` errors).
+  - `LocalPosPhase4And5Endpoints.cs` (`MapPhase4And5Routes`): Added `POST /api/local-pos/orders/credit-note`, `POST /api/local-pos/floor/transfer-table`, `GET /api/local-pos/reports/executive-summary`, `POST /api/local-pos/reports/{tip-pool|rider-cod|scan-anomalies}`, `GET/POST /api/local-pos/aggregators/{overview|config|busy-mode|sku-map|orders/{id}/resolve|verify-rider-otp|simulate-order}`, `GET/POST /api/local-pos/crm/{lookup|customers|loyalty/earn|loyalty/redeem|consent|erase/{id}}`, `GET/POST /api/local-pos/promotions`, `GET/POST /api/local-pos/commissary/{overview|indents}`, `POST /api/local-pos/importer/{dry-run|commit/{id}|rollback/{id}}`, and `GET/POST /api/local-pos/backups{/create}` (using valid `o.created_at_utc` and `tip_pool_distributions.created_at_utc` schema columns).
 
 ---
 
@@ -124,22 +158,27 @@ Full screenshot QA inspection and layout adjustments are documented in [DESIGN_R
 
 ## 7. Verification, Build & Test Results
 
-- **Full Solution Build (`dotnet build Pinnacle.sln -c Release -m:1 --nologo`)**: **Succeeded** — 0 Warnings, 0 Errors (all 19 projects including `Pinnacle.ControlPlane`, `Pinnacle.LocalQrHost`, `Pinnacle.OutletService`, `Pinnacle.Hal`, `Pinnacle.Data`, `Pinnacle.Ui.ViewModels`).
-- **Full `.NET` Automated Test Suites (`dotnet test Pinnacle.sln --no-build -c Release -m:1 --nologo`) — 113 / 113 Passed**:
-  - `Pinnacle.SecurityTests`: **69 / 69 passed** (includes new [PortalBillingAndBoundaryTests.cs](file:///c:/Users/DELL/Desktop/THE%20APP/PINNACLE/tests/security/Pinnacle.SecurityTests/PortalBillingAndBoundaryTests.cs), `AdminPortalIsolationTests`, `TenantIsolationTests`, `AdminBootstrapHttpSecurityTests`).
-  - `Pinnacle.IntegrationTests`: **33 / 33 passed**.
+- **Full Solution Build (`dotnet build PINNACLE.sln -c Release --disable-build-servers -m:1`)**: **Succeeded** — **0 Warning(s), 0 Error(s)** across all 19 projects (`Pinnacle.ControlPlane`, `Pinnacle.EdgeRelay`, `Pinnacle.LocalQrHost`, `Pinnacle.OutletService`, `Pinnacle.Data`, `Pinnacle.Hal`, `Pinnacle.Media`, `Pinnacle.Ui.ViewModels`, and all test projects).
+- **Full `.NET` Automated Test Suites (run sequentially post-final-code-edit — `dotnet test <project> -c Release --no-build`) — 121 / 121 Passed, 0 Failed, 0 Skipped**:
+  - `Pinnacle.WindowsViewModelsTests`: **8 / 8 passed** (`DesktopLauncherConfigTests` + `WindowsViewModelsTests` enforcing role isolation, mTLS HTTPS, and `Pinnacle.DesktopApp` loopback WebView2 scope).
+  - `Pinnacle.ChaosTests`: **8 / 8 passed** (includes [LocalPosStarterAndMenuTests.cs](file:///C:/Users/DELL/Desktop/THE%20APP/PINNACLE/tests/chaos/Pinnacle.ChaosTests/LocalPosStarterAndMenuTests.cs) verifying `OutletPostgresProvisioner`, `seed-starter`, Owner-scoped single-dish create/update/delete, root `/assets/` SPA bundle paths, and isolated PG checks for `bakery/preorders`, `petty-cash`, `gift-cards`, `reports/executive-summary`, `aggregators/overview`, `crm/lookup`, `promotions`, `commissary/overview`, and `backups/create`).
   - `Pinnacle.HardwareSimTests`: **2 / 2 passed**.
-  - `Pinnacle.WindowsViewModelsTests`: **4 / 4 passed**.
-  - `Pinnacle.ChaosTests`: **5 / 5 passed**.
-- **Governance Gate (`./tests/governance/Run-GovernanceGateTests.ps1`)**: **5 / 5 passed** (`GOVERNANCE GATE PASSED: 586 dependencies verified, 0 copyright/branding/secret/PCI/license violations`). Note: running standalone `scripts/verify-governance.ps1` after building desktop Windows targets locally flags pre-existing Windows App SDK NuGet metadata (`Microsoft.Web.WebView2`, `Microsoft.Windows.SDK.BuildTools`, `Microsoft.WindowsAppSDK`) whose `.nuspec` license types require file-based expressions rather than SPDX expressions on Windows builds.
-- **Frontend Production Vite Builds**:
-  - `src/cloud/client-portal`: `tsc && vite build` **Succeeded** (`41 modules transformed`, `✓ built in 1.45s`).
-  - `src/cloud/admin-portal`: `tsc && vite build` **Succeeded** (`2261 modules transformed`, `✓ built in 4.70s`).
-- **Live Local Gateway End-to-End Probe (`scripts/local-gateway.mjs` + live `Pinnacle.ControlPlane`)**:
-  - Verified HTTP `200`, `X-Frame-Options: DENY`, right SPA document titles, and zero external CDN links across **all 27 client routes** (`:5100`) and **all 17 admin routes** (`:5600`).
-  - Verified `/owner-dashboard` `302 -> /` redirect, `/api/v1/admin/*` returning `404` on client gateway, and live customer signup -> license draft -> free trial submit -> server billing order creation (`349900` minor INR) -> portal dashboard/pulse/outlets/payment-providers/billing/devices/downloads/support-tickets API calls (`200`/`201`). Synthetic test tenant cleaned up from PostgreSQL (`DELETE 1`).
-- **Limitation Observed — Interactive Headless Chrome Verification**:
-  - Invoking the `browser` subagent (`chrome_devtools` MCP) failed to connect (`Could not find DevToolsActivePort for chrome at C:\Users\DELL\AppData\Local\Google\Chrome\User Data\DevToolsActivePort (ENOENT)`). Therefore, while HTTP SPA delivery, API integration, and CSS responsive rules (`@media` breakpoints down to `390px`/`640px`/`960px`) were verified directly, live Chromium viewport rendering / visual pixel inspection requires launching Chrome with remote debugging enabled on a workstation.
+  - `Pinnacle.SecurityTests`: **70 / 70 passed** (includes [PortalBillingAndBoundaryTests.cs](file:///C:/Users/DELL/Desktop/THE%20APP/PINNACLE/tests/security/Pinnacle.SecurityTests/PortalBillingAndBoundaryTests.cs), `AdminPortalIsolationTests`, `TenantIsolationTests`, `AdminBootstrapHttpSecurityTests`, `StaffAuthHttpSecurityTests`).
+  - `Pinnacle.IntegrationTests`: **33 / 33 passed**.
+- **Governance Gate & Dependency Compliance**:
+  - `tests/governance/Run-GovernanceGateTests.ps1`: **5 / 5 passed** (`ALL GOVERNANCE POSITIVE & NEGATIVE GATE TESTS PASSED (5/5)`).
+  - `scripts/verify-governance.ps1`: **GOVERNANCE GATE PASSED: 606 dependencies verified, 0 copyright/branding/secret/PCI/license violations** ([pinnacle-sbom.cdx.json](file:///C:/Users/DELL/Desktop/THE%20APP/PINNACLE/sbom/pinnacle-sbom.cdx.json)).
+- **Frontend & Single-File Windows Installer Packaging (`scripts/Build-DesktopInstaller.ps1` + Vite builds)**:
+  - `src/cloud/client-portal`: `tsc && vite build` **Succeeded** (`41 modules transformed`, `3.86s`).
+  - `src/cloud/admin-portal`: `tsc && vite build` **Succeeded** (`2261 modules transformed`, `11.96s`).
+  - `src/guest-qr`: `tsc && vite build` **Succeeded** (`47 modules transformed`, `3.94s`).
+  - `Pinnacle.DesktopApp` (`PinnacleDesktop.exe`) + `PINNACLE-Desktop-Setup.exe` (`240975797 bytes, sha256=07ee8290f566287930252d5e2568ffec3954153fcc4c4097f50ac38589cee46a`) built cleanly and installed silently (`--silent --no-launch`, exit code `0`).
+- **Standalone Live Host & Edge CDP E2E Verification (`C:\Users\DELL\Desktop\THE APP\PINNACLE-Live-Host` + `PinnacleDesktop.exe`)**:
+  - Verified live APIs via `verify-live.ps1`: Cloud `/api/v1/public/plans` (`5` variants) & `/owner-dashboard` `302 -> /portal/dashboard`, `GET /api/local-pos/status` (`pgConfigured: true`, `validUntilUtc: 2027-01-07T09:00:48.404197+00:00`), `POST /api/local-pos/starter-pack`, `POST /api/outlet/menu/seed-starter`, single-dish CRUD & delete, table creation (`V-01`), Khata account enrollment, idempotent stock item (`ING-LIVE-1`), `CASH` + `KHATA` KOT & invoice (`INV-000010`, `INV-000011`), `orders/recent`, `bakery/preorders` (`200 OK`), `petty-cash` (`200 OK`), `reports/executive-summary` (`execNetMinor=687230`), `orders/pay-first-checkout` (`200 OK`), `reports/scan-anomalies` (`200 OK`, `count=0`), `backups/create` (`pinnacle-outlet-20261224-122957.pncbak`), `bar/tabs`, `catering/events`, and all 5 authenticated file exports (`200 OK`).
+  - Verified **31 live browser routes/tabs via Headless Microsoft Edge CDP** (`--disable-extensions`): all 12 Local POS Left-Rail tabs (`Counter Billing`, `Floor & Tables`, `KOT & Token Display`, `Menu & CSV Studio`, `Day-End & Khata`, `Inventory & POs`, `Printers & Staff`, `Reports & AI Forecast`, `Aggregators & CRM`, `Hospitality Verticals`, `Data, Import & Backup`, `License & LAN Hub`), all 6 Hospitality Verticals (`Bakery & Weight Scale`, `Bar Tabs & Liquor ml`, `Cloud Kitchen Brands`, `Food Court Stalls`, `Catering Events & BEO`, `Gift Cards & Mess Packs`), `/local-pos/token-display`, `/guest/` (`390x844` mobile layout + item `+ Add` + `Save Rating` feedback submit), `/direct-order/`, `/install-apps/`, Customer Website (`/`, `/pricing`, `/features`, `/integrations`), Customer Auth Gate (`/portal/dashboard`), full authenticated Customer Signup -> `/portal/onboarding` -> `/portal/dashboard` -> `/portal/{restaurant|subscription|licenses|downloads|settings}` (with synthetic test tenant cleanly deleted from `pinnacle_control`, leaving only `BAHUBALI`), and isolated Admin Auth Gate (`:5500/`). Every route passed with zero blank screens, zero JS exceptions, zero horizontal overflow, and zero unexpected HTTP >= 400 responses.
+  - Visually inspected native desktop window screenshot [22-native-desktop-webview2-pos.png](file:///C:/Users/DELL/.gemini/antigravity/brain/1c68c750-6fc1-47d2-a8ef-4ec3c08f2674/screenshots/live/22-native-desktop-webview2-pos.png) (`1386 x 788`) and live CDP captures (`28-pos-counter-fixed.png`, `29-pos-reports-ai.png`, `30-pos-aggregators-crm.png`, `31-pos-dataops-backup.png`, `32-guest-qr-mobile-390.png`) confirming `₹250.25` Margin/Unit, `Star` badge, live KPI cards, encrypted backup list, and 390px mobile responsiveness.
+- **Note on Interactive Browser Tool**:
+  - Invoking the `browser` subagent (`chrome_devtools` MCP) could not attach because the workstation Chrome instance does not have `DevToolsActivePort` enabled (`chrome://inspect/#remote-debugging`); full DOM, console, network, click-through, and screenshot E2E verification was executed directly via Headless Microsoft Edge CDP alongside the live `PinnacleDesktop.exe` WebView2 shell.
 
 ---
 

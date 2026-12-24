@@ -46,7 +46,9 @@ public sealed record InitiatePaymentIntentHttpRequest(Guid InvoiceId, Guid? Shif
 public sealed record OfflineUtrFallbackHttpRequest(Guid TerminalTxnId, Guid? ShiftId, string UtrReference, string Reason);
 public sealed record ConfigureProviderWebhookHttpRequest(string MerchantVpaOrMid, string SignatureScheme, string? HmacSecretUtf8, string? Ed25519PublicKeyBase64, int ReplayWindowSeconds = 300, bool IsEnabled = true);
 public sealed record SimulateWebhookHttpRequest(Guid OutletId, Guid TerminalTxnId, string ProviderId, string? MaskedLast4);
-public sealed record LocalOrderCreateKotHttpRequest(Guid? OrderId, string? TableLabel, string Channel, IReadOnlyList<LocalOrderLineSimpleInput> Lines, int DiscountBps = 0, string? B2bGstin = null, string? B2bLegalName = null);
+public sealed record LocalOrderCreateKotHttpRequest(Guid? OrderId, string? TableLabel, string Channel, IReadOnlyList<LocalOrderLineSimpleInput> Lines, int DiscountBps = 0, string? B2bGstin = null, string? B2bLegalName = null, string? TenderMode = null, Guid? KhataAccountId = null, IReadOnlyList<SplitTenderAllocation>? Tenders = null);
+public sealed record CreateKhataCustomerHttpRequest(string CustomerName, string Phone, long CreditLimitMinor = 2500000, int PaymentTermsDays = 30);
+public sealed record CreateStockItemHttpRequest(string Sku, string Name, string BaseUnit = "kg", string PurchaseUnit = "kg", decimal ConversionFactor = 1m, decimal MinLevelQty = 5m, decimal ParLevelQty = 20m, long UnitCostMinor = 0, decimal InitialQty = 0m, bool IsPerishable = true);
 public sealed record LocalOrderLineSimpleInput(string ItemName, long UnitPriceMinor, int Quantity, string KitchenStation, int TaxRateBps = 500, string HsnSacCode = "996331");
 public sealed record UpsertPrinterHttpRequest(Guid? PrinterId, string FriendlyName, string ConnectionType, string IpAddress, int Port, int PaperWidthMm, string PrinterProfile, bool IsEnabled);
 public sealed record UpsertPrinterRouteHttpRequest(string RouteType, string StationOrCounterKey, Guid PrimaryPrinterId, Guid? FallbackPrinterId, int Copies, bool AutoCut);
@@ -57,6 +59,8 @@ public sealed record LeaseTerminalBlockHttpRequest(Guid? TerminalId, string Term
 
 public static class LocalPosPhase1Endpoints
 {
+    public sealed record OutletPgDiagnosticState(string? Error, string? CloudControlPlaneUrl);
+
     public sealed class OutletPgRegistry
     {
         public string ConnectionString { get; }
@@ -152,11 +156,15 @@ public static class LocalPosPhase1Endpoints
 
             var lic = auth.Lic;
             var pg = auth.Pg;
+            var diag = ctx.RequestServices.GetService<OutletPgDiagnosticState>();
+            var cloudUrl = !string.IsNullOrWhiteSpace(lic.CloudControlPlaneUrl) ? lic.CloudControlPlaneUrl : diag?.CloudControlPlaneUrl;
             if (pg is null)
             {
                 return Results.Ok(new
                 {
                     pgConfigured = false,
+                    pgError = diag?.Error ?? "Outlet PostgreSQL connection not configured.",
+                    cloudControlPlaneUrl = cloudUrl,
                     license = lic,
                     activeShift = (object?)null,
                     todayKotCount = 0
@@ -208,20 +216,36 @@ public static class LocalPosPhase1Endpoints
                 kCmd.Parameters.AddWithValue("bd", bdate);
                 var kotSeq = Convert.ToInt32(await kCmd.ExecuteScalarAsync(ct) ?? 0);
 
+                static async Task<int> CountRowsAsync(NpgsqlConnection c, string sql, Guid outletId, CancellationToken cancel)
+                {
+                    await using var cmd = new NpgsqlCommand(sql, c);
+                    cmd.Parameters.AddWithValue("oid", outletId);
+                    return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancel) ?? 0);
+                }
+
+                var tableCount = await CountRowsAsync(conn, "SELECT COUNT(*)::int FROM public.dining_tables WHERE outlet_id = @oid;", lic.OutletId, ct);
+                var stockCount = await CountRowsAsync(conn, "SELECT COUNT(*)::int FROM public.stock_items WHERE outlet_id = @oid;", lic.OutletId, ct);
+                var khataCount = await CountRowsAsync(conn, "SELECT COUNT(*)::int FROM public.khata_accounts WHERE outlet_id = @oid;", lic.OutletId, ct);
+
                 return Results.Ok(new
                 {
                     pgConfigured = true,
+                    pgError = (string?)null,
+                    cloudControlPlaneUrl = cloudUrl,
                     license = lic,
                     activeShift = activeShiftId.HasValue ? new { shiftId = activeShiftId.Value, openingFloatMinor = openingFloat, openedAtUtc = openedAt } : null,
                     todayBusinessDate = bdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     todayKotCount = kotSeq,
                     kotResetHourLocal = kotResetHour,
-                    outletTimezone = tz
+                    outletTimezone = tz,
+                    tableCount,
+                    stockItemCount = stockCount,
+                    khataAccountCount = khataCount
                 });
             }
-            catch
+            catch (Exception ex)
             {
-                return Results.Ok(new { pgConfigured = false, license = lic });
+                return Results.Ok(new { pgConfigured = false, pgError = ex.Message, cloudControlPlaneUrl = cloudUrl, license = lic });
             }
         });
 
@@ -595,7 +619,62 @@ public static class LocalPosPhase1Endpoints
                 lic.TenantId, lic.OutletId, orderId, shiftId, actor!.UserId, actor.TerminalId ?? lic.OutletId,
                 "INV", "IN-GST-DPDP", "INR", taxLines, b2b), ct);
 
-            return Results.Ok(new { orderId, orderNumber = ordNum, shiftId, kot, invoice = inv });
+            await using (var updOrd = new NpgsqlCommand(
+                @"UPDATE public.pos_orders
+                  SET subtotal_minor = @sub, tax_total_minor = @tax, grand_total_minor = @grand, status = 'CLOSED'
+                  WHERE order_id = @oid;",
+                conn))
+            {
+                updOrd.Parameters.AddWithValue("sub", inv.SubtotalMinor);
+                updOrd.Parameters.AddWithValue("tax", inv.TaxTotalMinor);
+                updOrd.Parameters.AddWithValue("grand", inv.GrandTotalMinor);
+                updOrd.Parameters.AddWithValue("oid", orderId);
+                await updOrd.ExecuteNonQueryAsync(ct);
+            }
+
+            var tenders = (req.Tenders is { Count: > 0 })
+                ? req.Tenders.ToList()
+                : [new SplitTenderAllocation(
+                    string.IsNullOrWhiteSpace(req.TenderMode) ? "CASH" : req.TenderMode.Trim().ToUpperInvariant(),
+                    inv.GrandTotalMinor,
+                    $"LOC-{inv.InvoiceNumber}",
+                    null,
+                    req.KhataAccountId)];
+
+            if (tenders.Sum(t => t.AmountMinor) != inv.GrandTotalMinor && tenders.Count == 1)
+            {
+                tenders[0] = tenders[0] with { AmountMinor = inv.GrandTotalMinor };
+            }
+
+            foreach (var t in tenders)
+            {
+                var mode = string.IsNullOrWhiteSpace(t.TenderMode) ? "CASH" : t.TenderMode.Trim().ToUpperInvariant();
+                if (string.Equals(mode, "KHATA", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!t.KhataAccountId.HasValue || t.KhataAccountId.Value == Guid.Empty)
+                    {
+                        return Results.BadRequest(new { code = "KHATA_ACCOUNT_REQUIRED", message = "Select a Khata customer account before posting on credit." });
+                    }
+                    await pg.Khata.PostBillToKhataAsync(UuidV7.NewGuid(), lic.OutletId, t.KhataAccountId.Value, inv.InvoiceId, t.AmountMinor, actor!, DateTimeOffset.UtcNow, ct);
+                }
+                else
+                {
+                    await using var payCmd = new NpgsqlCommand(
+                        @"INSERT INTO public.payments (payment_id, outlet_id, invoice_id, shift_id, tender_mode, amount_minor, gateway_reference)
+                          VALUES (@pid, @oid, @iid, @sid, @tm, @amt, @gref);",
+                        conn);
+                    payCmd.Parameters.AddWithValue("pid", UuidV7.NewGuid());
+                    payCmd.Parameters.AddWithValue("oid", lic.OutletId);
+                    payCmd.Parameters.AddWithValue("iid", inv.InvoiceId);
+                    payCmd.Parameters.AddWithValue("sid", shiftId);
+                    payCmd.Parameters.AddWithValue("tm", mode);
+                    payCmd.Parameters.AddWithValue("amt", t.AmountMinor);
+                    payCmd.Parameters.AddWithValue("gref", $"LOC-{inv.InvoiceNumber}");
+                    await payCmd.ExecuteNonQueryAsync(ct);
+                }
+            }
+
+            return Results.Ok(new { orderId, orderNumber = ordNum, shiftId, kot, invoice = inv, tenders });
         });
 
         // Real cryptographically-verified provider webhook endpoint (provider secret NEVER supplied by client)
@@ -1003,6 +1082,237 @@ public static class LocalPosPhase1Endpoints
                 ct: ct);
             return Results.Ok(blk);
         });
+
+        app.MapGet("/api/local-pos/orders/recent", async ([FromQuery] int? limit, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.ReportingView, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var take = Math.Clamp(limit ?? 25, 1, 100);
+
+            await using var conn = new NpgsqlConnection(pg.ConnectionString);
+            await conn.OpenAsync(ct);
+            var list = new List<object>();
+            await using var cmd = new NpgsqlCommand(
+                @"SELECT i.invoice_id, i.invoice_number, i.order_id, o.order_number, o.channel,
+                         i.subtotal_minor, i.discount_minor, i.tax_total_minor, i.grand_total_minor,
+                         i.customer_b2b_gstin, i.customer_b2b_legal_name, i.issued_at_utc,
+                         COALESCE((SELECT string_agg(DISTINCT p.tender_mode, ' + ') FROM public.payments p WHERE p.invoice_id = i.invoice_id), 'CASH') AS tender_summary
+                  FROM public.invoices i
+                  LEFT JOIN public.pos_orders o ON o.order_id = i.order_id
+                  WHERE i.outlet_id = @oid
+                  ORDER BY i.issued_at_utc DESC
+                  LIMIT @lim;",
+                conn);
+            cmd.Parameters.AddWithValue("oid", lic.OutletId);
+            cmd.Parameters.AddWithValue("lim", take);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                list.Add(new
+                {
+                    invoiceId = r.GetGuid(0),
+                    invoiceNumber = r.GetString(1),
+                    orderId = r.GetGuid(2),
+                    orderNumber = r.IsDBNull(3) ? "" : r.GetString(3),
+                    channel = r.IsDBNull(4) ? "COUNTER" : r.GetString(4),
+                    subtotalMinor = r.GetInt64(5),
+                    discountMinor = r.GetInt64(6),
+                    taxTotalMinor = r.GetInt64(7),
+                    grandTotalMinor = r.GetInt64(8),
+                    b2bGstin = r.IsDBNull(9) ? null : r.GetString(9),
+                    b2bLegalName = r.IsDBNull(10) ? null : r.GetString(10),
+                    issuedAtUtc = r.GetFieldValue<DateTimeOffset>(11),
+                    tenderSummary = r.GetString(12)
+                });
+            }
+            return Results.Ok(list);
+        });
+
+        app.MapPost("/api/local-pos/khata/customers", async ([FromBody] CreateKhataCustomerHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.Khata, true, Permissions.KhataRepayment, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            if (string.IsNullOrWhiteSpace(req.CustomerName) || string.IsNullOrWhiteSpace(req.Phone))
+                return Results.BadRequest(new { code = "CUSTOMER_NAME_AND_PHONE_REQUIRED" });
+
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            try
+            {
+                var customer = await pg.Crm.CreateOrUpdateCustomerAsync(lic.OutletId, req.CustomerName.Trim(), req.Phone.Trim(), ct: ct);
+                var account = await pg.Khata.OpenAccountAsync(lic.OutletId, customer.CustomerId, Math.Max(0, req.CreditLimitMinor), Math.Clamp(req.PaymentTermsDays, 1, 180), ct);
+                return Results.Ok(new { customer, account });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { code = "KHATA_CUSTOMER_ERROR", message = ex.Message });
+            }
+        });
+
+        app.MapPost("/api/local-pos/inventory/stock-items", async ([FromBody] CreateStockItemHttpRequest req, HttpContext ctx, LocalLicenseAndSyncEngine licSync, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.InventoryBom, true, Permissions.InventoryManage, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            if (string.IsNullOrWhiteSpace(req.Sku) || string.IsNullOrWhiteSpace(req.Name))
+                return Results.BadRequest(new { code = "SKU_AND_NAME_REQUIRED" });
+
+            var pg = auth.Pg!;
+            var lic = auth.Lic;
+            var normalizedSku = req.Sku.Trim().ToUpperInvariant();
+
+            await using var conn = new NpgsqlConnection(pg.ConnectionString);
+            await conn.OpenAsync(ct);
+            await using var idCmd = new NpgsqlCommand("SELECT stock_item_id FROM public.stock_items WHERE outlet_id = @oid AND sku = @sku LIMIT 1;", conn);
+            idCmd.Parameters.AddWithValue("oid", lic.OutletId);
+            idCmd.Parameters.AddWithValue("sku", normalizedSku);
+            var existingObj = await idCmd.ExecuteScalarAsync(ct);
+            var isNewItem = existingObj is null || existingObj is DBNull;
+            var effectiveId = isNewItem ? UuidV7.NewGuid() : (Guid)existingObj!;
+
+            await pg.Inventory.UpsertStockItemAsync(
+                lic.OutletId, effectiveId, normalizedSku, req.Name.Trim(),
+                string.IsNullOrWhiteSpace(req.BaseUnit) ? "kg" : req.BaseUnit.Trim(),
+                string.IsNullOrWhiteSpace(req.PurchaseUnit) ? "kg" : req.PurchaseUnit.Trim(),
+                req.ConversionFactor <= 0 ? 1m : req.ConversionFactor,
+                "FIFO", Math.Max(0, req.MinLevelQty), Math.Max(req.MinLevelQty, req.ParLevelQty), Math.Max(0, req.UnitCostMinor), req.IsPerishable, ct);
+
+            if (isNewItem && req.InitialQty > 0)
+            {
+                await pg.Inventory.RecordStockIntakeAsync(
+                    UuidV7.NewGuid(), lic.OutletId, effectiveId, "OPENING_STOCK",
+                    req.InitialQty, Math.Max(0, req.UnitCostMinor), $"INIT-{DateTime.UtcNow:yyyyMMdd}", null, DateTimeOffset.UtcNow, ct);
+            }
+
+            return Results.Ok(new { stockItemId = effectiveId, sku = normalizedSku, name = req.Name.Trim(), initialQty = req.InitialQty, created = isNewItem });
+        });
+
+        app.MapPost("/api/local-pos/starter-pack", async (HttpContext ctx, LocalLicenseAndSyncEngine licSync, GuestQrHostEngine engine, CancellationToken ct) =>
+        {
+            var auth = await AuthorizePosRequestAsync(ctx, licSync, ownerMenuPin, PlatformModuleFlags.PosCore, true, Permissions.CatalogWrite, ct: ct);
+            if (!auth.Allowed) return auth.DenyResult!;
+            var (addedMenu, totalMenu) = engine.SeedStarterHospitalityMenu();
+            var dbSeed = await SeedStarterOutletDataAsync(auth.Pg!, auth.Lic, auth.Actor!, ct);
+            return Results.Ok(new { addedMenuItems = addedMenu, totalMenuItems = totalMenu, starterPack = dbSeed });
+        });
+    }
+
+    internal static async Task<object> SeedStarterOutletDataAsync(
+        OutletPgRegistry pg,
+        LocalLicensePersistedState lic,
+        AuthorizationSubject actor,
+        CancellationToken ct)
+    {
+        await using var conn = new NpgsqlConnection(pg.ConnectionString);
+        await conn.OpenAsync(ct);
+
+        Guid? openShiftId = await ResolveOpenShiftIdAsync(pg.ConnectionString, lic.OutletId, ct);
+        bool createdShift = false;
+        if (!openShiftId.HasValue)
+        {
+            openShiftId = await pg.Pos.OpenShiftAsync(lic.OutletId, actor.TerminalId ?? lic.OutletId, actor.UserId, 200_000L, ct);
+            createdShift = true;
+        }
+
+        int createdTables = 0;
+        var starterTables = new (string Code, string Zone, int Seats, string Shape)[]
+        {
+            ("T-01", "Main Hall", 4, "RECT"),
+            ("T-02", "Main Hall", 4, "RECT"),
+            ("T-03", "Main Hall", 2, "ROUND"),
+            ("T-04", "AC Lounge", 6, "RECT"),
+            ("T-05", "AC Lounge", 4, "RECT"),
+            ("T-06", "AC Lounge", 8, "RECT"),
+            ("T-07", "Patio", 4, "ROUND"),
+            ("T-08", "Patio", 4, "ROUND")
+        };
+        foreach (var t in starterTables)
+        {
+            await using var cmd = new NpgsqlCommand(
+                @"INSERT INTO public.dining_tables (table_id, outlet_id, table_code, floor_zone, seat_capacity, status, shape, target_turn_minutes)
+                  VALUES (@tid, @oid, @code, @zone, @seats, 'VACANT', @shape, 45)
+                  ON CONFLICT (outlet_id, table_code) DO NOTHING;",
+                conn);
+            cmd.Parameters.AddWithValue("tid", UuidV7.NewGuid());
+            cmd.Parameters.AddWithValue("oid", lic.OutletId);
+            cmd.Parameters.AddWithValue("code", t.Code);
+            cmd.Parameters.AddWithValue("zone", t.Zone);
+            cmd.Parameters.AddWithValue("seats", t.Seats);
+            cmd.Parameters.AddWithValue("shape", t.Shape);
+            createdTables += await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        int createdStock = 0;
+        await using (var chkStk = new NpgsqlCommand("SELECT COUNT(*)::int FROM public.stock_items WHERE outlet_id = @oid;", conn))
+        {
+            chkStk.Parameters.AddWithValue("oid", lic.OutletId);
+            if (Convert.ToInt32(await chkStk.ExecuteScalarAsync(ct) ?? 0) == 0)
+            {
+                var stockDefs = new (string Sku, string Name, string Unit, decimal MinQty, decimal ParQty, long CostMinor, decimal InitQty, bool Perishable)[]
+                {
+                    ("ING-101", "Paneer Fresh (kg)", "kg", 5m, 25m, 32000, 18.5m, true),
+                    ("ING-104", "Cooking Cream (L)", "L", 8m, 20m, 21000, 6.0m, true),
+                    ("ING-108", "Aged Basmati Rice (kg)", "kg", 15m, 60m, 11500, 42.0m, false),
+                    ("ING-110", "Cultured Butter Block (kg)", "kg", 4m, 15m, 48000, 9.0m, true),
+                    ("ING-112", "Single Malt Whisky 750ml", "btl", 3m, 12m, 280000, 8.0m, false)
+                };
+                foreach (var s in stockDefs)
+                {
+                    var sid = UuidV7.NewGuid();
+                    await pg.Inventory.UpsertStockItemAsync(lic.OutletId, sid, s.Sku, s.Name, s.Unit, s.Unit, 1m, "FIFO", s.MinQty, s.ParQty, s.CostMinor, s.Perishable, ct);
+                    await pg.Inventory.RecordStockIntakeAsync(UuidV7.NewGuid(), lic.OutletId, sid, "OPENING_STOCK", s.InitQty, s.CostMinor, $"SEED-{s.Sku}", null, DateTimeOffset.UtcNow, ct);
+                    createdStock++;
+                }
+
+                // Seed 1 default 750ml bottle for Dip Variance tracker
+                await using var whiskIdCmd = new NpgsqlCommand("SELECT stock_item_id FROM public.stock_items WHERE outlet_id = @oid AND sku = 'ING-112' LIMIT 1;", conn);
+                whiskIdCmd.Parameters.AddWithValue("oid", lic.OutletId);
+                if (await whiskIdCmd.ExecuteScalarAsync(ct) is Guid whiskId)
+                {
+                    await pg.BarAndCatering.AddLiquorBottleIntakeAsync(lic.OutletId, whiskId, "BTL-SEED-001", 750, null, null, ct);
+                }
+            }
+        }
+
+        int createdPrinters = 0;
+        var (existingPrinters, _) = await pg.Printers.ListPrintersAndRoutesAsync(lic.OutletId, ct);
+        if (existingPrinters.Count == 0)
+        {
+            var actorDevId = actor.TerminalId ?? lic.OutletId;
+            var mainPrinter = await pg.Printers.UpsertPrinterAsync(
+                lic.TenantId, lic.OutletId, actor.UserId, actorDevId,
+                new PrinterDeviceInput(null, "Front Counter 80mm Thermal", "LAN_TCP_9100", "127.0.0.1", 9100, 80, "EPSON_ESC_POS", true), ct);
+            var kitPrinter = await pg.Printers.UpsertPrinterAsync(
+                lic.TenantId, lic.OutletId, actor.UserId, actorDevId,
+                new PrinterDeviceInput(null, "Main Kitchen KOT 80mm", "LAN_TCP_9100", "127.0.0.1", 9101, 80, "EPSON_ESC_POS", true), ct);
+            await pg.Printers.UpsertStationRouteAsync(lic.TenantId, lic.OutletId, actor.UserId, actorDevId,
+                new StationPrinterRouteInput("BILLING_COUNTER", "COUNTER", mainPrinter.PrinterId, null, 1, true), ct);
+            await pg.Printers.UpsertStationRouteAsync(lic.TenantId, lic.OutletId, actor.UserId, actorDevId,
+                new StationPrinterRouteInput("KDS_KOT_STATION", "Main Kitchen", kitPrinter.PrinterId, mainPrinter.PrinterId, 1, true), ct);
+            await pg.Printers.UpsertStationRouteAsync(lic.TenantId, lic.OutletId, actor.UserId, actorDevId,
+                new StationPrinterRouteInput("KDS_KOT_STATION", "Tandoor", kitPrinter.PrinterId, mainPrinter.PrinterId, 1, true), ct);
+            createdPrinters = 2;
+        }
+
+        int createdKhata = 0;
+        var existingKhata = await pg.Khata.GetMaskedKhataAgingAccountsAsync(lic.OutletId, DateTimeOffset.UtcNow, ct);
+        if (existingKhata.Count == 0)
+        {
+            var cust = await pg.Crm.CreateOrUpdateCustomerAsync(lic.OutletId, "Apex Corporate Hospitality Account", "+919900001001", ct: ct);
+            await pg.Khata.OpenAccountAsync(lic.OutletId, cust.CustomerId, 5_000_000L, 30, ct);
+            createdKhata = 1;
+        }
+
+        return new
+        {
+            openShiftId,
+            createdShift,
+            createdTables,
+            createdStockItems = createdStock,
+            createdPrinters,
+            createdKhataAccounts = createdKhata
+        };
     }
 
     internal sealed record LocalPosAuthContext(

@@ -13,18 +13,17 @@
  * criminal law.
  */
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { formatRsFromMinor } from "./posHelpers";
 import {
   buildPosAuthHeaders,
   formatMoneyMajor,
   type KotTicketSummary,
+  type KhataCustomerAgingRow,
   type LocalLicenseStatus,
   type OutletMenuItem,
-  type PayFirstCheckoutResult,
   type StoreProfileConfigSpec,
-  type StoreUiLayout,
-  type TerminalIntentCreatedResult,
-  type TokenQueueItem
+  type TerminalIntentCreatedResult
 } from "./types";
 
 interface Props {
@@ -36,6 +35,7 @@ interface Props {
   kotTickets: KotTicketSummary[];
   kotResetHour: number;
   activeIntent: TerminalIntentCreatedResult | null;
+  initialTableCode?: string | null;
   onSaveKotResetHour: (hr: number) => Promise<void>;
   onTableOrderCheckout: (params: {
     tableLabel: string;
@@ -44,8 +44,10 @@ interface Props {
     discountBps: number;
     b2bGstin: string;
     b2bLegalName: string;
+    tenderMode?: string;
+    khataAccountId?: string | null;
     cart: Record<string, number>;
-  }) => Promise<void>;
+  }) => Promise<unknown>;
   onRefreshPaymentStatus: () => Promise<void>;
   onOfflineUtrSubmit: (utr: string, reason: string) => Promise<void>;
   onOpenTokenBoard: () => void;
@@ -53,13 +55,20 @@ interface Props {
   onFeedback: (statusMsg: string, errorMsg: string) => void;
 }
 
-const EXPRESS_TILE_ACCENTS = [
-  "rgba(217, 119, 6, 0.14)",
-  "rgba(5, 150, 105, 0.14)",
-  "rgba(59, 130, 246, 0.14)",
-  "rgba(168, 85, 247, 0.14)",
-  "rgba(236, 72, 153, 0.14)"
-];
+interface RecentReceiptRow {
+  invoiceId: string;
+  invoiceNumber: string;
+  orderNumber: string;
+  channel: string;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxTotalMinor: number;
+  grandTotalMinor: number;
+  b2bGstin?: string | null;
+  b2bLegalName?: string | null;
+  issuedAtUtc: string;
+  tenderSummary: string;
+}
 
 function computeLineTaxAndTotalMinor(item: OutletMenuItem, qty: number, discountBps: number): { subtotal: number; tax: number; gross: number } {
   const raw = Math.round(item.unitPriceMinor * qty);
@@ -68,9 +77,7 @@ function computeLineTaxAndTotalMinor(item: OutletMenuItem, qty: number, discount
   const rateBps = item.taxRateBps || 500;
   const half = Math.floor(rateBps / 2);
   const rem = rateBps - half;
-  const t1 = Math.round((net * half) / 10000);
-  const t2 = Math.round((net * rem) / 10000);
-  return { subtotal: net, tax: t1 + t2, gross: net + t1 + t2 };
+  return { subtotal: net, tax: Math.round((net * half) / 10000) + Math.round((net * rem) / 10000), gross: net + Math.round((net * half) / 10000) + Math.round((net * rem) / 10000) };
 }
 
 export function PosAdaptiveRegister({
@@ -82,632 +89,691 @@ export function PosAdaptiveRegister({
   kotTickets,
   kotResetHour,
   activeIntent,
+  initialTableCode,
   onSaveKotResetHour,
   onTableOrderCheckout,
   onRefreshPaymentStatus,
   onOfflineUtrSubmit,
-  onOpenTokenBoard,
   onRefreshAfterSale,
   onFeedback
 }: Props) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [dietaryFilter, setDietaryFilter] = useState<"ALL" | "VEG" | "NON_VEG">("ALL");
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
-  const [tableLabel, setTableLabel] = useState("Table T-01");
-  const [dispatchChannel, setDispatchChannel] = useState("SWIGGY");
-  const [dispatchRef, setDispatchRef] = useState("");
-  const [paymentProvider, setPaymentProvider] = useState("CASH");
-  const [split5050, setSplit5050] = useState(false);
-  const [printOnDemand, setPrintOnDemand] = useState(storeConfig.receiptPolicy === "ALWAYS_PRINT");
+
+  const [orderSource, setOrderSource] = useState<"DINE_IN" | "COUNTER" | "TAKEAWAY" | "SWIGGY_ZOMATO">("DINE_IN");
+  const [tableLabel, setTableLabel] = useState(initialTableCode || "Table T-01");
+  const [floorTables, setFloorTables] = useState<Array<{ tableCode: string; floorZone: string }>>([]);
+  const [khataAccounts, setKhataAccounts] = useState<KhataCustomerAgingRow[]>([]);
+  const [selectedKhataId, setSelectedKhataId] = useState("");
+
   const [discountBps, setDiscountBps] = useState(0);
+  const [showB2b, setShowB2b] = useState(false);
   const [b2bGstin, setB2bGstin] = useState("");
   const [b2bLegalName, setB2bLegalName] = useState("");
-  const [utrInput, setUtrInput] = useState("");
-  const [utrReason, setUtrReason] = useState("");
+  const [tenderMode, setTenderMode] = useState<"CASH" | "MANUAL_DYNAMIC_UPI" | "CARD" | "SPLIT_50_50" | "KHATA">("CASH");
+  const [offlineUtr, setOfflineUtr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [lastPayFirst, setLastPayFirst] = useState<PayFirstCheckoutResult | null>(null);
-  const [tokens, setTokens] = useState<TokenQueueItem[]>([]);
-  const holdTimerRef = useRef<number | null>(null);
+
+  // Quick Add Dish Modal
+  const [showAddDish, setShowAddDish] = useState(false);
+  const [dishSku, setDishSku] = useState("");
+  const [dishName, setDishName] = useState("");
+  const [dishCategory, setDishCategory] = useState("Starters");
+  const [dishPriceRupees, setDishPriceRupees] = useState("295");
+  const [dishDietary, setDishDietary] = useState("VEG");
+  const [dishStation, setDishStation] = useState("Main Kitchen");
+
+  // Printable Receipt / Recent Bills Modal
+  const [showReceiptsModal, setShowReceiptsModal] = useState(false);
+  const [recentInvoices, setRecentInvoices] = useState<RecentReceiptRow[]>([]);
+  const [activeReceipt, setActiveReceipt] = useState<RecentReceiptRow | null>(null);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+
+  const isRevoked = license?.licenseStatus === "REVOKED";
+  const headers = buildPosAuthHeaders(ownerPin, operatorToken);
 
   useEffect(() => {
-    setPrintOnDemand(storeConfig.receiptPolicy === "ALWAYS_PRINT");
-  }, [storeConfig.receiptPolicy]);
-
-  // Live SSE token queue feed when token display or counter mode is active
-  useEffect(() => {
-    if (!storeConfig.tokenDisplayEnabled && storeConfig.uiLayout !== "COUNTER_TOKEN") {
-      return;
+    if (initialTableCode) {
+      setOrderSource("DINE_IN");
+      setTableLabel(initialTableCode);
     }
+  }, [initialTableCode]);
 
-    let closed = false;
-    let source: EventSource | null = null;
-
-    async function fetchSnapshotFallback() {
+  useEffect(() => {
+    async function loadHelpers() {
       try {
-        const resp = await fetch("/api/local-pos/tokens");
-        if (resp.ok) {
-          const j = (await resp.json()) as { tokens?: TokenQueueItem[] };
-          if (!closed && Array.isArray(j.tokens)) setTokens(j.tokens);
+        const [flR, khR] = await Promise.all([
+          fetch("/api/local-pos/floor/tables", { headers }),
+          fetch("/api/local-pos/khata/aging", { headers })
+        ]);
+        if (flR.ok) {
+          const d = await flR.json();
+          setFloorTables(d.tables ?? []);
+        }
+        if (khR.ok) {
+          const kj = await khR.json();
+          const accs = (kj.accounts ?? []) as KhataCustomerAgingRow[];
+          setKhataAccounts(accs);
+          if (accs.length > 0 && !selectedKhataId) setSelectedKhataId(accs[0].khataAccountId);
         }
       } catch {
-        // Offline non-blocking
+        // Non-blocking fallback
       }
     }
-
-    void fetchSnapshotFallback();
-
-    if (typeof EventSource !== "undefined") {
-      source = new EventSource("/api/local-pos/tokens/stream");
-      source.addEventListener("snapshot", (ev) => {
-        try {
-          const parsed = JSON.parse((ev as MessageEvent).data) as { tokens?: TokenQueueItem[] };
-          if (!closed && Array.isArray(parsed.tokens)) setTokens(parsed.tokens);
-        } catch {
-          // Ignore malformed keepalive
-        }
-      });
-      source.addEventListener("token_update", (ev) => {
-        try {
-          const updated = JSON.parse((ev as MessageEvent).data) as TokenQueueItem;
-          if (closed) return;
-          setTokens((prev) => {
-            const others = prev.filter((t) => t.tokenId !== updated.tokenId);
-            if (updated.status === "COLLECTED") return others;
-            return [...others, updated].sort((a, b) => a.tokenNumber - b.tokenNumber);
-          });
-        } catch {
-          // Ignore
-        }
-      });
-    }
-
-    return () => {
-      closed = true;
-      source?.close();
-    };
-  }, [storeConfig.tokenDisplayEnabled, storeConfig.uiLayout]);
+    if (ownerPin || operatorToken) void loadHelpers();
+  }, [ownerPin, operatorToken]);
 
   const categories = useMemo(
     () => ["ALL", ...Array.from(new Set(menuItems.map((m) => m.category || "Mains")))],
     [menuItems]
   );
 
-  const visibleMenu = useMemo(
-    () => menuItems.filter((m) => categoryFilter === "ALL" || (m.category || "Mains") === categoryFilter),
-    [menuItems, categoryFilter]
-  );
+  const visibleItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return menuItems.filter((m) => {
+      if (categoryFilter !== "ALL" && (m.category || "Mains") !== categoryFilter) return false;
+      if (dietaryFilter !== "ALL" && (m.dietaryTag || "VEG").toUpperCase() !== dietaryFilter) return false;
+      if (q && !m.name.toLowerCase().includes(q) && !m.sku.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [menuItems, categoryFilter, dietaryFilter, searchQuery]);
 
   const cartSummary = useMemo(() => {
-    let subtotalMinor = 0;
-    let taxTotalMinor = 0;
-    let grandTotalMinor = 0;
-    let count = 0;
-    const activeLines: Array<{ item: OutletMenuItem; qty: number }> = [];
-
+    let subtotal = 0;
+    let tax = 0;
+    const rows: Array<{ item: OutletMenuItem; qty: number; lineTotal: number }> = [];
     for (const item of menuItems) {
-      const qty = cart[item.itemId] ?? 0;
-      if (qty > 0) {
-        const calc = computeLineTaxAndTotalMinor(item, qty, discountBps);
-        subtotalMinor += calc.subtotal;
-        taxTotalMinor += calc.tax;
-        grandTotalMinor += calc.gross;
-        count += qty;
-        activeLines.push({ item, qty });
-      }
+      const q = cart[item.itemId] ?? 0;
+      if (q <= 0) continue;
+      const calc = computeLineTaxAndTotalMinor(item, q, discountBps);
+      subtotal += calc.subtotal;
+      tax += calc.tax;
+      rows.push({ item, qty: q, lineTotal: calc.gross });
     }
-
-    return { subtotalMinor, taxTotalMinor, grandTotalMinor, count, activeLines };
+    return { rows, subtotal, cgst: Math.floor(tax / 2), sgst: tax - Math.floor(tax / 2), tax, grand: subtotal + tax };
   }, [cart, menuItems, discountBps]);
-
-  const isRevoked = license?.licenseStatus === "REVOKED";
-  const posEnabled = !license || license.enabledModules.includes("pos_core");
-  const layout: StoreUiLayout = storeConfig.uiLayout || "TABLE_FLOOR";
 
   function adjustQty(itemId: string, delta: number) {
     setCart((prev) => {
-      const next = Math.max(0, (prev[itemId] ?? 0) + delta);
-      if (next === 0) {
-        const copy = { ...prev };
-        delete copy[itemId];
-        return copy;
+      const next = (prev[itemId] ?? 0) + delta;
+      if (next <= 0) {
+        const c = { ...prev };
+        delete c[itemId];
+        return c;
       }
       return { ...prev, [itemId]: next };
     });
   }
 
-  function startLongPressDecrement(itemId: string) {
-    if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      adjustQty(itemId, -1);
-    }, 480);
-  }
-
-  function cancelLongPress() {
-    if (holdTimerRef.current) {
-      window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-  }
-
-  async function executePayFirst(modeOverride?: "CASH" | "UPI") {
-    onFeedback("", "");
-    if (cartSummary.activeLines.length === 0) {
-      onFeedback("", "Tap or add at least 1 item to settle.");
-      return;
-    }
-
-    const total = cartSummary.grandTotalMinor;
-    const chosenMode = modeOverride ?? paymentProvider;
-    const tenders =
-      split5050 && total >= 2
-        ? [
-            { tenderMode: "CASH", amountMinor: Math.floor(total / 2), gatewayRef: "CASH-SPLIT", maskedLast4: null },
-            { tenderMode: "UPI", amountMinor: total - Math.floor(total / 2), gatewayRef: `UPI-${Date.now()}`, maskedLast4: null }
-          ]
-        : [
-            {
-              tenderMode: chosenMode === "MANUAL_DYNAMIC_UPI" ? "UPI" : chosenMode,
-              amountMinor: total,
-              gatewayRef: `${chosenMode}-${Date.now()}`,
-              maskedLast4: chosenMode.includes("LABS") || chosenMode.includes("CARD") ? "4242" : null
-            }
-          ];
-
-    const channel =
-      layout === "DISPATCH_ONLY"
-        ? dispatchChannel
-        : layout === "EXPRESS_ONE_TAP"
-          ? "EXPRESS_COUNTER"
-          : "COUNTER";
-
-    const label =
-      layout === "DISPATCH_ONLY"
-        ? `${dispatchChannel}${dispatchRef.trim() ? ` #${dispatchRef.trim()}` : ""}`
-        : tableLabel;
-
+  async function handleSeedStarter() {
     setBusy(true);
+    onFeedback("", "");
     try {
-      const resp = await fetch("/api/local-pos/orders/pay-first-checkout", {
-        method: "POST",
-        headers: buildPosAuthHeaders(ownerPin, operatorToken),
-        body: JSON.stringify({
-          channel,
-          orderDiscountBps: discountBps,
-          tableOrLabel: label,
-          b2bDetails: b2bGstin.trim()
-            ? { customerGstin: b2bGstin.trim(), customerLegalName: b2bLegalName.trim() || "Corporate Guest" }
-            : null,
-          lines: cartSummary.activeLines.map(({ item, qty }) => ({
-            itemId: item.itemId,
-            itemName: item.name,
-            quantityOrWeight: qty,
-            unitPriceMinor: item.unitPriceMinor,
-            taxRateBps: item.taxRateBps || 500,
-            hsnSacCode: item.hsnSacCode || "996331",
-            kitchenStation: item.kitchenStation || "Main Kitchen",
-            isTaxInclusive: false
-          })),
-          tenders
-        })
-      });
-      const json = (await resp.json()) as PayFirstCheckoutResult & { message?: string; code?: string };
-      if (!resp.ok) {
-        throw new Error(json.message || json.code || "Checkout blocked.");
-      }
-
-      setLastPayFirst(json);
-      setCart({});
-      setDispatchRef("");
-
-      const kotText = json.firedKots.length > 0 ? json.firedKots.map((k) => k.kotDisplayNumber).join(", ") : "No KOT (NONE mode)";
-      const tokText = json.tokenDisplayNumber ? `Token #${json.tokenDisplayNumber}` : "Express Instant";
-      const printNote = printOnDemand ? " • Receipt Queued" : " • Digital/No-Print";
-      onFeedback(`Settled ${json.invoice.invoiceNumber} • ${tokText} • ${kotText}${printNote}`, "");
+      const r = await fetch("/api/outlet/menu/seed-starter", { method: "POST", headers });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || d.code || "Starter seeding failed.");
       await onRefreshAfterSale();
+      onFeedback(`Starter Restaurant Menu (${d.totalMenuItems} items), Floor Tables & Shift Ready!`, "");
     } catch (ex) {
-      onFeedback("", ex instanceof Error ? ex.message : "Pay-First checkout failed.");
+      onFeedback("", ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
   }
 
-  async function updateTokenStatus(tokenId: string, nextStatus: "READY" | "COLLECTED") {
+  async function handleQuickAddDish(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    onFeedback("", "");
     try {
-      const resp = await fetch(`/api/local-pos/tokens/${tokenId}/status`, {
+      const r = await fetch("/api/outlet/menu/items", {
         method: "POST",
-        headers: buildPosAuthHeaders(ownerPin, operatorToken),
-        body: JSON.stringify({ nextStatus })
+        headers,
+        body: JSON.stringify({
+          sku: dishSku.trim(),
+          name: dishName.trim(),
+          category: dishCategory.trim() || "Mains",
+          unitPriceMinor: Math.round(Number(dishPriceRupees || "0") * 100),
+          taxRateBps: 500,
+          hsnSacCode: "996331",
+          dietaryTag: dishDietary,
+          kitchenStation: dishStation,
+          is86Available: true
+        })
       });
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(err.message || "Token transition denied.");
-      }
-      const { token } = (await resp.json()) as { token: TokenQueueItem };
-      setTokens((prev) =>
-        nextStatus === "COLLECTED"
-          ? prev.filter((t) => t.tokenId !== token.tokenId)
-          : prev.map((t) => (t.tokenId === token.tokenId ? token : t))
-      );
-      onFeedback(`Token #${token.tokenDisplayNumber} marked ${nextStatus}.`, "");
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || d.code || "Could not add dish.");
+      setDishSku("");
+      setDishName("");
+      setShowAddDish(false);
+      await onRefreshAfterSale();
+      onFeedback(`Added "${d.item?.name}" to counter register!`, "");
     } catch (ex) {
-      onFeedback("", ex instanceof Error ? ex.message : "Could not update token.");
+      onFeedback("", ex instanceof Error ? ex.message : String(ex));
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function handleUtrFormSubmit(e: FormEvent) {
-    e.preventDefault();
-    await onOfflineUtrSubmit(utrInput, utrReason);
-    setUtrInput("");
-    setUtrReason("");
+  async function openRecentBills() {
+    setShowReceiptsModal(true);
+    try {
+      const r = await fetch("/api/local-pos/orders/recent", { headers });
+      if (r.ok) {
+        const list = (await r.json()) as RecentReceiptRow[];
+        setRecentInvoices(list);
+        if (list.length > 0 && !activeReceipt) setActiveReceipt(list[0]);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleIssueCreditNote(inv: RecentReceiptRow) {
+    const rsn = refundReason.trim() || "Customer order return / adjustment";
+    setRefundBusy(true);
+    try {
+      const r = await fetch("/api/local-pos/orders/credit-note", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          originalInvoiceId: inv.invoiceId,
+          refundAmountMinor: inv.grandTotalMinor,
+          refundTenderMode: "CASH",
+          reason: rsn
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        onFeedback("", d.message || d.code || "Could not issue Credit Note.");
+        return;
+      }
+      onFeedback(`Issued Audited Credit Note ${d.creditNoteNumber} (${formatRsFromMinor(d.refundAmountMinor ?? inv.grandTotalMinor)})!`, "");
+      setRefundReason("");
+      await onRefreshAfterSale();
+    } finally {
+      setRefundBusy(false);
+    }
+  }
+
+  async function handlePayFirstInstantCheckout() {
+    if (cartSummary.rows.length === 0) return;
+    setBusy(true);
+    onFeedback("", "");
+    try {
+      const tMode = tenderMode === "MANUAL_DYNAMIC_UPI" ? "UPI" : tenderMode;
+      const lines = cartSummary.rows.map(({ item, qty }) => ({
+        itemId: item.itemId,
+        itemName: item.name,
+        quantityOrWeight: qty,
+        unitPriceMinor: item.unitPriceMinor,
+        taxRateBps: item.taxRateBps || 500,
+        hsnSacCode: item.hsnSacCode || "996331",
+        kitchenStation: item.kitchenStation || "Main Kitchen",
+        isTaxInclusive: false
+      }));
+      const tenders = tenderMode === "SPLIT_50_50"
+        ? [
+            { tenderMode: "CASH", amountMinor: Math.floor(cartSummary.grand / 2), gatewayRef: "QSR-SPLIT-C", maskedLast4: null },
+            { tenderMode: "UPI", amountMinor: cartSummary.grand - Math.floor(cartSummary.grand / 2), gatewayRef: "QSR-SPLIT-U", maskedLast4: null }
+          ]
+        : [{ tenderMode: tMode, amountMinor: cartSummary.grand, gatewayRef: `QSR-${tMode}`, maskedLast4: null }];
+      const r = await fetch("/api/local-pos/orders/pay-first-checkout", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          channel: orderSource === "DINE_IN" ? "COUNTER_QSR" : (orderSource === "SWIGGY_ZOMATO" ? "AGGREGATOR" : orderSource),
+          orderDiscountBps: discountBps,
+          tableOrLabel: orderSource === "COUNTER" ? "Counter QSR" : (orderSource === "DINE_IN" ? tableLabel : orderSource),
+          lines,
+          tenders
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || d.code || "Pay-first checkout failed.");
+      setCart({});
+      onFeedback(`Instant QSR Token #${d.tokenDisplayNumber ?? d.tokenNumber ?? d.token?.tokenDisplayNumber ?? "?"} & Invoice ${d.invoice?.invoiceNumber ?? ""} Issued!`, "");
+      await onRefreshAfterSale();
+    } catch (ex) {
+      onFeedback("", ex instanceof Error ? ex.message : String(ex));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSettleCheckout() {
+    if (cartSummary.rows.length === 0) {
+      onFeedback("", "Select at least 1 dish from the menu grid to settle.");
+      return;
+    }
+    if (tenderMode === "KHATA" && !selectedKhataId) {
+      onFeedback("", "Select or create a Khata credit account first in Day-End & Khata.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result = await onTableOrderCheckout({
+        tableLabel: orderSource === "DINE_IN" ? tableLabel : orderSource,
+        channel: orderSource === "SWIGGY_ZOMATO" ? "AGGREGATOR" : orderSource,
+        paymentProvider: tenderMode === "SPLIT_50_50" ? "CASH" : tenderMode,
+        tenderMode,
+        khataAccountId: tenderMode === "KHATA" ? selectedKhataId : null,
+        discountBps,
+        b2bGstin: showB2b ? b2bGstin : "",
+        b2bLegalName: showB2b ? b2bLegalName : "",
+        cart
+      }) as { invoice?: { invoiceId?: string; invoiceNumber?: string; grandTotalMinor?: number; subtotalMinor?: number; taxTotalMinor?: number }; orderNumber?: string } | undefined;
+
+      setCart({});
+      if (result?.invoice?.invoiceNumber) {
+        setActiveReceipt({
+          invoiceId: result.invoice.invoiceId ?? "",
+          invoiceNumber: result.invoice.invoiceNumber,
+          orderNumber: result.orderNumber ?? "",
+          channel: orderSource,
+          subtotalMinor: result.invoice.subtotalMinor ?? cartSummary.subtotal,
+          discountMinor: 0,
+          taxTotalMinor: result.invoice.taxTotalMinor ?? cartSummary.tax,
+          grandTotalMinor: result.invoice.grandTotalMinor ?? cartSummary.grand,
+          b2bGstin: showB2b ? b2bGstin : null,
+          b2bLegalName: showB2b ? b2bLegalName : null,
+          issuedAtUtc: new Date().toISOString(),
+          tenderSummary: tenderMode
+        });
+        setShowReceiptsModal(true);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <section className="pnc-card">
-      {/* Adaptive Config Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>
-            {layout === "EXPRESS_ONE_TAP" && "Express 1-Tap Touch Register"}
-            {layout === "COUNTER_TOKEN" && "Counter & Token Quick-Settle Register"}
-            {layout === "DISPATCH_ONLY" && "Cloud Kitchen & Aggregator Dispatch Queue"}
-            {layout === "TABLE_FLOOR" && "Dine-In Table & Floor Service Register"}
-          </h2>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-            <span className="pnc-badge pnc-badge-accent">{storeConfig.businessProfile}</span>
-            <span className="pnc-badge pnc-badge-active">Layout: {layout}</span>
-            <span className="pnc-badge">Flow: {storeConfig.billingFlow}</span>
-            <span className="pnc-badge">KOT: {storeConfig.kotTrigger}</span>
-          </div>
+    <div style={{ display: "grid", gap: 16 }}>
+      {/* Action Header Bar */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <div style={{ display: "flex", gap: 8, flex: 1, minWidth: 260 }}>
+          <input
+            className="pnc-input"
+            placeholder="Search dish, SKU, or kitchen station..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {(storeConfig.tokenDisplayEnabled || layout === "COUNTER_TOKEN") && (
-            <button type="button" className="pnc-btn pnc-btn-accent" onClick={onOpenTokenBoard}>
-              Open Live Token Screen (/local-pos/token-display)
-            </button>
-          )}
-          <select className="pnc-select" style={{ maxWidth: 135 }} value={discountBps} onChange={(e) => setDiscountBps(Number(e.target.value))}>
-            <option value={0}>0% Discount</option>
-            <option value={500}>5% Discount</option>
-            <option value={1000}>10% (Cap Check)</option>
-            <option value={2500}>25% (Mgr Only)</option>
-          </select>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="pnc-btn" onClick={() => void handleSeedStarter()} disabled={busy || isRevoked}>
+            Seed Starter Dishes &amp; Pack
+          </button>
+          <button type="button" className="pnc-btn pnc-btn-primary" onClick={() => setShowAddDish(true)} disabled={isRevoked}>
+            + Add Dish
+          </button>
+          <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void openRecentBills()}>
+            Recent Bills / Print
+          </button>
         </div>
       </div>
 
-      {isRevoked ? (
-        <div className="pnc-toast pnc-toast-danger">
-          POS Register Locked: {license?.revocationReason || "Admin revoked access. Restore access from Admin Portal and sync."}
+      {/* Category + Dietary Pills */}
+      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+        <div className="pnc-tabs">
+          {categories.map((cat) => (
+            <button key={cat} type="button" className={`pnc-tab ${categoryFilter === cat ? "is-active" : ""}`} onClick={() => setCategoryFilter(cat)}>
+              {cat}
+            </button>
+          ))}
         </div>
-      ) : !posEnabled ? (
-        <div className="pnc-toast pnc-toast-danger">
-          POS Core Billing (<code>pos_core</code>) is disabled for this outlet.
+        <div className="pnc-tabs">
+          {(["ALL", "VEG", "NON_VEG"] as const).map((d) => (
+            <button key={d} type="button" className={`pnc-tab ${dietaryFilter === d ? "is-active" : ""}`} onClick={() => setDietaryFilter(d)}>
+              {d === "ALL" ? "ALL" : d === "VEG" ? "VEG" : "NON-VEG"}
+            </button>
+          ))}
         </div>
-      ) : layout === "EXPRESS_ONE_TAP" ? (
-        /* ==================== EXPRESS_ONE_TAP (Tea Shop / Micro Store) ==================== */
-        <div>
-          <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--pnc-text-muted)" }}>
-            Tap any tile to add (+1). Right-click or hold for 0.5s to subtract (-1). No modal popups.
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))", gap: 12, marginBottom: 16 }}>
-            {menuItems.map((item, idx) => {
+      </div>
+
+      {/* 8 / 4 Split Workspace */}
+      <div className="pnc-counter-split">
+        <div style={{ display: "grid", gap: 16 }}>
+          <div className="pnc-menu-grid">
+            {visibleItems.map((item) => {
               const qty = cart[item.itemId] ?? 0;
+              const isVeg = (item.dietaryTag || "VEG").toUpperCase() === "VEG";
               return (
-                <button
-                  key={item.itemId}
-                  type="button"
-                  disabled={!item.is86Available || busy}
-                  onClick={() => adjustQty(item.itemId, 1)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    adjustQty(item.itemId, -1);
-                  }}
-                  onPointerDown={() => startLongPressDecrement(item.itemId)}
-                  onPointerUp={cancelLongPress}
-                  onPointerLeave={cancelLongPress}
-                  style={{
-                    textAlign: "left",
-                    minHeight: 112,
-                    padding: 14,
-                    borderRadius: 16,
-                    cursor: item.is86Available ? "pointer" : "not-allowed",
-                    background: EXPRESS_TILE_ACCENTS[idx % EXPRESS_TILE_ACCENTS.length],
-                    border: qty > 0 ? "2px solid var(--pnc-accent)" : "1px solid var(--pnc-border)",
-                    color: "var(--pnc-text)",
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
-                    opacity: item.is86Available ? 1 : 0.45
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
-                    <strong style={{ fontSize: 15, lineHeight: 1.25 }}>{item.name}</strong>
-                    {qty > 0 && <span className="pnc-badge pnc-badge-active">x{qty}</span>}
+                <article key={item.itemId} className={`pnc-sku-card ${qty > 0 ? "is-selected" : ""}`}>
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <span className={`pnc-veg-dot ${isVeg ? "" : "is-nonveg"}`} />
+                        <span className="pnc-badge" style={{ fontSize: 10.5 }}>{item.kitchenStation || "Main Kitchen"}</span>
+                      </div>
+                      <span className="pnc-mono" style={{ fontSize: 11, color: "var(--pnc-text-muted)" }}>{item.sku}</span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3 }}>{item.name}</div>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", fontSize: 13 }}>
-                    <span style={{ fontWeight: 700, color: "var(--pnc-accent)" }}>INR {formatMoneyMajor(item.unitPriceMinor)}</span>
-                    <span style={{ fontSize: 11, color: "var(--pnc-text-muted)" }}>{item.is86Available ? "1-Tap" : "86 OUT"}</span>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 6 }}>
+                    <div>
+                      <div className="pnc-mono" style={{ fontWeight: 700, fontSize: 15 }}>{formatRsFromMinor(item.unitPriceMinor)}</div>
+                      <div style={{ fontSize: 11, color: item.is86Available ? "var(--pnc-emerald)" : "var(--pnc-danger)", fontWeight: 600 }}>
+                        {item.is86Available ? `${(item.taxRateBps / 100).toFixed(0)}% GST` : "OUT (86)"}
+                      </div>
+                    </div>
+
+                    {qty === 0 ? (
+                      <button type="button" className="pnc-btn pnc-btn-sm" disabled={!item.is86Available || isRevoked} onClick={() => adjustQty(item.itemId, 1)}>
+                        + Add
+                      </button>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, background: "var(--pnc-primary)", color: "var(--pnc-on-primary)", borderRadius: 9, padding: "2px 6px" }}>
+                        <button type="button" style={{ background: "transparent", border: "none", color: "inherit", width: 28, height: 34, cursor: "pointer", fontWeight: 700 }} onClick={() => adjustQty(item.itemId, -1)}>-</button>
+                        <strong className="pnc-mono" style={{ minWidth: 18, textAlign: "center" }}>{qty}</strong>
+                        <button type="button" style={{ background: "transparent", border: "none", color: "inherit", width: 28, height: 34, cursor: "pointer", fontWeight: 700 }} onClick={() => adjustQty(item.itemId, 1)}>+</button>
+                      </div>
+                    )}
                   </div>
-                </button>
+                </article>
               );
             })}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-              padding: 14,
-              borderRadius: 14,
-              background: "var(--pnc-surface-muted)",
-              border: "1px solid var(--pnc-border)"
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 12, color: "var(--pnc-text-muted)" }}>
-                {cartSummary.count} items &bull; Tax INR {formatMoneyMajor(cartSummary.taxTotalMinor)}
+            {visibleItems.length === 0 && (
+              <div className="pnc-card" style={{ gridColumn: "1/-1", textAlign: "center" }}>
+                <p style={{ margin: "0 0 10px 0", color: "var(--pnc-text-muted)" }}>No dishes match this filter.</p>
+                <button type="button" className="pnc-btn pnc-btn-sm pnc-btn-primary" onClick={() => void handleSeedStarter()}>Load Starter Restaurant Menu</button>
               </div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>INR {formatMoneyMajor(cartSummary.grandTotalMinor)}</div>
-            </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <label style={{ fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <input type="checkbox" checked={printOnDemand} onChange={(e) => setPrintOnDemand(e.target.checked)} />
-                Print Slip ({storeConfig.receiptPolicy})
-              </label>
-              <button type="button" className="pnc-btn" disabled={cartSummary.count === 0} onClick={() => setCart({})}>Clear</button>
-              <button type="button" className="pnc-btn pnc-btn-accent" disabled={busy || cartSummary.count === 0} onClick={() => void executePayFirst("CASH")}>
-                1-Tap CASH Settle
-              </button>
-              <button type="button" className="pnc-btn pnc-btn-accent" disabled={busy || cartSummary.count === 0} onClick={() => void executePayFirst("UPI")}>
-                1-Tap UPI Settle
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : layout === "COUNTER_TOKEN" || layout === "DISPATCH_ONLY" ? (
-        /* ==================== COUNTER_TOKEN & DISPATCH_ONLY ==================== */
-        <div>
-          {layout === "DISPATCH_ONLY" && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12, padding: 12, borderRadius: 12, background: "var(--pnc-surface-muted)" }}>
-              <select className="pnc-select" style={{ maxWidth: 165 }} value={dispatchChannel} onChange={(e) => setDispatchChannel(e.target.value)}>
-                <option value="SWIGGY">Swiggy Aggregator</option>
-                <option value="ZOMATO">Zomato Aggregator</option>
-                <option value="ONDC">ONDC Logistics</option>
-                <option value="DIRECT">Direct Webstore</option>
-                <option value="TAKEAWAY">Self Pickup</option>
-              </select>
-              <input className="pnc-input" style={{ flex: 1, minWidth: 180 }} placeholder="Rider Pickup OTP / External Order Ref (e.g. #SWG-8812)" value={dispatchRef} onChange={(e) => setDispatchRef(e.target.value)} />
-            </div>
-          )}
-
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 2fr) minmax(260px, 1fr)", gap: 16, alignItems: "start" }}>
-            <div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={`pnc-btn ${categoryFilter === cat ? "pnc-btn-accent" : ""}`}
-                    onClick={() => setCategoryFilter(cat)}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(185px, 1fr))", gap: 10 }}>
-                {visibleMenu.map((item) => {
-                  const qty = cart[item.itemId] ?? 0;
-                  return (
-                    <div
-                      key={item.itemId}
-                      style={{
-                        padding: 12,
-                        borderRadius: 12,
-                        background: "var(--pnc-surface-muted)",
-                        border: `1px solid ${qty > 0 ? "var(--pnc-border-strong)" : "var(--pnc-border)"}`
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
-                      <div style={{ fontSize: 12, color: "var(--pnc-text-muted)", margin: "4px 0" }}>
-                        {item.kitchenStation || "Kitchen"} &bull; INR {formatMoneyMajor(item.unitPriceMinor)}
-                      </div>
-                      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-                        <button type="button" className="pnc-btn" onClick={() => adjustQty(item.itemId, -1)}>-</button>
-                        <strong>{qty}</strong>
-                        <button type="button" className="pnc-btn pnc-btn-accent" disabled={!item.is86Available} onClick={() => adjustQty(item.itemId, 1)}>+</button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div style={{ padding: 14, borderRadius: 14, background: "var(--pnc-surface-muted)", border: "1px solid var(--pnc-border)" }}>
-              <h3 style={{ marginTop: 0, fontSize: 15 }}>Pay-First Cart &amp; Atomic Settlement</h3>
-              {cartSummary.activeLines.length === 0 ? (
-                <p style={{ fontSize: 12.5, color: "var(--pnc-text-muted)" }}>Select items to start an instant bill.</p>
-              ) : (
-                <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
-                  {cartSummary.activeLines.map(({ item, qty }) => (
-                    <div key={item.itemId} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                      <span>{item.name} x{qty}</span>
-                      <strong>INR {formatMoneyMajor(item.unitPriceMinor * qty)}</strong>
-                    </div>
-                  ))}
-                  <hr style={{ border: "none", borderTop: "1px solid var(--pnc-border)", width: "100%" }} />
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}>
-                    <span>Subtotal + Tax</span>
-                    <span>INR {formatMoneyMajor(cartSummary.subtotalMinor)} + {formatMoneyMajor(cartSummary.taxTotalMinor)}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 800 }}>
-                    <span>Total Payable</span>
-                    <span>INR {formatMoneyMajor(cartSummary.grandTotalMinor)}</span>
-                  </div>
-                </div>
-              )}
-
-              <div style={{ display: "grid", gap: 8 }}>
-                <select className="pnc-select" value={paymentProvider} onChange={(e) => setPaymentProvider(e.target.value)} disabled={split5050}>
-                  <option value="CASH">Cash Drawer</option>
-                  <option value="UPI">UPI Instant</option>
-                  <option value="CARD">Card / EDC</option>
-                </select>
-                <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}>
-                  <input type="checkbox" checked={split5050} onChange={(e) => setSplit5050(e.target.checked)} />
-                  50/50 Split Tender (Cash + UPI)
-                </label>
-                <input className="pnc-input" placeholder="B2B GSTIN (optional)" value={b2bGstin} onChange={(e) => setB2bGstin(e.target.value)} />
-                {b2bGstin && <input className="pnc-input" placeholder="Company Legal Name" value={b2bLegalName} onChange={(e) => setB2bLegalName(e.target.value)} />}
-                <button
-                  type="button"
-                  className="pnc-btn pnc-btn-accent"
-                  disabled={busy || cartSummary.count === 0}
-                  onClick={() => void executePayFirst()}
-                >
-                  {layout === "DISPATCH_ONLY" ? "Auto-KOT & Settle Dispatch" : "Settle & Issue Token + KOT"}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {lastPayFirst && (
-            <div className="pnc-toast" style={{ marginTop: 12 }}>
-              <strong>{lastPayFirst.invoice.invoiceNumber}</strong> &bull;
-              {lastPayFirst.tokenDisplayNumber ? ` Token #${lastPayFirst.tokenDisplayNumber} •` : ""}
-              {lastPayFirst.firedKots.length > 0 ? ` Fired ${lastPayFirst.firedKots.map((k) => k.kotDisplayNumber).join(", ")}` : " Zero KOT"}
-            </div>
-          )}
-
-          {tokens.length > 0 && (
-            <div style={{ marginTop: 14 }}>
-              <h4 style={{ margin: "0 0 8px 0" }}>Live Token Pickup Queue ({tokens.length})</h4>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {tokens.map((tok) => (
-                  <div key={tok.tokenId} style={{ padding: "8px 12px", borderRadius: 10, background: "var(--pnc-surface-muted)", border: "1px solid var(--pnc-border)", display: "flex", alignItems: "center", gap: 8 }}>
-                    <strong>#{tok.tokenDisplayNumber}</strong>
-                    <span className={`pnc-badge ${tok.status === "READY" ? "pnc-badge-active" : "pnc-badge-accent"}`}>{tok.status}</span>
-                    {tok.status === "PREPARING" && (
-                      <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void updateTokenStatus(tok.tokenId, "READY")}>Mark Ready</button>
-                    )}
-                    {tok.status === "READY" && (
-                      <button type="button" className="pnc-btn" onClick={() => void updateTokenStatus(tok.tokenId, "COLLECTED")}>Collected</button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      ) : (
-        /* ==================== TABLE_FLOOR (Full Dining / Bar Lounge) ==================== */
-        <>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
-            <select className="pnc-select" style={{ maxWidth: 155 }} value={paymentProvider} onChange={(e) => setPaymentProvider(e.target.value)}>
-              <option value="MANUAL_DYNAMIC_UPI">Dynamic UPI QR</option>
-              <option value="PINE_LABS">Pine Labs Plutus EDC</option>
-              <option value="RAZORPAY_POS">Razorpay POS EDC</option>
-              <option value="PAYTM_POS">Paytm EDC</option>
-              <option value="CASH">Cash Drawer</option>
-            </select>
-            <select className="pnc-select" style={{ maxWidth: 145 }} value={tableLabel} onChange={(e) => setTableLabel(e.target.value)}>
-              {["Table T-01", "Table T-02", "Table T-03", "Table T-04", "PATIO-01", "BAR-01"].map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-            <input className="pnc-input" style={{ maxWidth: 155 }} placeholder="B2B GSTIN (optional)" value={b2bGstin} onChange={(e) => setB2bGstin(e.target.value)} />
-            {b2bGstin && (
-              <input className="pnc-input" style={{ maxWidth: 155 }} placeholder="Company Name" value={b2bLegalName} onChange={(e) => setB2bLegalName(e.target.value)} />
             )}
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 10, marginBottom: 14 }}>
-            {menuItems.map((item) => {
-              const qty = cart[item.itemId] ?? 0;
-              return (
-                <div
-                  key={item.itemId}
-                  style={{
-                    padding: 13,
-                    borderRadius: 12,
-                    background: "var(--pnc-surface-muted)",
-                    border: `1px solid ${qty > 0 ? "var(--pnc-border-strong)" : "var(--pnc-border)"}`
-                  }}
-                >
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
-                  <div style={{ fontSize: 12, color: "var(--pnc-text-muted)", margin: "4px 0" }}>
-                    {item.category} &bull; INR {formatMoneyMajor(item.unitPriceMinor)}
+          {/* Live KOT Queue + Rollover Footer */}
+          <section className="pnc-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div>
+                <strong>Active Kitchen Tickets ({kotTickets.length})</strong>
+                <div style={{ fontSize: 12, color: "var(--pnc-text-muted)" }}>
+                  KOT Rollover Hour: {String(kotResetHour).padStart(2, "0")}:00 AM IST &bull; Store Profile: {storeConfig.businessProfile}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <select className="pnc-select pnc-select-sm" style={{ width: 120 }} value={kotResetHour} onChange={(e) => void onSaveKotResetHour(Number(e.target.value))}>
+                  {[0, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00 Reset</option>)}
+                </select>
+              </div>
+            </div>
+            {kotTickets.length > 0 && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                {kotTickets.slice(0, 8).map((k) => (
+                  <span key={k.kotId} className="pnc-badge pnc-badge-gold">
+                    {k.kotDisplayNumber || `KOT-${k.kotNumber}`} &bull; {k.stationId} ({k.status})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right Sticky Order Ticket */}
+        <aside className="pnc-ticket-rail">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 18 }}>Current Order Ticket</h3>
+              <small style={{ color: "var(--pnc-text-muted)" }}>{orderSource === "DINE_IN" ? tableLabel : orderSource} &bull; {cartSummary.rows.length} items</small>
+            </div>
+            {cartSummary.rows.length > 0 && (
+              <button type="button" className="pnc-btn pnc-btn-sm" onClick={() => setCart({})}>Clear</button>
+            )}
+          </div>
+
+          <div className="pnc-tabs" style={{ marginBottom: 10 }}>
+            {([
+              ["DINE_IN", "Table"],
+              ["COUNTER", "Counter"],
+              ["TAKEAWAY", "Takeaway"],
+              ["SWIGGY_ZOMATO", "Aggregator"]
+            ] as const).map(([key, lbl]) => (
+              <button key={key} type="button" className={`pnc-tab ${orderSource === key ? "is-active" : ""}`} style={{ flex: 1, minHeight: 34, padding: "5px 8px", fontSize: 12 }} onClick={() => setOrderSource(key)}>
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          {orderSource === "DINE_IN" && (
+            <select className="pnc-select pnc-select-sm" style={{ marginBottom: 10 }} value={tableLabel} onChange={(e) => setTableLabel(e.target.value)}>
+              {(floorTables.length > 0
+                ? floorTables.map((t) => `Table ${t.tableCode}`)
+                : ["Table T-01", "Table T-02", "Table T-03", "Table T-04", "Patio-01"]
+              ).map((lbl) => (
+                <option key={lbl} value={lbl}>{lbl}</option>
+              ))}
+            </select>
+          )}
+
+          {/* Ticket Line Items */}
+          <div style={{ minHeight: 110, maxHeight: 260, overflowY: "auto", borderTop: "1px solid var(--pnc-border)", borderBottom: "1px solid var(--pnc-border)", padding: "8px 0", marginBottom: 10 }}>
+            {cartSummary.rows.length === 0 ? (
+              <p style={{ margin: "24px 0", textAlign: "center", fontSize: 13, color: "var(--pnc-text-muted)" }}>
+                Tap dishes on the left grid to add to bill.
+              </p>
+            ) : (
+              cartSummary.rows.map(({ item, qty, lineTotal }) => (
+                <div key={item.itemId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", gap: 8 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{item.name}</div>
+                    <div className="pnc-mono" style={{ fontSize: 11.5, color: "var(--pnc-text-muted)" }}>₹{formatMoneyMajor(item.unitPriceMinor)} each</div>
                   </div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-                    <button type="button" className="pnc-btn" onClick={() => adjustQty(item.itemId, -1)}>-</button>
-                    <strong>{qty}</strong>
-                    <button type="button" className="pnc-btn pnc-btn-accent" disabled={!item.is86Available} onClick={() => adjustQty(item.itemId, 1)}>+</button>
+                  <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <button type="button" className="pnc-btn pnc-btn-sm" style={{ minHeight: 28, padding: "2px 8px" }} onClick={() => adjustQty(item.itemId, -1)}>-</button>
+                    <span className="pnc-mono" style={{ fontSize: 13, minWidth: 16, textAlign: "center" }}>{qty}</span>
+                    <button type="button" className="pnc-btn pnc-btn-sm" style={{ minHeight: 28, padding: "2px 8px" }} onClick={() => adjustQty(item.itemId, 1)}>+</button>
+                  </div>
+                  <div className="pnc-mono" style={{ fontWeight: 700, fontSize: 13, minWidth: 72, textAlign: "right" }}>
+                    {formatRsFromMinor(lineTotal)}
                   </div>
                 </div>
-              );
-            })}
+              ))
+            )}
           </div>
+
+          {/* Discounts & B2B */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 4 }}>
+              {[0, 500, 1000, 2500].map((bps) => (
+                <button key={bps} type="button" className={`pnc-tab ${discountBps === bps ? "is-active" : ""}`} style={{ minHeight: 30, padding: "3px 8px", fontSize: 11.5 }} onClick={() => setDiscountBps(bps)}>
+                  {bps / 100}%
+                </button>
+              ))}
+            </div>
+            <label style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <input type="checkbox" checked={showB2b} onChange={(e) => setShowB2b(e.target.checked)} />
+              B2B GSTIN
+            </label>
+          </div>
+
+          {showB2b && (
+            <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
+              <input className="pnc-input pnc-input-sm" placeholder="Customer GSTIN (15 chars)" value={b2bGstin} onChange={(e) => setB2bGstin(e.target.value)} />
+              <input className="pnc-input pnc-input-sm" placeholder="Company Legal Name" value={b2bLegalName} onChange={(e) => setB2bLegalName(e.target.value)} />
+            </div>
+          )}
+
+          {/* Totals Box */}
+          <div style={{ background: "var(--pnc-surface-low)", padding: 12, borderRadius: 10, marginBottom: 12, fontSize: 13 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}><span>Subtotal</span><span className="pnc-mono">{formatRsFromMinor(cartSummary.subtotal)}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", color: "var(--pnc-text-muted)" }}><span>CGST (2.5%)</span><span className="pnc-mono">{formatRsFromMinor(cartSummary.cgst)}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", color: "var(--pnc-text-muted)" }}><span>SGST (2.5%)</span><span className="pnc-mono">{formatRsFromMinor(cartSummary.sgst)}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800, fontSize: 18, marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--pnc-border)" }}>
+              <span>Grand Total</span>
+              <span className="pnc-mono">{formatRsFromMinor(cartSummary.grand)}</span>
+            </div>
+          </div>
+
+          {/* Tenders */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 10 }}>
+            {([
+              ["CASH", "CASH"],
+              ["MANUAL_DYNAMIC_UPI", "Dynamic UPI QR"],
+              ["CARD", "Card / EDC"],
+              ["SPLIT_50_50", "50/50 Split"],
+              ["KHATA", "Khata Credit"]
+            ] as const).map(([key, label]) => (
+              <button key={key} type="button" className={`pnc-tab ${tenderMode === key ? "is-active" : ""}`} style={{ minHeight: 36, fontSize: 12, gridColumn: key === "KHATA" ? "1/-1" : undefined }} onClick={() => setTenderMode(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tenderMode === "KHATA" && (
+            <select className="pnc-select pnc-select-sm" style={{ marginBottom: 10 }} value={selectedKhataId} onChange={(e) => setSelectedKhataId(e.target.value)}>
+              {khataAccounts.length === 0 ? <option value="">No Khata Accounts (Add in Day-End Tab)</option> : khataAccounts.map((a) => (
+                <option key={a.khataAccountId} value={a.khataAccountId}>{a.maskedName} (Bal: {formatRsFromMinor(a.currentBalanceMinor)})</option>
+              ))}
+            </select>
+          )}
+
           <button
             type="button"
             className="pnc-btn pnc-btn-accent"
-            onClick={() =>
-              void onTableOrderCheckout({
-                tableLabel,
-                channel: "DINE_IN",
-                paymentProvider,
-                discountBps,
-                b2bGstin,
-                b2bLegalName,
-                cart
-              }).then(() => setCart({}))
-            }
+            style={{ width: "100%", minHeight: 48, fontSize: 15 }}
+            disabled={busy || isRevoked || cartSummary.rows.length === 0}
+            onClick={() => void handleSettleCheckout()}
           >
-            Fire Daily KOT &amp; Settle ({paymentProvider})
+            {busy ? "Settling..." : `Settle & Fire KOT (${formatRsFromMinor(cartSummary.grand)})`}
+          </button>
+
+          <button
+            type="button"
+            className="pnc-btn pnc-btn-sm pnc-btn-emerald"
+            style={{ width: "100%", marginTop: 6 }}
+            disabled={busy || isRevoked || cartSummary.rows.length === 0 || tenderMode === "KHATA"}
+            onClick={() => void handlePayFirstInstantCheckout()}
+          >
+            Pay-First Instant Token (QSR Atomic)
           </button>
 
           {activeIntent && (
-            <div className="pnc-card" style={{ marginTop: 14, background: "var(--pnc-surface-muted)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                <strong>Terminal Payment Intent: {activeIntent.providerId}</strong>
-                <span className={`pnc-badge ${activeIntent.status.startsWith("CAPTURED") ? "pnc-badge-active" : "pnc-badge-accent"}`}>
-                  {activeIntent.status}
-                </span>
+            <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: "var(--pnc-surface-low)", fontSize: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <strong>{activeIntent.providerId}</strong>
+                <span className="pnc-badge pnc-badge-gold">{activeIntent.status}</span>
               </div>
-              {activeIntent.dynamicQrPayload && (
-                <div style={{ marginTop: 8, fontSize: 12.5, wordBreak: "break-all" }}>
-                  <strong>Exact Dynamic UPI URI:</strong> <code>{activeIntent.dynamicQrPayload}</code>
-                </div>
-              )}
-              {activeIntent.status === "PENDING" && (
-                <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-                  <button type="button" className="pnc-btn pnc-btn-accent" onClick={() => void onRefreshPaymentStatus()}>
-                    Check Verified Payment Status
-                  </button>
-                  <form onSubmit={handleUtrFormSubmit} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <input className="pnc-input" style={{ flex: 1, minWidth: 160 }} placeholder="Offline Fallback UTR (min 8 chars)" value={utrInput} onChange={(e) => setUtrInput(e.target.value)} required />
-                    <input className="pnc-input" style={{ flex: 1, minWidth: 160 }} placeholder="Audit reason (e.g. ISP down)" value={utrReason} onChange={(e) => setUtrReason(e.target.value)} required />
-                    <button type="submit" className="pnc-btn">Record Offline UTR</button>
-                  </form>
-                </div>
-              )}
+              {activeIntent.dynamicQrPayload && <code style={{ display: "block", marginTop: 4, wordBreak: "break-all" }}>{activeIntent.dynamicQrPayload}</code>}
+              <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                <button type="button" className="pnc-btn pnc-btn-sm" onClick={() => void onRefreshPaymentStatus()}>Check Gateway</button>
+                <input className="pnc-input pnc-input-sm" placeholder="UTR Ref" value={offlineUtr} onChange={(e) => setOfflineUtr(e.target.value)} />
+                <button type="button" className="pnc-btn pnc-btn-sm" onClick={() => void onOfflineUtrSubmit(offlineUtr, "Offline UTR verification")}>Record</button>
+              </div>
             </div>
           )}
-        </>
+        </aside>
+      </div>
+
+      {/* Add Dish Modal */}
+      {showAddDish && (
+        <div className="pnc-modal-backdrop" onClick={() => setShowAddDish(false)}>
+          <div className="pnc-modal" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0 }}>Add Dish to Restaurant Menu</h3>
+            <form onSubmit={handleQuickAddDish} style={{ display: "grid", gap: 10 }}>
+              <div className="pnc-grid-2">
+                <div>
+                  <label className="pnc-label">SKU Code</label>
+                  <input className="pnc-input" placeholder="e.g. STR-105" value={dishSku} onChange={(e) => setDishSku(e.target.value)} required />
+                </div>
+                <div>
+                  <label className="pnc-label">Price (₹ INR)</label>
+                  <input className="pnc-input" type="number" step="0.01" value={dishPriceRupees} onChange={(e) => setDishPriceRupees(e.target.value)} required />
+                </div>
+              </div>
+              <div>
+                <label className="pnc-label">Dish Name</label>
+                <input className="pnc-input" placeholder="e.g. Malai Broccoli Kebab" value={dishName} onChange={(e) => setDishName(e.target.value)} required />
+              </div>
+              <div className="pnc-grid-3">
+                <div>
+                  <label className="pnc-label">Category</label>
+                  <input className="pnc-input" value={dishCategory} onChange={(e) => setDishCategory(e.target.value)} />
+                </div>
+                <div>
+                  <label className="pnc-label">Dietary</label>
+                  <select className="pnc-select" value={dishDietary} onChange={(e) => setDishDietary(e.target.value)}>
+                    <option value="VEG">VEG</option>
+                    <option value="NON_VEG">NON_VEG</option>
+                    <option value="EGG">EGG</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="pnc-label">Kitchen Station</label>
+                  <input className="pnc-input" value={dishStation} onChange={(e) => setDishStation(e.target.value)} />
+                </div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
+                <button type="button" className="pnc-btn" onClick={() => setShowAddDish(false)}>Cancel</button>
+                <button type="submit" className="pnc-btn pnc-btn-emerald" disabled={busy}>Save Dish</button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
-      <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-        <small style={{ color: "var(--pnc-text-muted)" }}>
-          Daily KOT tickets today: {kotTickets.slice(0, 5).map((k) => `${k.kotDisplayNumber} (${k.stationId})`).join(", ") || "None fired yet"}
-        </small>
-        <label style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6 }}>
-          Daily KOT Reset Hour:
-          <select className="pnc-select" style={{ maxWidth: 95 }} value={kotResetHour} onChange={(e) => void onSaveKotResetHour(Number(e.target.value))}>
-            {[0, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-          </select>
-        </label>
-      </div>
-    </section>
+      {/* Printable Invoice & Recent Bills Modal */}
+      {showReceiptsModal && (
+        <div className="pnc-modal-backdrop" onClick={() => setShowReceiptsModal(false)}>
+          <div className="pnc-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }} className="pnc-no-print">
+              <h3 style={{ margin: 0 }}>Tax Invoice &amp; Recent Settled Bills</h3>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="pnc-btn pnc-btn-sm pnc-btn-primary" onClick={() => window.print()}>Print 80mm / A4 Receipt</button>
+                <button type="button" className="pnc-btn pnc-btn-sm" onClick={() => setShowReceiptsModal(false)}>Close</button>
+              </div>
+            </div>
+
+            {activeReceipt && (
+              <div style={{ padding: 16, borderRadius: 12, border: "1px dashed var(--pnc-border-strong)", background: "#ffffff", color: "#0f172a", marginBottom: 14 }}>
+                <div style={{ textAlign: "center", borderBottom: "1px dashed #cbd5e1", paddingBottom: 8, marginBottom: 8 }}>
+                  <strong>{license?.outletName ?? "PINNACLE Restaurant"}</strong>
+                  <div style={{ fontSize: 12 }}>GST TAX INVOICE &bull; {activeReceipt.invoiceNumber}</div>
+                  <div style={{ fontSize: 11 }}>{new Date(activeReceipt.issuedAtUtc).toLocaleString()} &bull; {activeReceipt.channel}</div>
+                </div>
+                {activeReceipt.b2bGstin && (
+                  <div style={{ fontSize: 11.5, marginBottom: 6 }}>B2B: {activeReceipt.b2bLegalName} ({activeReceipt.b2bGstin})</div>
+                )}
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>Taxable Subtotal</span><span className="pnc-mono">{formatRsFromMinor(activeReceipt.subtotalMinor)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>GST (CGST+SGST)</span><span className="pnc-mono">{formatRsFromMinor(activeReceipt.taxTotalMinor)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800, fontSize: 17, marginTop: 6, paddingTop: 6, borderTop: "1px solid #cbd5e1" }}>
+                  <span>TOTAL PAID ({activeReceipt.tenderSummary})</span>
+                  <span className="pnc-mono">{formatRsFromMinor(activeReceipt.grandTotalMinor)}</span>
+                </div>
+                <div className="pnc-no-print" style={{ display: "flex", gap: 6, marginTop: 10 }}>
+                  <input className="pnc-input pnc-input-sm" placeholder="Refund / Credit Note reason..." value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
+                  <button type="button" className="pnc-btn pnc-btn-sm pnc-btn-danger" disabled={refundBusy} onClick={() => void handleIssueCreditNote(activeReceipt)}>
+                    Issue Credit Note (CN)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {recentInvoices.length > 0 && (
+              <div className="pnc-table-wrap pnc-no-print">
+                <table className="pnc-table">
+                  <thead><tr><th>Invoice</th><th>Channel</th><th>Total</th><th>Tender</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {recentInvoices.map((inv) => (
+                      <tr key={inv.invoiceId}>
+                        <td className="pnc-mono"><strong>{inv.invoiceNumber}</strong></td>
+                        <td>{inv.channel}</td>
+                        <td className="pnc-mono">{formatRsFromMinor(inv.grandTotalMinor)}</td>
+                        <td>{inv.tenderSummary}</td>
+                        <td>
+                          <button type="button" className="pnc-btn pnc-btn-sm" onClick={() => setActiveReceipt(inv)}>View / Print</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

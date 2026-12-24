@@ -151,6 +151,7 @@ export interface BootstrapCreatedResponse {
   adminId: string;
   username: string;
   displayName: string;
+  mfaRequired?: boolean;
   totpSecretBase32: string;
   otpauthUri: string;
 }

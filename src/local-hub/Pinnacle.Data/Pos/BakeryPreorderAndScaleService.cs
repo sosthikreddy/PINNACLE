@@ -773,7 +773,10 @@ public sealed class BakeryPreorderAndScaleService
             """,
             conn);
         cmd.Parameters.AddWithValue("oid", outletId);
-        cmd.Parameters.AddWithValue("st", string.IsNullOrWhiteSpace(statusFilter) ? DBNull.Value : statusFilter.Trim().ToUpperInvariant());
+        cmd.Parameters.Add(new NpgsqlParameter("st", NpgsqlTypes.NpgsqlDbType.Text)
+        {
+            Value = string.IsNullOrWhiteSpace(statusFilter) ? DBNull.Value : statusFilter.Trim().ToUpperInvariant()
+        });
 
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))

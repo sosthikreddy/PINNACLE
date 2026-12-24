@@ -293,7 +293,10 @@ public sealed class PettyCashService
               ORDER BY occurred_at_utc DESC;",
             conn);
         cmd.Parameters.AddWithValue("oid", outletId);
-        cmd.Parameters.AddWithValue("sid", (object?)shiftId ?? DBNull.Value);
+        cmd.Parameters.Add(new NpgsqlParameter("sid", NpgsqlTypes.NpgsqlDbType.Uuid)
+        {
+            Value = (object?)shiftId ?? DBNull.Value
+        });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
