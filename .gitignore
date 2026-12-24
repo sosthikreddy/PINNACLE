@@ -1,4 +1,4 @@
-# .NET & Visual Studio
+# .NET
 bin/
 obj/
 TestResults/
@@ -8,35 +8,25 @@ TestResults/
 *.nupkg
 *.snupkg
 *.msix
-*.appx
 *.cer
 *.pfx
-src/windows/Pinnacle.DesktopInstaller/Payload/*.zip
 
-# Android / Gradle
-.gradle/
-.kotlin/
-**/.kotlin/
-**/build/
-local.properties
-*.apk
-*.aab
-*.jks
-*.keystore
-
-# Node / Web
+# Installer payloads & build staging
+apps/**/node_modules/
+apps/**/dist/
+apps/**/.vite/
 node_modules/
 dist/
-.vite/
+src/Pinnacle.DesktopInstaller/Payload/*.zip
 
-# Local Data, Backups & Secrets (NEVER COMMIT)
+# Secrets, Keys, Databases & Runtime Logs
 *.key
 *.pem
 *.p12
 *.env
 .env.*
-/backups/
+backups/
+logs/
 pgdata/
 sbom/
-logs/
 *.log

@@ -1,13 +1,17 @@
-<!--
-  Copyright (c) 2026 PINNACLE Software Technologies Pvt. Ltd. All Rights Reserved.
-  High-contrast 32x32 / 16x16 simplified favicon mark.
--->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PINNACLE Favicon">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0F172A"/>
-  <rect x="4" y="4" width="56" height="56" rx="12" fill="none" stroke="#D4AF37" stroke-opacity="0.4" stroke-width="1"/>
-  <polygon points="32,10 36,14 32,18 28,14" fill="#F3D37A"/>
-  <polygon points="32,20 14,50 22,50 32,33" fill="#F3D37A"/>
-  <polygon points="32,20 50,50 42,50 32,33" fill="#D4AF37"/>
-  <polygon points="32,38 38,47 26,47" fill="#F3D37A"/>
-  <rect x="24" y="49" width="16" height="3.5" rx="1.5" fill="#D4AF37"/>
+  <defs>
+    <linearGradient id="pfBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#050811"/>
+    </linearGradient>
+    <linearGradient id="pfEm" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#pfBg)"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="13.5" fill="none" stroke="#10B981" stroke-opacity="0.35" stroke-width="1.2"/>
+  <path d="M 17 18 L 24.5 12 L 24.5 52 L 17 52 Z" fill="#F8FAFC"/>
+  <path d="M 24.5 14 L 37.5 14 C 46 14 51 19.5 51 27.2 C 51 34.8 46 40.3 37.5 40.3 L 28 40.3 L 28 33 L 36.5 33 C 40.8 33 43.3 30.6 43.3 27.2 C 43.3 23.7 40.8 21.3 36.5 21.3 L 24.5 21.3 Z" fill="url(#pfEm)"/>
+  <circle cx="32.5" cy="27.2" r="2.8" fill="#F59E0B"/>
 </svg>

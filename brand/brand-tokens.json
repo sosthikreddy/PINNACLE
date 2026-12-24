@@ -1,27 +1,30 @@
 {
   "brandName": "PINNACLE",
+  "version": "2.0.0",
   "legalEntity": "PINNACLE Software Technologies Pvt. Ltd.",
-  "logoConcept": "Original architectural apex/summit crest with zenith diamond and hospitality keystone",
+  "logoConcept": "Geometric chamfered P monogram pillar with vibrant emerald loop and amber hospitality spark",
   "palette": {
-    "obsidianSlate": "#0F172A",
-    "midnightNavy": "#1E293B",
-    "deepAbyss": "#090E1A",
-    "warmGold": "#D4AF37",
-    "champagneGold": "#F3D37A",
-    "bronzeGold": "#B58D22",
-    "crispIvory": "#F8FAFC",
-    "mutedSlate": "#94A3B8"
+    "obsidianInk": "#0A0F1A",
+    "midnightCarbon": "#111827",
+    "signalEmerald": "#10B981",
+    "deepJade": "#059669",
+    "mintGlow": "#34D399",
+    "warmSaffron": "#F59E0B",
+    "electricCobalt": "#2563EB",
+    "porcelainCanvas": "#FAFBF9",
+    "crispSurface": "#FFFFFF",
+    "slateBorder": "#E2E8F0",
+    "mutedSlate": "#64748B"
   },
   "typography": {
-    "display": "Inter, Segoe UI, Roboto, sans-serif",
-    "mono": "JetBrains Mono, Cascadia Code, Consolas, monospace"
+    "display": "Plus Jakarta Sans, Inter, Segoe UI, sans-serif",
+    "body": "Inter, Segoe UI, Roboto, sans-serif",
+    "mono": "JetBrains Mono, Cascadia Code, monospace"
   },
-  "adaptiveIconSafeZoneRatio": 0.6111,
   "assets": {
-    "masterSvg": "brand/logo/pinnacle-mark.svg",
-    "foregroundSvg": "brand/logo/pinnacle-mark-foreground.svg",
-    "monochromeSvg": "brand/logo/pinnacle-mark-mono.svg",
-    "horizontalLockupSvg": "brand/logo/pinnacle-wordmark-horizontal.svg",
-    "faviconSvg": "brand/logo/pinnacle-favicon.svg"
+    "markSvg": "brand/logo/pinnacle-mark.svg",
+    "faviconSvg": "brand/logo/pinnacle-favicon.svg",
+    "wordmarkSvg": "brand/logo/pinnacle-wordmark-horizontal.svg",
+    "monochromeSvg": "brand/logo/pinnacle-mark-mono.svg"
   }
 }
